@@ -41,9 +41,34 @@ function reactName(rel) {
     return rel;
 }
 
+/** Vue files whose React counterpart lives under a different name. */
+const targetOverrides = {
+    'client/src/App.vue': 'packages/devtools-client/src/ShellApp.tsx'
+};
+/** Rows whose existing target is the old hand-made file, not a port. */
+const notStarted = new Set(['overlay/src/App.vue']);
 const composableNote =
     'refs become React state; provide/inject becomes a Provider component (.tsx)';
 const deviations = {
+    'client/src/App.vue':
+        'named ShellApp and mounted with `?__devtools_shell=vue` until every page is ported; then it replaces the legacy App.tsx. No RPC to the overlay (panel toggle, client-detected) yet',
+    'client/src/components/common/SideNav.vue':
+        'no `toggleDevtoolsClientVisible` event (no overlay RPC yet); dropdown dismissal is handled by the popper',
+    'client/src/components/common/DockingPanel.vue':
+        'app selector omitted until the session can select a root',
+    'client/src/components/common/Splitpanes.tsx': '',
+    'client/src/components/common/SFCView.vue':
+        'shows a notice: React has no runtime single-file-component loader',
+    'client/src/components/common/DevToolsLogo.vue':
+        'React atom with a text wordmark instead of the Vue logo',
+    'client/src/components/AppConnecting.vue': 'React atom logo',
+    'client/src/components/CommandPalette.vue':
+        'small subsequence matcher instead of Fuse.js; docs command lists react.dev pages',
+    'client/src/components/common/SplitScreen.vue':
+        'custom inspector views join when the applet is ported',
+    'client/src/components/common/IframeView.vue':
+        'iframe is positioned with a ResizeObserver instead of VueUse element bounds',
+
     'client/src/composables/app.ts':
         'backed by session roots instead of devtools-kit app records',
     'client/src/composables/collapse.ts': composableNote,
@@ -99,12 +124,16 @@ const rows = [];
 for (const [group, vueDir, reactDir] of sources) {
     for (const file of walk(join(vueRoot, vueDir)).sort()) {
         const rel = relative(join(vueRoot, vueDir), file);
-        const target = join(reactDir, reactName(rel));
-        const status = [target, target.replace(/\.ts$/, '.tsx')].some((file) =>
-            existsSync(join(root, file))
-        )
-            ? 'ported'
-            : 'not started';
+        const target =
+            targetOverrides[`${vueDir}/${rel}`] ??
+            join(reactDir, reactName(rel));
+        const status =
+            !notStarted.has(`${vueDir}/${rel}`) &&
+            [target, target.replace(/\.ts$/, '.tsx')].some((file) =>
+                existsSync(join(root, file))
+            )
+                ? 'ported'
+                : 'not started';
         const deviation = deviations[`${vueDir}/${rel}`] ?? '';
         rows.push(
             `| ${group} | \`devtools/packages/${vueDir}/${rel}\` | \`${target}\` | ${status} | ${deviation} |`

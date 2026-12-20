@@ -1,0 +1,106 @@
+import { spawn } from 'node:child_process';
+import process from 'node:process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { chromium } from 'playwright';
+import { viewport } from './pages.mjs';
+import { openClient } from './targets.mjs';
+
+/**
+ * Usage: node scripts/parity/shell-compare.mjs <out-dir> <vue-url> <react-url>
+ * Drives both shells through the same states (rail, docking panel, expanded
+ * sidebar, command palette, split screen), then runs compare.mjs on them.
+ * Both fixtures must already be running.
+ */
+const [out, vueUrl, reactUrl] = process.argv.slice(2);
+if (!out || !vueUrl || !reactUrl) {
+    throw new Error('Usage: shell-compare.mjs <out-dir> <vue-url> <react-url>');
+}
+process.env.PARITY_SHELL = 'vue';
+
+const states = [
+    ['shell-rail', async () => {}],
+    [
+        'shell-docking',
+        async (client) => {
+            await client.locator('button').first().click();
+            await client.waitForTimeout(500);
+        }
+    ],
+    [
+        'shell-expanded',
+        async (client) => {
+            await client.locator('button').first().click();
+            await client.waitForTimeout(400);
+            await client.getByText('Expand Sidebar').click();
+            await client.mouse.click(1200, 600);
+            await client.waitForTimeout(600);
+        }
+    ],
+    [
+        'shell-split',
+        async (client) => {
+            await client.locator('button').first().click();
+            await client.waitForTimeout(400);
+            await client.getByText('Split Screen', { exact: true }).click();
+            await client.mouse.click(1200, 100);
+            await client.waitForTimeout(600);
+        }
+    ],
+    [
+        'shell-palette',
+        async (client) => {
+            await client.keyboard.press('Alt+k');
+            await client.waitForTimeout(600);
+        }
+    ]
+];
+
+async function capture(target, url, dir) {
+    fs.mkdirSync(dir, { recursive: true });
+    const browser = await chromium.launch();
+    const context = await browser.newContext({
+        colorScheme: 'dark',
+        deviceScaleFactor: 1,
+        viewport
+    });
+    const page = await context.newPage();
+    try {
+        await page.goto(url, { waitUntil: 'load' });
+        for (const [id, act] of states) {
+            const client = await openClient(context, page, target);
+            try {
+                await client.locator('a[href="/components"]').first().click();
+                await client.waitForTimeout(400);
+                await client.mouse.move(1500, 700);
+                await act(client);
+                await client.screenshot({ path: path.join(dir, `${id}.png`) });
+            } catch (error) {
+                console.error(target, id, String(error.message).split('\n')[0]);
+            }
+            await client.close();
+        }
+    } finally {
+        await browser.close();
+    }
+}
+
+await capture('vue', vueUrl, path.join(out, 'vue'));
+await capture('react', reactUrl, path.join(out, 'react'));
+const ids = states.map(([id]) => id).join(',');
+await new Promise((resolve, reject) => {
+    const child = spawn(
+        process.execPath,
+        [
+            path.join(import.meta.dirname, 'compare.mjs'),
+            path.join(out, 'vue'),
+            path.join(out, 'react'),
+            path.join(out, 'diff'),
+            ids
+        ],
+        { stdio: 'inherit' }
+    );
+    child.on('exit', (code) =>
+        code === 0 ? resolve() : reject(new Error(`compare exited ${code}`))
+    );
+});

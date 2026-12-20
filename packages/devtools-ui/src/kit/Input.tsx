@@ -11,6 +11,8 @@ import { LoadingIndicator } from './LoadingIndicator';
 
 export interface InputProps {
     autoFocus?: boolean;
+    /** Classes for the root element (the Vue `class` attribute). */
+    className?: string;
     disabled?: boolean;
     leftIcon?: string;
     loading?: boolean;
@@ -31,6 +33,7 @@ const iconClasses =
 /** Port of ui/src/components/Input.vue (v-model becomes value/onChange). */
 export function Input({
     autoFocus = false,
+    className,
     disabled: disabledProp = false,
     leftIcon,
     loading = false,
@@ -73,7 +76,8 @@ export function Input({
                 focused && 'focused',
                 variant === 'warning'
                     ? 'border-warning-500 dark:border-warning-300'
-                    : 'border-primary-100 dark:border-gray-700'
+                    : 'border-primary-100 dark:border-gray-700',
+                className
             )}
             onClick={() => setFocused(true)}
         >

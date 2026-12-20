@@ -8,16 +8,23 @@ export default defineConfig({
         cssCodeSplit: false,
         lib: {
             entry: {
-                'devtools-ui': resolve(__dirname, 'src/index.ts'),
-                kit: resolve(__dirname, 'src/kit/index.ts')
+                index: resolve(__dirname, 'src/index.ts'),
+                'kit/index': resolve(__dirname, 'src/kit/index.ts')
             },
-            fileName: (_format, name) => `${name}.js`,
             formats: ['es']
         },
         rollupOptions: {
-            external: ['react', 'react-dom', 'react/jsx-runtime', 'shiki'],
+            external: [
+                /^react(\/|$)/,
+                /^react-dom(\/|$)/,
+                /^shiki(\/|$)/,
+                /^@floating-ui\//
+            ],
             output: {
-                assetFileNames: 'style[extname]'
+                assetFileNames: 'style[extname]',
+                entryFileNames: '[name].js',
+                preserveModules: true,
+                preserveModulesRoot: 'src'
             }
         }
     },

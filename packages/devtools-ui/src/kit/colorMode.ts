@@ -16,6 +16,9 @@ function readStored(initialValue: ColorMode): ColorMode {
         const stored = localStorage.getItem(THEME_KEY);
         if (stored === 'auto' || stored === 'dark' || stored === 'light')
             return stored;
+        // like VueUse, the first reader persists its initial value so later
+        // readers (for example DarkToggle) share it
+        localStorage.setItem(THEME_KEY, initialValue);
     } catch {
         // storage can be unavailable in sandboxed frames
     }

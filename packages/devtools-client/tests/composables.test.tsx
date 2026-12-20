@@ -33,6 +33,11 @@ import {
 import { DevToolsSessionProvider } from '../src/session';
 import { showNotification } from '@devtools/ui/kit';
 
+jest.mock('@devtools/ui/kit', () => ({
+    ...jest.requireActual('@devtools/ui/kit'),
+    showNotification: jest.fn()
+}));
+
 function sessionWith(
     patch: Partial<ReturnType<typeof createInitialDevToolsCoreState>>,
     openSource = jest.fn()

@@ -8,16 +8,16 @@
     "sideEffects": [
         "*.css"
     ],
-    "main": "./dist/devtools-ui.js",
+    "main": "./dist/index.js",
     "types": "./dist/index.d.ts",
     "exports": {
         ".": {
             "types": "./dist/index.d.ts",
-            "import": "./dist/devtools-ui.js"
+            "import": "./dist/index.js"
         },
         "./kit": {
             "types": "./dist/kit/index.d.ts",
-            "import": "./dist/kit.js"
+            "import": "./dist/kit/index.js"
         },
         "./style.css": "./dist/style.css",
         "./fonts.css": "./src/fonts.css",

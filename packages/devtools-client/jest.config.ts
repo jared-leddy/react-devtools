@@ -21,7 +21,8 @@ const config: Config.InitialOptions = {
     moduleNameMapper: {
         '^@devtools/kit$': '<rootDir>/tests/kitMock.ts',
         '^@devtools/ui$': '<rootDir>/tests/uiMock.tsx',
-        '^@devtools/ui/kit$': '<rootDir>/tests/uiKitMock.ts',
+        '^@devtools/ui/kit$': '<rootDir>/../devtools-ui/src/kit/index.ts',
+        '^shiki(/.*)?$': '<rootDir>/../devtools-ui/tests/shikiKitMock.ts',
         '^@devtools/ui/style.css$': 'identity-obj-proxy',
         '\\.(css)$': 'identity-obj-proxy'
     },
@@ -30,7 +31,13 @@ const config: Config.InitialOptions = {
     testEnvironment: 'jsdom',
     testRegex: 'tests/.*\\.test\\.tsx?$',
     transform: {
-        '^.+\\.(ts|tsx)$': ['ts-jest', { tsconfig: 'tsconfig.test.json' }]
+        '^.+\\.(ts|tsx)$': [
+            'ts-jest',
+            {
+                diagnostics: { exclude: ['**/devtools-ui/**'] },
+                tsconfig: 'tsconfig.test.json'
+            }
+        ]
     }
 };
 

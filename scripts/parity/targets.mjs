@@ -1,3 +1,4 @@
+import process from 'node:process';
 import { viewport } from './pages.mjs';
 
 /**
@@ -20,7 +21,13 @@ export const targets = {
                 await toggle.click();
             }
             await link.waitFor({ state: 'attached', timeout: 30000 });
-            return new URL(await link.getAttribute('href'), page.url()).href;
+            const url = new URL(await link.getAttribute('href'), page.url());
+            if (process.env.PARITY_SHELL)
+                url.searchParams.set(
+                    '__devtools_shell',
+                    process.env.PARITY_SHELL
+                );
+            return url.href;
         }
     },
     vue: {

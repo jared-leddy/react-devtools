@@ -1,3 +1,4 @@
+import '@devtools/ui/fonts.css';
 import { mountDevToolsClient } from './mount';
 import { initializeStandaloneDelivery } from './delivery';
 import { createDevToolsSession } from '@devtools/core/browser';
@@ -26,7 +27,11 @@ if (root) {
                 : { preset }
         );
         const mount = () => {
-            const mounted = mountDevToolsClient(root, { session });
+            const mounted = mountDevToolsClient(root, {
+                session,
+                shell:
+                    params.get('__devtools_shell') === 'vue' ? 'vue' : 'legacy'
+            });
             window.addEventListener('pagehide', () => mounted.unmount(), {
                 once: true
             });

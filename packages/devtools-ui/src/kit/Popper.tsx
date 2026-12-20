@@ -103,7 +103,9 @@ export function Popper({
     });
     const focus = useFocus(context, { enabled: theme === 'tooltip' });
     const click = useClick(context, { enabled: resolvedTrigger === 'click' });
-    const dismiss = useDismiss(context);
+    const dismiss = useDismiss(context, {
+        referencePress: theme === 'tooltip'
+    });
     const { getFloatingProps, getReferenceProps } = useInteractions([
         hover,
         focus,

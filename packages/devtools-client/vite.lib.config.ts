@@ -1,4 +1,5 @@
 import { resolve } from 'node:path';
+import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import { browserBoundaryPlugin } from '../../scripts/bundle-checks.mjs';
@@ -19,6 +20,7 @@ export default defineConfig({
                 '@devtools/api',
                 '@devtools/kit',
                 '@devtools/ui',
+                '@devtools/ui/kit',
                 '@devtools/ui/style.css',
                 'react',
                 'react-dom',
@@ -31,5 +33,5 @@ export default defineConfig({
             }
         }
     },
-    plugins: [react(), browserBoundaryPlugin()]
+    plugins: [react(), tailwindcss(), browserBoundaryPlugin()]
 });

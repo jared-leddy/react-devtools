@@ -12,6 +12,7 @@ export * from './Dropdown';
 export * from './DropdownButton';
 export * from './FormField';
 export * from './IcIcon';
+export { IconSvg, type IconSvgProps } from '../icons';
 export * from './Icon';
 export * from './Input';
 export * from './LoadingIndicator';
