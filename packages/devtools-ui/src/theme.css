@@ -1,0 +1,187 @@
+/*
+ * Tailwind theme for the React DevTools client.
+ *
+ * Ported from the Vue DevTools UnoCSS configuration (MIT, vuejs/devtools):
+ *   devtools/packages/ui/theme/{theme,uno.config}.ts
+ *   devtools/packages/client/uno.config.ts
+ *   devtools/packages/client/src/assets/styles/main.css
+ * UnoCSS shortcuts become @utility rules with the same names so translated
+ * templates keep the same class strings. Everything compiles at build time;
+ * there are no runtime style generators, CDNs or remote fonts. Fonts are in
+ * fonts.css, imported by app-level entries so their builds emit local files.
+ */
+@import 'tailwindcss';
+@import './theme-colors.css';
+
+@custom-variant dark (&:where(.dark, .dark *));
+@custom-variant not-action (&:not(:hover):not(:focus):not(:active));
+@custom-variant active-class (&.active);
+
+@theme {
+    --font-sans: 'DM Sans', Avenir, Helvetica, Arial, sans-serif;
+    --font-mono: 'DM Mono', ui-monospace, monospace;
+    --font-data-field: 'Roboto Mono', Menlo, Consolas, monospace;
+    --z-index-max: 2147483646;
+    --z-index-max-override: 2147483647;
+}
+
+/* UnoCSS "$ui-*" shortcuts */
+@utility ui-fcc {
+    @apply flex items-center justify-center;
+}
+@utility ui-fbc {
+    @apply flex items-center justify-between;
+}
+@utility ui-fsc {
+    @apply flex items-center justify-start;
+}
+@utility ui-if-sc {
+    @apply inline-flex items-center justify-start;
+}
+@utility ui-fec {
+    @apply flex items-center justify-end;
+}
+@utility ui-inline-fcc {
+    @apply inline-flex items-center justify-center;
+}
+@utility ui-z-max {
+    z-index: 2147483646;
+}
+@utility ui-z-max-override {
+    z-index: 2147483647;
+}
+@utility ui-bg-base {
+    @apply bg-white dark:bg-[#121212];
+}
+@utility ui-base {
+    @apply box-border;
+    font: inherit;
+}
+@utility ui-transition {
+    @apply transition-all duration-300 ease-in-out;
+}
+@utility ui-borderless {
+    border-color: transparent !important;
+    box-shadow: none !important;
+}
+@utility ui-base-br {
+    @apply rounded-[3px];
+}
+@utility ui-border-base {
+    @apply border-gray-500/20;
+}
+@utility ui-text {
+    @apply text-black dark:text-[#dfe0e2];
+}
+@utility ui-glass-effect {
+    @apply bg-white/80 backdrop-blur-[6px] dark:bg-[#3c3c3c]/90;
+}
+@utility ui-font-inherit {
+    font-family: inherit;
+}
+
+/* client shortcuts (devtools/packages/client/uno.config.ts) */
+@utility bg-base {
+    @apply bg-white dark:bg-[#121212];
+}
+@utility text-base-color {
+    @apply text-black dark:text-[#dfe0e2];
+}
+@utility bg-active {
+    background-color: color-mix(in srgb, gray 5%, transparent);
+}
+@utility border-base {
+    border-color: color-mix(in srgb, gray 20%, transparent);
+}
+@utility navbar-base {
+    @apply h-[50px] border-b border-base;
+}
+@utility transition-base {
+    @apply transition-all duration-200;
+}
+@utility x-divider {
+    @apply h-px w-full;
+    background-color: color-mix(in srgb, gray 15%, transparent);
+}
+@utility glass-effect {
+    @apply bg-white/80 backdrop-blur-[6px] dark:bg-[#121212]/90;
+}
+@utility navbar-glass {
+    @apply sticky top-0 z-10 bg-white/80 backdrop-blur-[6px] dark:bg-[#121212]/90;
+}
+@utility code-block {
+    @apply bg-white dark:bg-[#121212];
+}
+@utility selectable-item-label {
+    @apply truncate;
+}
+@utility state-key {
+    @apply text-purple-700 dark:text-purple-300;
+}
+@utility colon {
+    @apply text-[#444] dark:text-white;
+}
+@utility state-value {
+    @apply text-[#444] dark:text-[#bdc6cf];
+}
+@utility state-value-label {
+    @apply text-gray-500;
+}
+@utility state-value-literal {
+    @apply text-[#03c] dark:text-[#997fff];
+}
+@utility state-value-string {
+    color: #ffb980;
+}
+
+@layer base {
+    html {
+        font-family: var(--font-sans);
+        overflow-y: scroll;
+        overscroll-behavior: none;
+        scrollbar-width: none;
+    }
+    html.reduce-motion,
+    html.reduce-motion * {
+        transition: none !important;
+        animation: none !important;
+    }
+    html.dark {
+        color-scheme: dark;
+    }
+    body {
+        font-size: 16px;
+    }
+    body::-webkit-scrollbar {
+        display: none;
+    }
+    ::-webkit-scrollbar {
+        width: 6px;
+    }
+    ::-webkit-scrollbar:horizontal {
+        height: 6px;
+    }
+    ::-webkit-scrollbar-corner {
+        background: transparent;
+    }
+    ::-webkit-scrollbar-track {
+        background: var(--c-border);
+        border-radius: 1px;
+    }
+    ::-webkit-scrollbar-thumb {
+        background: #8881;
+        transition: background 0.2s ease;
+        border-radius: 1px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+        background: #8885;
+    }
+}
+.no-scrollbar::-webkit-scrollbar {
+    display: none;
+    width: 0 !important;
+    height: 0 !important;
+}
+.no-scrollbar {
+    scrollbar-width: none;
+}

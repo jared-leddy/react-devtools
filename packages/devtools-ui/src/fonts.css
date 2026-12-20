@@ -1,0 +1,7 @@
+/*
+ * Bundled fonts. Vue DevTools loads these from a web-font service; the
+ * extension must not depend on any external host, so they ship with it.
+ */
+@import '@fontsource/dm-sans/latin-400.css';
+@import '@fontsource/dm-mono/latin-400.css';
+@import '@fontsource/roboto-mono/latin-400.css';
