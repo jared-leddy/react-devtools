@@ -1,0 +1,22 @@
+{
+    "captured": [
+        "overview",
+        "components",
+        "timeline",
+        "assets",
+        "graph",
+        "settings"
+    ],
+    "missing": [
+        {
+            "id": "routes",
+            "reason": "locator.click: Timeout 10000ms exceeded."
+        },
+        {
+            "id": "stores",
+            "reason": "no page on this side"
+        }
+    ],
+    "target": "react",
+    "url": "http://localhost:9020/"
+}

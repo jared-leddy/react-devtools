@@ -1,0 +1,40 @@
+[
+    {
+        "differingPixelShare": 0.8078,
+        "id": "overview",
+        "status": "compared"
+    },
+    {
+        "differingPixelShare": 0.5808,
+        "id": "components",
+        "status": "compared"
+    },
+    {
+        "id": "routes",
+        "status": "missing-react"
+    },
+    {
+        "differingPixelShare": 0.174,
+        "id": "timeline",
+        "status": "compared"
+    },
+    {
+        "differingPixelShare": 0.6164,
+        "id": "assets",
+        "status": "compared"
+    },
+    {
+        "differingPixelShare": 0.8266,
+        "id": "graph",
+        "status": "compared"
+    },
+    {
+        "id": "stores",
+        "status": "missing-react"
+    },
+    {
+        "differingPixelShare": 0.5341,
+        "id": "settings",
+        "status": "compared"
+    }
+]
