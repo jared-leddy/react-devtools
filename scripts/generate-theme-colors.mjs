@@ -22,8 +22,24 @@ const block = source.slice(
     source.indexOf('export const theme = ')
 );
 const entries = [...block.matchAll(/'([a-z]+-?\d*)':\s*'(#[0-9a-f]{6})'/g)];
+/*
+ * Branding: the Vue theme's `primary` greens become the React blues (the logo
+ * cyan is 400). Every other color stays exactly as in the Vue theme.
+ */
+const reactPrimary = {
+    'primary-900': '#0a4a60',
+    'primary-800': '#0b6784',
+    'primary-700': '#087ea4',
+    'primary-600': '#149eca',
+    'primary-500': '#58c4dc',
+    'primary-400': '#61dafb',
+    'primary-300': '#8ee6fd',
+    'primary-200': '#b6eefe',
+    'primary-100': '#e0f8fd'
+};
 const lines = [];
-for (const [, name, value] of entries) {
+for (const [, name, vueValue] of entries) {
+    const value = reactPrimary[name] ?? vueValue;
     lines.push(`    --color-${name}: ${value};`);
     lines.push(
         `    --color-${name}-lighter: ${colord(value).lighten(0.025).toHex()};`
