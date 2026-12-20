@@ -39,7 +39,6 @@ import {
     createDevToolsHook,
     createRpcServer,
     type RpcChannel,
-    isCompatibleReactHook,
     REACT_DEVTOOLS_GLOBAL_HOOK_KEY,
     type ReactDevToolsGlobalHook,
     type ReactDevToolsHookEventMap
@@ -77,11 +76,30 @@ export function createPageBackend(
     const hookInstallation = resolveReactDevToolsHook(target);
 
     if (!hookInstallation.hook) {
+        const failed = createRpcServer<
+            import('./rpc.js').DevToolsCoreClientFunctions,
+            Pick<DevToolsCoreServerFunctions, 'handshake'>
+        >(
+            {
+                handshake() {
+                    throw new Error(
+                        'Existing React DevTools hook is incompatible. Inspection disabled to preserve the application.'
+                    );
+                }
+            },
+            { channel, options: { timeout: 5000 } }
+        );
+        const dispose = () => {
+            failed.dispose();
+            target.removeEventListener('pagehide', dispose);
+        };
+        target.addEventListener('pagehide', dispose);
         return {
-            didOpenRpcServer: false,
+            didOpenRpcServer: true,
             hookMode: hookInstallation.mode,
             rendererCount: 0,
-            rootCount: 0
+            rootCount: 0,
+            dispose
         };
     }
 
@@ -215,22 +233,6 @@ function resolveReactDevToolsHook(target: UserAppWindow): {
     hook: ReactDevToolsGlobalHook | null;
     mode: UserAppRpcServerBootstrapResult['hookMode'];
 } {
-    const existingHook = target[REACT_DEVTOOLS_GLOBAL_HOOK_KEY];
-
-    if (isCompatibleReactHook(existingHook)) {
-        return {
-            hook: existingHook,
-            mode: 'wrapped'
-        };
-    }
-
-    if (existingHook !== undefined) {
-        return {
-            hook: null,
-            mode: 'disabled'
-        };
-    }
-
     const installation = createDevToolsHook({ target });
 
     return {

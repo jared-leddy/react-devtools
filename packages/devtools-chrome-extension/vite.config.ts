@@ -1,3 +1,7 @@
+import {
+    officialHookSource,
+    officialHookNotices
+} from '../../scripts/official-hook.mjs';
 import { resolve } from 'node:path';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
@@ -24,11 +28,15 @@ export default defineConfig({
     plugins: [
         react(),
         browserBoundaryPlugin(),
-        extensionClassicScripts({
-            detector: resolve(__dirname, 'src/content/detector.ts'),
-            prepare: resolve(__dirname, 'src/content/prepare.ts'),
-            proxy: resolve(__dirname, 'src/content/proxy.ts'),
-            'user-app': resolve(__dirname, 'src/content/user-app.ts')
-        })
+        officialHookNotices(),
+        extensionClassicScripts(
+            {
+                detector: resolve(__dirname, 'src/content/detector.ts'),
+                prepare: resolve(__dirname, 'src/content/prepare.ts'),
+                proxy: resolve(__dirname, 'src/content/proxy.ts'),
+                'user-app': resolve(__dirname, 'src/content/user-app.ts')
+            },
+            { prepend: { prepare: () => officialHookSource('chrome') } }
+        )
     ]
 });

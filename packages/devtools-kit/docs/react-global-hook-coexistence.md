@@ -1,5 +1,18 @@
 # React Global Hook Coexistence
 
+## R10 superseding decision
+
+The Phase 1 prototype below used a simulated hook with placeholder renderer
+interfaces. It did **not** establish compatibility with the official extension.
+R10 replaces that browser bootstrap with pinned official 8.0.1 browser installers
+and observes commit callbacks once. Renderer injection, maps and attachment events
+remain exclusively owned by the original hook. The minimal kit fallback is only
+an internal hook; it cannot serve the official frontend.
+
+See [the R10 boundary decision](../../../docs/recovery/r10/BACKEND_DECISION.md)
+for the supported integration and required native verification. Treat the
+remaining Phase 1 notes as historical design context, not current evidence.
+
 Issue: [P1-04](https://github.com/jared-leddy/react-devtools/issues/59)
 
 ## Decision

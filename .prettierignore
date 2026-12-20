@@ -13,3 +13,6 @@ node_modules
 
 # Lockfile
 package-lock.json
+
+# Preserve pinned upstream browser hook bytes and license text.
+vendor/react-devtools-hook/

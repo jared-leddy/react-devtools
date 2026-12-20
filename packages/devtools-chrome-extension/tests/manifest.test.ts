@@ -55,7 +55,7 @@ describe('chrome extension manifest', () => {
 
     it('uses a Chrome-valid MV3 extension surface', () => {
         expect(manifest.manifest_version).toBe(3);
-        expect(manifest.minimum_chrome_version).toBe('102');
+        expect(manifest.minimum_chrome_version).toBe('114');
         expect(manifest.background.service_worker).toBe('background.js');
         expect(manifest.background.type).toBe('module');
         expect(manifest.action).toEqual({

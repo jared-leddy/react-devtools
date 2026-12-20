@@ -1,4 +1,8 @@
 import { readFileSync } from 'node:fs';
+jest.mock('../../../scripts/official-hook.mjs', () => ({
+    officialHookSource: jest.fn(() => ''),
+    officialHookNotices: () => ({ name: 'official-browser-hook-notices' })
+}));
 jest.mock('../../../scripts/extension-classic-scripts.mjs', () => ({
     extensionClassicScripts: jest.fn(() => ({
         name: 'extension-classic-scripts'

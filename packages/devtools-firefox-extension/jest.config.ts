@@ -21,6 +21,7 @@ const config: Config.InitialOptions = {
     },
     moduleFileExtensions: ['ts', 'tsx', 'js', 'jsx', 'json'],
     moduleNameMapper: {
+        '^@devtools/kit/hook$': '<rootDir>/../devtools-kit/src/hook/index.ts',
         '^@devtools/core/page-backend$':
             '<rootDir>/../devtools-core/src/pageBackend.ts',
         '^@devtools/core/browser$': '<rootDir>/../devtools-core/src/browser.ts',

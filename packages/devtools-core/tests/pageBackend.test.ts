@@ -8,6 +8,39 @@ jest.mock('@devtools/kit', () => ({
     }))
 }));
 describe('shared page backend', () => {
+    it('reports an incompatible hook through the handshake without replacing it', () => {
+        const target = createMockUserAppWindow();
+        const unknown = { supportsFiber: false };
+        target.__REACT_DEVTOOLS_GLOBAL_HOOK__ = unknown;
+        const warning = jest
+            .spyOn(console, 'warn')
+            .mockImplementation(() => {});
+        const { createRpcServer } = jest.requireMock('@devtools/kit') as {
+            createRpcServer: jest.Mock;
+        };
+        try {
+            const backend = createPageBackend(
+                target,
+                createExtensionServerChannel()
+            );
+            expect(backend).toMatchObject({
+                didOpenRpcServer: true,
+                hookMode: 'disabled',
+                rendererCount: 0,
+                rootCount: 0
+            });
+            expect(target.__REACT_DEVTOOLS_GLOBAL_HOOK__).toBe(unknown);
+            const functions = createRpcServer.mock.calls.at(-1)![0];
+            expect(() => functions.handshake()).toThrow(
+                'Existing React DevTools hook is incompatible'
+            );
+            const server = createRpcServer.mock.results.at(-1)!.value;
+            backend.dispose?.();
+            expect(server.dispose).toHaveBeenCalledTimes(1);
+        } finally {
+            warning.mockRestore();
+        }
+    });
     it('keeps separately owned channels independent in the same document', () => {
         const target = createMockUserAppWindow();
         target.__REACT_DEVTOOLS_GLOBAL_HOOK__ = createMockReactHook();

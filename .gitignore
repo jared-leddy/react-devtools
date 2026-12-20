@@ -61,6 +61,9 @@ package-lock.json
 # Turbo
 .turbo
 
+# Disposable native coexistence runs; curated receipts live in docs/recovery/r10.
+artifacts/r10-native/
+
 # next-sitemap generated files
 apps/web/public/robots.txt
 apps/web/public/sitemap*.xml

@@ -111,6 +111,8 @@ type ListenerRegistry = {
     >;
 };
 
+const OBSERVED_HOOK = Symbol.for('react-devtools.observed-hook.v1');
+
 const defaultLogger: Pick<Console, 'error' | 'warn'> = console;
 
 export function createDevToolsHook(
@@ -129,10 +131,17 @@ export function createDevToolsHook(
     }
 
     if (isCompatibleReactHook(existingHook)) {
-        return {
-            hook: wrapExistingReactDevToolsHook(existingHook, logger),
-            mode: 'wrapped'
-        };
+        try {
+            return {
+                hook: wrapExistingReactDevToolsHook(existingHook, logger),
+                mode: 'wrapped'
+            };
+        } catch {
+            const reason =
+                'Existing React hook cannot be observed without changing protected properties.';
+            logger.warn(`[react-devtools] ${reason}`);
+            return { hook: null, mode: 'disabled', reason };
+        }
     }
 
     const reason =
@@ -150,7 +159,14 @@ export function isCompatibleReactHook(
         value.supportsFiber === true &&
         isFunction(value.inject) &&
         isFunction(value.onCommitFiberRoot) &&
-        isFunction(value.onCommitFiberUnmount)
+        isFunction(value.onCommitFiberUnmount) &&
+        isFunction(value.getFiberRoots) &&
+        isFunction(value.on) &&
+        isFunction(value.off) &&
+        isFunction(value.sub) &&
+        isFunction(value.emit) &&
+        value.renderers instanceof Map &&
+        value.rendererInterfaces instanceof Map
     );
 }
 
@@ -178,14 +194,9 @@ function createStandaloneReactDevToolsHook(
         inject(renderer) {
             const rendererID = ++nextRendererID;
             hook.renderers.set(rendererID, renderer);
-            hook.rendererInterfaces.set(rendererID, { renderer });
             safeEmit(logger, listeners, 'renderer', {
                 id: rendererID,
                 renderer
-            });
-            safeEmit(logger, listeners, 'renderer-attached', {
-                id: rendererID,
-                rendererInterface: hook.rendererInterfaces.get(rendererID)!
             });
 
             return rendererID;
@@ -215,7 +226,12 @@ function createStandaloneReactDevToolsHook(
             safeEmit(logger, listeners, event, payload);
         },
         onCommitFiberRoot(rendererID, root, priorityLevel, didError) {
-            hook.getFiberRoots(rendererID).add(root);
+            const roots = hook.getFiberRoots(rendererID);
+            const current = root.current;
+            const state = isRecord(current) ? current.memoizedState : undefined;
+            if (state === null || (isRecord(state) && state.element === null))
+                roots.delete(root);
+            else roots.add(root);
             safeEmit(logger, listeners, 'commit-fiber-root', {
                 didError,
                 priorityLevel,
@@ -240,6 +256,7 @@ function createStandaloneReactDevToolsHook(
         supportsFiber: true
     };
 
+    Object.defineProperty(hook, OBSERVED_HOOK, { value: true });
     return hook;
 }
 
@@ -247,28 +264,30 @@ function wrapExistingReactDevToolsHook(
     hook: ReactDevToolsGlobalHook,
     logger: Pick<Console, 'error' | 'warn'>
 ): ReactDevToolsGlobalHook {
-    const originalInject = hook.inject.bind(hook);
+    if ((hook as unknown as Record<symbol, unknown>)[OBSERVED_HOOK])
+        return hook;
+    if (
+        !Object.isExtensible(hook) ||
+        [
+            'onCommitFiberRoot',
+            'onCommitFiberUnmount',
+            'onPostCommitFiberRoot',
+            ...(!hook.once ? ['once'] : [])
+        ].some((key) => {
+            const descriptor = Object.getOwnPropertyDescriptor(hook, key);
+            return (
+                descriptor &&
+                (!('value' in descriptor) || descriptor.writable !== true)
+            );
+        })
+    )
+        throw new Error('Protected hook');
     const originalOnCommitFiberRoot = hook.onCommitFiberRoot.bind(hook);
     const originalOnCommitFiberUnmount = hook.onCommitFiberUnmount.bind(hook);
     const originalOnPostCommitFiberRoot =
         hook.onPostCommitFiberRoot?.bind(hook);
-
-    hook.inject = (renderer) => {
-        const rendererID = originalInject(renderer);
-        const rendererInterface = hook.rendererInterfaces.get(rendererID) ?? {
-            renderer
-        };
-
-        safeHookCall(logger, () => {
-            hook.emit('renderer', { id: rendererID, renderer });
-            hook.emit('renderer-attached', {
-                id: rendererID,
-                rendererInterface
-            });
-        });
-
-        return rendererID;
-    };
+    // Renderer injection and renderer-attached belong exclusively to the hook's owner.
+    // Official 8 emits these itself and constructs real private renderer interfaces.
     hook.onCommitFiberRoot = (rendererID, root, priorityLevel, didError) => {
         const result = originalOnCommitFiberRoot(
             rendererID,
@@ -304,6 +323,14 @@ function wrapExistingReactDevToolsHook(
         return result;
     };
 
+    if (!hook.once)
+        hook.once = (event, listener) => {
+            const off = hook.sub(event, (payload) => {
+                off();
+                listener(payload);
+            });
+        };
+    Object.defineProperty(hook, OBSERVED_HOOK, { value: true });
     return hook;
 }
 

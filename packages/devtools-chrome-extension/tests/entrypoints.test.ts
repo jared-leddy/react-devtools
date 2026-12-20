@@ -335,10 +335,7 @@ describe('extension entrypoints', () => {
             id: rendererID,
             renderer
         });
-        expect(attachedListener).toHaveBeenCalledWith({
-            id: rendererID,
-            rendererInterface: { renderer }
-        });
+        expect(attachedListener).not.toHaveBeenCalled();
         expect(commitListener).toHaveBeenCalledTimes(2);
         expect(subscribedCommitListener).toHaveBeenCalledTimes(1);
         expect(onceCommitListener).toHaveBeenCalledTimes(1);
@@ -398,14 +395,13 @@ describe('extension entrypoints', () => {
         hook.onCommitFiberUnmount(7, fiber);
         hook.onPostCommitFiberRoot(7, root);
 
-        expect(existingHook.emit).toHaveBeenCalledWith('renderer', {
-            id: 7,
-            renderer
-        });
-        expect(existingHook.emit).toHaveBeenCalledWith('renderer-attached', {
-            id: 7,
-            rendererInterface: { renderer }
-        });
+        expect(existingHook.inject).toHaveBeenCalledTimes(1);
+        expect(existingHook.rendererInterfaces).toBe(rendererInterfaces);
+        expect(existingHook.emit.mock.calls.map(([event]) => event)).toEqual([
+            'commit-fiber-root',
+            'commit-fiber-unmount',
+            'post-commit-fiber-root'
+        ]);
         expect(existingHook.emit).toHaveBeenCalledWith('commit-fiber-root', {
             didError: true,
             priorityLevel: 'normal-priority',

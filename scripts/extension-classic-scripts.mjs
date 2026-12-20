@@ -1,7 +1,7 @@
 import { build } from 'esbuild';
 
 // Manifest content scripts and page-injected scripts cannot load ESM chunks.
-export function extensionClassicScripts(entries) {
+export function extensionClassicScripts(entries, { prepend = {} } = {}) {
     return {
         name: 'extension-classic-scripts',
         async generateBundle() {
@@ -19,7 +19,8 @@ export function extensionClassicScripts(entries) {
                 this.emitFile({
                     type: 'asset',
                     fileName: `${name}.js`,
-                    source: result.outputFiles[0].text
+                    source:
+                        (prepend[name]?.() ?? '') + result.outputFiles[0].text
                 });
             }
         }
