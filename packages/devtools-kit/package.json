@@ -1,6 +1,6 @@
 {
     "name": "@devtools/kit",
-    "version": "0.0.24",
+    "version": "0.0.25",
     "private": true,
     "license": "UNLICENSED",
     "description": "Core hook, transport, and plugin primitives for React DevTools.",
@@ -11,6 +11,10 @@
         ".": {
             "types": "./dist/index.d.ts",
             "import": "./dist/index.js"
+        },
+        "./hook": {
+            "types": "./dist/hook/index.d.ts",
+            "import": "./dist/hook/index.js"
         }
     },
     "files": [

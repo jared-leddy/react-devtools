@@ -1,0 +1,34 @@
+{
+  "version": "8.0.1",
+  "revision": "e94ff830eb",
+  "chromePackage": {
+    "source": "Chrome Web Store, fmkadmapgofadopljbjfkapdkoienihi",
+    "sha256": "ac9eb0bbedd0679f4578a196d69c982dd1e0ac90fd6399701465e597fc71e00f"
+  },
+  "firefoxPackage": {
+    "url": "https://addons.mozilla.org/firefox/downloads/file/5402284/react_devtools-8.0.1.xpi",
+    "sha256": "f4253a29d41b48cd840dbe97a65f27ac96f228ff0be91d923419f3c7a301e52d"
+  },
+  "assets": {
+    "chrome": {
+      "file": "chrome.js",
+      "sha256": "9b9052be8a3f4c51efa0b571dd62be9b09b969b14b66c1e4d8c64289d3f8c787",
+      "bytes": 168086
+    },
+    "firefox": {
+      "file": "firefox.js",
+      "sha256": "ed4dbda525d826f0930783214333024360569c6b1cb06614ed20bac739dad1f7",
+      "bytes": 167867
+    }
+  },
+  "sourceMapDependencies": [
+    "error-stack-parser",
+    "process",
+    "stackframe",
+    "yallist",
+    "lru-cache",
+    "compare-versions"
+  ],
+  "source": "https://github.com/facebook/react/tree/e94ff830eb/packages/react-devtools-shared",
+  "noticesSha256": "04f91557595814aafdaf1b0c2998b222d754bd5271044f629bec712453e42561"
+}

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.16
+
+- Replace the browser hook placeholder with pinned official 8.0.1 browser
+  installers while retaining the local normalized tree, inspection and session
+  backend. Preserve existing renderer injection, interfaces and event ownership.
+- Observe commits once across repeated installs, reject protected hooks without
+  modifying them, and surface an explicit incompatible-hook connection failure.
+- Add a native Chrome/Firefox coexistence matrix for both hook owners,
+  development/production, real selected values, commits, reload and controls.
+- Ship verified upstream notices and provenance; explicitly account for the
+  browser-renderer bundle cost. Chrome now requires version 114 or newer.
+- Development extension versions: Chrome 0.0.24 and Firefox 0.0.15.
+
 ## 0.1.15
 
 - Connect real page picking, hover highlights and scroll actions to current Fiber

@@ -1,5 +1,7 @@
+import { verifyNativeCoexistence } from './native-coexistence.mjs';
 import { verifyNativePicker } from './native-picker.mjs';
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import assert from 'node:assert/strict';
@@ -42,13 +44,106 @@ const nativeInspectors = [];
 try {
     const cdp = await context.browser().newBrowserCDPSession();
     const browser = await cdp.send('Browser.getVersion');
-    const extension = await cdp.send('Extensions.loadUnpacked', {
-        path: new URL(
-            '../packages/devtools-chrome-extension/dist',
-            import.meta.url
-        ).pathname
-    });
+    const officialPath = process.env.REACT_DEVTOOLS_OFFICIAL_CHROME;
+    const installationOrder =
+        process.env.REACT_DEVTOOLS_INSTALL_ORDER ?? 'ours-first';
+    let officialExtension;
+    if (officialPath && installationOrder === 'official-first')
+        officialExtension = await cdp.send('Extensions.loadUnpacked', {
+            path: officialPath
+        });
+    const oursAbsent = process.env.REACT_DEVTOOLS_OURS_ABSENT === '1';
+    const extension = oursAbsent
+        ? undefined
+        : await cdp.send('Extensions.loadUnpacked', {
+              path: new URL(
+                  '../packages/devtools-chrome-extension/dist',
+                  import.meta.url
+              ).pathname
+          });
+    if (officialPath && !officialExtension)
+        officialExtension = await cdp.send('Extensions.loadUnpacked', {
+            path: officialPath
+        });
+    let officialRegistrations;
+    if (officialExtension) {
+        for (let attempt = 0; attempt < 100; attempt++) {
+            const worker = context
+                .serviceWorkers()
+                .find((w) =>
+                    w
+                        .url()
+                        .startsWith(
+                            `chrome-extension://${officialExtension.id}/`
+                        )
+                );
+            if (worker) {
+                try {
+                    officialRegistrations = await worker.evaluate(() =>
+                        chrome.scripting.getRegisteredContentScripts()
+                    );
+                } catch {
+                    /* Worker may restart during installation. */
+                }
+                if (
+                    officialRegistrations?.some(
+                        (s) => s.id === '@react-devtools/proxy'
+                    ) &&
+                    officialRegistrations.some(
+                        (s) => s.id === '@react-devtools/hook-settings-injector'
+                    )
+                )
+                    break;
+            }
+            await new Promise((resolve) => setTimeout(resolve, 100));
+        }
+        assert(
+            officialRegistrations?.length >= 5,
+            'Official document-start registrations did not become ready'
+        );
+    }
     const page = await context.newPage();
+    for (const initial of context.pages())
+        if (initial !== page && initial.url() === 'about:blank')
+            await initial.close();
+    const unknownHookMode = process.argv.includes('--unknown-hook');
+    if (unknownHookMode)
+        await page.addInitScript(() => {
+            const hook = Object.freeze({
+                supportsFiber: false,
+                marker: 'R10 unknown hook'
+            });
+            if (
+                !Object.prototype.hasOwnProperty.call(
+                    window,
+                    '__REACT_DEVTOOLS_GLOBAL_HOOK__'
+                )
+            )
+                Object.defineProperty(
+                    window,
+                    '__REACT_DEVTOOLS_GLOBAL_HOOK__',
+                    { value: hook }
+                );
+            window.__r10UnknownHook = hook;
+        });
+    let controlledHookOrder;
+    const requestedHookOrder = process.env.REACT_DEVTOOLS_HOOK_ORDER;
+    if (officialPath && requestedHookOrder) {
+        const sourcePath =
+            requestedHookOrder === 'ours-first'
+                ? new URL(
+                      '../packages/devtools-chrome-extension/dist/prepare.js',
+                      import.meta.url
+                  ).pathname
+                : path.join(officialPath, 'build/installHook.js');
+        await page.addInitScript({ path: sourcePath });
+        controlledHookOrder = {
+            requested: requestedHookOrder,
+            mechanism:
+                'document-start shipped script preload; actual owner verified separately'
+        };
+    }
+
     if (lifecycleMode)
         await page.addInitScript(() => {
             window.__r08Rpc = [];
@@ -159,7 +254,9 @@ try {
                 });
                 if (
                     inventory.result?.result?.value?.tabs?.some(
-                        (tab) => tab.title === 'React'
+                        (tab) =>
+                            tab.title ===
+                            (oursAbsent ? 'Components ⚛' : 'React')
                     )
                 )
                     break;
@@ -175,6 +272,18 @@ try {
         const react = inventory.result?.result?.value?.tabs?.find(
             (item) => item.title === 'React'
         );
+        if (officialPath) {
+            const officialTab = inventory.result?.result?.value?.tabs?.find(
+                (item) => item.title.includes('Components')
+            );
+            if (officialTab)
+                await send('Runtime.evaluate', {
+                    expression: `(async()=>{const UI=await import("./ui/legacy/legacy.js");await UI.InspectorView.InspectorView.instance().showPanel(${JSON.stringify(officialTab.id)});return true;})()`,
+                    awaitPromise: true,
+                    returnByValue: true
+                });
+            await page.waitForTimeout(1000);
+        }
         if (react)
             await send('Runtime.evaluate', {
                 expression: `(async()=>{const UI=await import("./ui/legacy/legacy.js");await UI.InspectorView.InspectorView.instance().showPanel(${JSON.stringify(react.id)});return true;})()`,
@@ -196,13 +305,16 @@ try {
     }
     const targets = await cdp.send('Target.getTargets');
     const results = [];
+    const officialPanels = [];
     let readPanel;
     let evaluatePanel;
     const panels = [];
     for (const target of targets.targetInfos.filter(
         (t) =>
             t.url.endsWith('/devtools.html') ||
-            t.url.endsWith('/devtools-panel.html')
+            t.url.endsWith('/devtools-panel.html') ||
+            (officialPath &&
+                (t.url.endsWith('/panel.html') || t.url.endsWith('/main.html')))
     )) {
         const { sessionId } = await cdp.send('Target.attachToTarget', {
             targetId: target.targetId,
@@ -256,7 +368,10 @@ try {
                 identityMode ||
                 valuesMode ||
                 lifecycleMode ||
-                process.argv.includes('--picker')) &&
+                process.argv.includes('--picker') ||
+                officialPath ||
+                process.argv.includes('--coexistence') ||
+                unknownHookMode) &&
             target.url.endsWith('/devtools-panel.html') &&
             result.result?.result?.value?.inspected?.url === url
         ) {
@@ -273,8 +388,154 @@ try {
                 url: result.result?.result?.value?.inspected?.url,
                 evaluate
             });
+        if (
+            officialPath &&
+            target.url.startsWith(
+                `chrome-extension://${officialExtension.id}/`
+            ) &&
+            target.url.endsWith('/panel.html') &&
+            result.result?.result?.value?.inspected?.url === url
+        )
+            officialPanels.push({ evaluate, target });
         results.push({ target, result });
         console.log('Native panel/host', JSON.stringify(result));
+    }
+    let coexistenceProbe;
+    if (officialPath) {
+        const read = async (evaluate) =>
+            (
+                await evaluate(
+                    `({body:document.body.innerText,inputs:[...document.querySelectorAll('input')].map(n=>({placeholder:n.placeholder,aria:n.getAttribute('aria-label')})),testNames:[...new Set([...document.querySelectorAll('[data-testname]')].map(n=>n.getAttribute('data-testname')))]})`
+                )
+            ).result?.result?.value;
+        coexistenceProbe = {
+            ours: evaluatePanel ? await read(evaluatePanel) : null,
+            official: await Promise.all(
+                officialPanels.map((p) => read(p.evaluate))
+            ),
+            hook: await page.evaluate(() => {
+                const h = window.__REACT_DEVTOOLS_GLOBAL_HOOK__;
+                return {
+                    bootstrap:
+                        window[
+                            Symbol.for('react-devtools.browser-bootstrap.v1')
+                        ],
+                    settings: h?.settings,
+                    backends: h?.backends ? [...h.backends.keys()] : [],
+                    agent: !!h?.reactDevtoolsAgent,
+                    manager:
+                        !!window.__REACT_DEVTOOLS_BACKEND_MANAGER_INJECTED__,
+                    keys: Object.keys(h ?? {}),
+                    renderers: h ? [...h.renderers.keys()] : [],
+                    interfaces: h?.rendererInterfaces
+                        ? [...h.rendererInterfaces].map(([id, i]) => ({
+                              id,
+                              keys: Object.keys(i)
+                          }))
+                        : []
+                };
+            })
+        };
+    }
+    let coexistenceChecks;
+    if (process.argv.includes('--coexistence')) {
+        assert(
+            (oursAbsent || evaluatePanel) &&
+                (!officialPath || officialPanels.length === 1),
+            'Both native panels required'
+        );
+        coexistenceChecks = await verifyNativeCoexistence({
+            page,
+            ours: evaluatePanel,
+            official: officialPanels[0]?.evaluate,
+            activate: async (title) => {
+                for (const inspector of nativeInspectors)
+                    await inspector.send('Runtime.evaluate', {
+                        expression: `(async()=>{const UI=await import("./ui/legacy/legacy.js");const t=UI.InspectorView.InspectorView.instance().tabbedPane.tabs.find(t=>t.title.includes(${JSON.stringify(title)}));if(t)await UI.InspectorView.InspectorView.instance().showPanel(t.id);return true;})()`,
+                        awaitPromise: true,
+                        returnByValue: true
+                    });
+            },
+            capture: async (stage) => {
+                for (const title of officialPath
+                    ? oursAbsent
+                        ? ['Components']
+                        : ['Components', 'React']
+                    : oursAbsent
+                      ? []
+                      : ['React'])
+                    for (const inspector of nativeInspectors) {
+                        await inspector.send('Runtime.evaluate', {
+                            expression: `(async()=>{const UI=await import("./ui/legacy/legacy.js");const t=UI.InspectorView.InspectorView.instance().tabbedPane.tabs.find(t=>t.title.includes(${JSON.stringify(title)}));if(t)await UI.InspectorView.InspectorView.instance().showPanel(t.id);return true;})()`,
+                            awaitPromise: true,
+                            returnByValue: true
+                        });
+                        if (title === 'React' && evaluatePanel)
+                            await evaluatePanel(
+                                `document.querySelector('.dt-state-viewer')?.scrollIntoView({block:'end'});true`
+                            );
+                        const shot = await inspector.send(
+                            'Page.captureScreenshot',
+                            { format: 'png' }
+                        );
+                        if (shot.result?.data)
+                            fs.writeFileSync(
+                                `${output}/${stage}-${title}-${inspector.targetId}.png`,
+                                Buffer.from(shot.result.data, 'base64')
+                            );
+                    }
+            }
+        });
+        const owner = coexistenceProbe?.hook.bootstrap?.owner;
+        if (requestedHookOrder)
+            assert.equal(
+                owner,
+                requestedHookOrder === 'ours-first'
+                    ? 'our-bootstrap'
+                    : 'existing-hook',
+                'Requested hook order was not achieved'
+            );
+    }
+    let unknownHookChecks;
+    if (unknownHookMode) {
+        assert(evaluatePanel, 'Native panel missing');
+        const hook = await page.evaluate(() => ({
+            same:
+                window.__REACT_DEVTOOLS_GLOBAL_HOOK__ ===
+                window.__r10UnknownHook,
+            keys: Object.keys(window.__REACT_DEVTOOLS_GLOBAL_HOOK__),
+            marker: window.__REACT_DEVTOOLS_GLOBAL_HOOK__.marker
+        }));
+        assert.equal(
+            hook.same,
+            true,
+            'Unknown hook was not present first or was replaced'
+        );
+        let panel;
+        for (let attempt = 0; attempt < 40; attempt++) {
+            panel = await readPanel();
+            if (panel?.body.includes('incompatible')) break;
+            await page.waitForTimeout(250);
+        }
+        assert(
+            panel.body.includes('incompatible'),
+            'Explicit incompatible-hook failure missing'
+        );
+        assert(
+            !panel.body.includes('CoexistCounter'),
+            'Unknown hook fabricated a tree'
+        );
+        await page.locator('#increment').click();
+        assert.equal(
+            await page.locator('#increment').textContent(),
+            'R10 observed prop: 8'
+        );
+        unknownHookChecks = {
+            hook,
+            panel,
+            appRendered: true,
+            appUpdated: true
+        };
     }
     let updateChecks;
     let modelChecks;
@@ -569,7 +830,34 @@ try {
         JSON.stringify(
             {
                 browser,
+                artifact: {
+                    version: JSON.parse(
+                        fs.readFileSync(
+                            new URL(
+                                '../packages/devtools-chrome-extension/dist/manifest.json',
+                                import.meta.url
+                            )
+                        )
+                    ).version,
+                    prepareSha256: createHash('sha256')
+                        .update(
+                            fs.readFileSync(
+                                new URL(
+                                    '../packages/devtools-chrome-extension/dist/prepare.js',
+                                    import.meta.url
+                                )
+                            )
+                        )
+                        .digest('hex')
+                },
                 extension,
+                officialExtension,
+                officialRegistrations,
+                installationOrder,
+                controlledHookOrder,
+                coexistenceProbe,
+                coexistenceChecks,
+                unknownHookChecks,
                 url,
                 targets,
                 results,

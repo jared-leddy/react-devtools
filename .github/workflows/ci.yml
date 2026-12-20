@@ -71,6 +71,9 @@ jobs:
             - name: Classic extension script regression tests
               run: npm run test:extension-scripts
 
+            - name: Pinned browser hook integrity and coverage
+              run: npm run test:official-hook
+
             - name: Firefox UAT helper tests
               run: npm run test:firefox-uat-helper
 

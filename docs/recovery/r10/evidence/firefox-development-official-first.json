@@ -1,0 +1,157 @@
+{
+    "case": "firefox-development-official-first",
+    "artifact": {
+        "version": "0.0.15",
+        "prepareSha256": "1576e9951de312d3b1fcaff17901f3b0c1fef49f75bddc9e3619ed7ee7864745"
+    },
+    "browser": {
+        "browserName": "firefox",
+        "browserVersion": "163.0",
+        "platformName": "mac"
+    },
+    "fixtureUrl": "http://127.0.0.1:9060/development",
+    "installationOrder": "official-first",
+    "requestedHookOrder": "official-first",
+    "actualOwner": "existing-hook",
+    "hook": {
+        "url": "http://127.0.0.1:9060/development",
+        "errors": [],
+        "hook": true,
+        "bootstrap": {
+            "owner": "existing-hook",
+            "version": "8.0.1"
+        },
+        "interfaces": [
+            {
+                "id": 1,
+                "methods": [
+                    "cleanup",
+                    "clearErrorsAndWarnings",
+                    "clearErrorsForElementID",
+                    "clearWarningsForElementID",
+                    "getSerializedElementValueByPath",
+                    "deletePath",
+                    "findHostInstancesForElementID",
+                    "findLastKnownRectsForID",
+                    "flushInitialOperations",
+                    "getBestMatchForTrackedPath",
+                    "getDisplayNameForElementID",
+                    "getNearestMountedDOMNode",
+                    "getElementIDForHostInstance",
+                    "getSuspenseNodeIDForHostInstance",
+                    "getInstanceAndStyle",
+                    "getOwnersList",
+                    "getPathForElement",
+                    "getProfilingData",
+                    "handleCommitFiberRoot",
+                    "handleCommitFiberUnmount",
+                    "handlePostCommitFiberRoot",
+                    "hasElementWithId",
+                    "inspectElement",
+                    "logElementToConsole",
+                    "getComponentStack",
+                    "getElementAttributeByPath",
+                    "getElementSourceFunctionById",
+                    "onErrorOrWarning",
+                    "overrideError",
+                    "overrideSuspense",
+                    "overrideSuspenseMilestone",
+                    "overrideValueAtPath",
+                    "renamePath",
+                    "renderer",
+                    "setTraceUpdatesEnabled",
+                    "setTrackedPath",
+                    "startProfiling",
+                    "stopProfiling",
+                    "storeAsGlobal",
+                    "supportsTogglingSuspense",
+                    "updateComponentFilters",
+                    "getEnvironmentNames"
+                ]
+            }
+        ],
+        "renderers": [
+            {
+                "id": 1,
+                "version": "19.1.1",
+                "roots": 1
+            }
+        ]
+    },
+    "observed": {
+        "before": {
+            "stage": "selected",
+            "count": 7,
+            "ours": {
+                "body": "React DevTools\nCommand\nDark\nOverview\nComponents\nTimeline\nSettings\nPick component\nScroll to component\nTree filter\nState filter\nComponent tree\n5 visible nodes\n4 selected\nv\nCoexistApp\nfunction\nFunctionComponent\ncomponent\nfunction\nv\nmain\nhost\nHostComponent\nhost\nh1\nhost\nHostComponent\nhost\nv\nCoexistCounter\nfunction\nFunctionComponent\ncomponent\nfunction\nbutton\nhost\nHostComponent\nhost\n\nSelected component\nCoexistCounter\n\nNo source file\n\nNAME\nCoexistCounter\nCOMPONENT ID\nc:dd9b1061-a1b3-4c7f-915d-7c711392ea05:4\nTAGS\nFunctionComponent, component, function\nRead-only\nProps\nmarker\n\"R10 observed prop\"\nHooks\n\nObserved hook slots. Custom-hook and variable names are unavailable; state/reducer kinds may be ambiguous. Server metadata is unavailable.\n\nHook 0 (state)\n7",
+                "values": ["", ""]
+            },
+            "official": {
+                "body": "CoexistApp\nmain\nh1\nCoexistCounter\nbutton\nCoexistCounter\nprops\n:\n:\u00a0\nhooks\n1State:\nrendered by\nCoexistApp @ \ndevelopment.js:19608\n<CoexistApp>\ncreateRoot()\nreact-dom@19.1.1\nsource\ndevelopment.js:19598",
+                "values": [
+                    "",
+                    "marker",
+                    "\"R10 observed prop\"",
+                    "",
+                    "\"\"",
+                    "7"
+                ]
+            }
+        },
+        "committed": {
+            "stage": "committed",
+            "count": 8,
+            "ours": {
+                "body": "React DevTools\nCommand\nDark\nOverview\nComponents\nTimeline\nSettings\nPick component\nScroll to component\nTree filter\nState filter\nComponent tree\n5 visible nodes\n4 selected\nv\nCoexistApp\nfunction\nFunctionComponent\ncomponent\nfunction\nv\nmain\nhost\nHostComponent\nhost\nh1\nhost\nHostComponent\nhost\nv\nCoexistCounter\nfunction\nFunctionComponent\ncomponent\nfunction\nbutton\nhost\nHostComponent\nhost\n\nSelected component\nCoexistCounter\n\nNo source file\n\nNAME\nCoexistCounter\nCOMPONENT ID\nc:dd9b1061-a1b3-4c7f-915d-7c711392ea05:4\nTAGS\nFunctionComponent, component, function\nRead-only\nProps\nmarker\n\"R10 observed prop\"\nHooks\n\nObserved hook slots. Custom-hook and variable names are unavailable; state/reducer kinds may be ambiguous. Server metadata is unavailable.\n\nHook 0 (state)\n8",
+                "values": ["", ""]
+            },
+            "official": {
+                "body": "CoexistApp\nmain\nh1\nCoexistCounter\nbutton\nCoexistCounter\nprops\n:\n:\u00a0\nhooks\n1State:\nrendered by\nCoexistApp @ \ndevelopment.js:19608\n<CoexistApp>\ncreateRoot()\nreact-dom@19.1.1\nsource\ndevelopment.js:19598",
+                "values": [
+                    "",
+                    "marker",
+                    "\"R10 observed prop\"",
+                    "",
+                    "\"\"",
+                    "8"
+                ]
+            }
+        },
+        "reloaded": {
+            "stage": "reloaded",
+            "count": 7,
+            "ours": {
+                "body": "React DevTools\nCommand\nDark\nOverview\nComponents\nTimeline\nSettings\nPick component\nScroll to component\nTree filter\nState filter\nComponent tree\n5 visible nodes\n4 selected\nv\nCoexistApp\nfunction\nFunctionComponent\ncomponent\nfunction\nv\nmain\nhost\nHostComponent\nhost\nh1\nhost\nHostComponent\nhost\nv\nCoexistCounter\nfunction\nFunctionComponent\ncomponent\nfunction\nbutton\nhost\nHostComponent\nhost\n\nSelected component\nCoexistCounter\n\nNo source file\n\nNAME\nCoexistCounter\nCOMPONENT ID\nc:4a447855-0d4c-473e-80f3-03fddb91b9ec:4\nTAGS\nFunctionComponent, component, function\nRead-only\nProps\nmarker\n\"R10 observed prop\"\nHooks\n\nObserved hook slots. Custom-hook and variable names are unavailable; state/reducer kinds may be ambiguous. Server metadata is unavailable.\n\nHook 0 (state)\n7",
+                "values": ["", ""]
+            },
+            "official": {
+                "body": "CoexistApp\nCoexistCounter\nCoexistCounter\nprops\n:\n:\u00a0\nhooks\n1State:\nrendered by\nCoexistApp @ \ndevelopment.js:19608\n<CoexistApp>\ncreateRoot()\nreact-dom@19.1.1\nsource\ndevelopment.js:19596",
+                "values": [
+                    "",
+                    "marker",
+                    "\"R10 observed prop\"",
+                    "",
+                    "\"\"",
+                    "7"
+                ]
+            }
+        }
+    },
+    "unknownHook": null,
+    "consoleErrors": null,
+    "nativeConsole": [
+        {
+            "stage": "selected",
+            "messages": []
+        },
+        {
+            "stage": "committed",
+            "messages": []
+        },
+        {
+            "stage": "reloaded",
+            "messages": []
+        }
+    ],
+    "appErrors": []
+}

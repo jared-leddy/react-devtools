@@ -1,0 +1,173 @@
+{
+    "case": "chrome-development-official-first",
+    "artifact": {
+        "version": "0.0.24",
+        "prepareSha256": "34e2a844e222ea52428cc77588fc9ed1edd8505bf8d007d067ffe57f284e0c17"
+    },
+    "browser": {
+        "protocolVersion": "1.3",
+        "product": "Chrome/159.0.8154.108",
+        "revision": "@f26d35916422bec2c3e3f8447eb6ecd068c43095",
+        "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+        "jsVersion": "15.9.128.73"
+    },
+    "fixtureUrl": "http://127.0.0.1:9060/development",
+    "installationOrder": "official-first",
+    "requestedHookOrder": {
+        "requested": "official-first",
+        "mechanism": "document-start shipped script preload; actual owner verified separately"
+    },
+    "actualOwner": "existing-hook",
+    "hook": {
+        "bootstrap": {
+            "owner": "existing-hook",
+            "version": "8.0.1"
+        },
+        "settings": {
+            "appendComponentStack": true,
+            "breakOnConsoleErrors": false,
+            "showInlineWarningsAndErrors": true,
+            "hideConsoleLogsInStrictMode": false,
+            "disableSecondConsoleLogDimmingInStrictMode": false
+        },
+        "backends": ["compact"],
+        "agent": true,
+        "manager": true,
+        "keys": [
+            "rendererInterfaces",
+            "listeners",
+            "backends",
+            "renderers",
+            "hasUnsupportedRendererAttached",
+            "emit",
+            "getFiberRoots",
+            "inject",
+            "on",
+            "off",
+            "sub",
+            "supportsFiber",
+            "supportsFlight",
+            "checkDCE",
+            "onCommitFiberUnmount",
+            "onCommitFiberRoot",
+            "onPostCommitFiberRoot",
+            "setStrictMode",
+            "once",
+            "settings",
+            "reactDevtoolsAgent"
+        ],
+        "renderers": [1],
+        "interfaces": [
+            {
+                "id": 1,
+                "keys": [
+                    "cleanup",
+                    "clearErrorsAndWarnings",
+                    "clearErrorsForElementID",
+                    "clearWarningsForElementID",
+                    "getSerializedElementValueByPath",
+                    "deletePath",
+                    "findHostInstancesForElementID",
+                    "findLastKnownRectsForID",
+                    "flushInitialOperations",
+                    "getBestMatchForTrackedPath",
+                    "getDisplayNameForElementID",
+                    "getNearestMountedDOMNode",
+                    "getElementIDForHostInstance",
+                    "getSuspenseNodeIDForHostInstance",
+                    "getInstanceAndStyle",
+                    "getOwnersList",
+                    "getPathForElement",
+                    "getProfilingData",
+                    "handleCommitFiberRoot",
+                    "handleCommitFiberUnmount",
+                    "handlePostCommitFiberRoot",
+                    "hasElementWithId",
+                    "inspectElement",
+                    "logElementToConsole",
+                    "getComponentStack",
+                    "getElementAttributeByPath",
+                    "getElementSourceFunctionById",
+                    "onErrorOrWarning",
+                    "overrideError",
+                    "overrideSuspense",
+                    "overrideSuspenseMilestone",
+                    "overrideValueAtPath",
+                    "renamePath",
+                    "renderer",
+                    "setTraceUpdatesEnabled",
+                    "setTrackedPath",
+                    "startProfiling",
+                    "stopProfiling",
+                    "storeAsGlobal",
+                    "supportsTogglingSuspense",
+                    "updateComponentFilters",
+                    "getEnvironmentNames"
+                ]
+            }
+        ]
+    },
+    "observed": {
+        "before": {
+            "stage": "selected",
+            "count": 7,
+            "ours": {
+                "body": "React DevTools\nCommand\nDark\nOverview\nComponents\nTimeline\nSettings\nPick component\nScroll to component\nTree filter\nState filter\nComponent tree\n5 visible nodes\n4 selected\nv\nCoexistApp\nfunction\nFunctionComponent\ncomponent\nfunction\nv\nmain\nhost\nHostComponent\nhost\nh1\nhost\nHostComponent\nhost\nv\nCoexistCounter\nfunction\nFunctionComponent\ncomponent\nfunction\nbutton\nhost\nHostComponent\nhost\n\nSelected component\nCoexistCounter\n\nNo source file\n\nNAME\nCoexistCounter\nCOMPONENT ID\nc:f0c3b825-c41c-4c84-8188-ddc8575a5fcf:4\nTAGS\nFunctionComponent, component, function\nRead-only\nProps\nmarker\n\"R10 observed prop\"\nHooks\n\nObserved hook slots. Custom-hook and variable names are unavailable; state/reducer kinds may be ambiguous. Server metadata is unavailable.\n\nHook 0 (state)\n7",
+                "values": ["", ""]
+            },
+            "official": {
+                "body": "\n        \n        CoexistAppmainh1CoexistCounterbuttonCoexistCounterprops::\u00a0hooks1State:rendered byCoexistApp @ development.js:19608<CoexistApp>createRoot()react-dom@19.1.1sourcedevelopment.js:19596\n        \n    \n\n",
+                "values": [
+                    "",
+                    "marker",
+                    "\"R10 observed prop\"",
+                    "",
+                    "\"\"",
+                    "7"
+                ]
+            }
+        },
+        "committed": {
+            "stage": "committed",
+            "count": 8,
+            "ours": {
+                "body": "React DevTools\nCommand\nDark\nOverview\nComponents\nTimeline\nSettings\nPick component\nScroll to component\nTree filter\nState filter\nComponent tree\n5 visible nodes\n4 selected\nv\nCoexistApp\nfunction\nFunctionComponent\ncomponent\nfunction\nv\nmain\nhost\nHostComponent\nhost\nh1\nhost\nHostComponent\nhost\nv\nCoexistCounter\nfunction\nFunctionComponent\ncomponent\nfunction\nbutton\nhost\nHostComponent\nhost\n\nSelected component\nCoexistCounter\n\nNo source file\n\nNAME\nCoexistCounter\nCOMPONENT ID\nc:f0c3b825-c41c-4c84-8188-ddc8575a5fcf:4\nTAGS\nFunctionComponent, component, function\nRead-only\nProps\nmarker\n\"R10 observed prop\"\nHooks\n\nObserved hook slots. Custom-hook and variable names are unavailable; state/reducer kinds may be ambiguous. Server metadata is unavailable.\n\nHook 0 (state)\n8",
+                "values": ["", ""]
+            },
+            "official": {
+                "body": "\n        \n        CoexistAppmainh1CoexistCounterbuttonCoexistCounterprops::\u00a0hooks1State:rendered byCoexistApp @ development.js:19608<CoexistApp>createRoot()react-dom@19.1.1sourcedevelopment.js:19596\n        \n    \n\n",
+                "values": [
+                    "",
+                    "marker",
+                    "\"R10 observed prop\"",
+                    "",
+                    "\"\"",
+                    "8"
+                ]
+            }
+        },
+        "reloaded": {
+            "stage": "reloaded",
+            "count": 7,
+            "ours": {
+                "body": "React DevTools\nCommand\nDark\nOverview\nComponents\nTimeline\nSettings\nPick component\nScroll to component\nTree filter\nState filter\nComponent tree\n5 visible nodes\n4 selected\nv\nCoexistApp\nfunction\nFunctionComponent\ncomponent\nfunction\nv\nmain\nhost\nHostComponent\nhost\nh1\nhost\nHostComponent\nhost\nv\nCoexistCounter\nfunction\nFunctionComponent\ncomponent\nfunction\nbutton\nhost\nHostComponent\nhost\n\nSelected component\nCoexistCounter\n\nNo source file\n\nNAME\nCoexistCounter\nCOMPONENT ID\nc:4d14c6d6-de2b-4f6a-9922-68a9fdbc3b3b:4\nTAGS\nFunctionComponent, component, function\nRead-only\nProps\nmarker\n\"R10 observed prop\"\nHooks\n\nObserved hook slots. Custom-hook and variable names are unavailable; state/reducer kinds may be ambiguous. Server metadata is unavailable.\n\nHook 0 (state)\n7",
+                "values": ["", ""]
+            },
+            "official": {
+                "body": "\n        \n        CoexistAppmainh1CoexistCounterbuttonCoexistCounterprops::\u00a0hooks1State:rendered byCoexistApp @ development.js:19608<CoexistApp>createRoot()react-dom@19.1.1sourcedevelopment.js:19596\n        \n    \n\n",
+                "values": [
+                    "",
+                    "marker",
+                    "\"R10 observed prop\"",
+                    "",
+                    "\"\"",
+                    "7"
+                ]
+            }
+        }
+    },
+    "unknownHook": null,
+    "consoleErrors": [],
+    "nativeConsole": null,
+    "appErrors": null
+}

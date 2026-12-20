@@ -9,6 +9,7 @@ const config: Config.InitialOptions = {
         '^.+\\.(ts|tsx)$': ['ts-jest', { tsconfig: 'tsconfig.json' }]
     },
     moduleNameMapper: {
+        '^@devtools/kit/hook$': '<rootDir>/../devtools-kit/src/hook/index.ts',
         '^@devtools/core/page-backend$':
             '<rootDir>/../devtools-core/src/pageBackend.ts',
         '^@devtools/core/browser$': '<rootDir>/../devtools-core/src/browser.ts',

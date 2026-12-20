@@ -1,5 +1,7 @@
+import { verifyNativeCoexistence } from './native-coexistence.mjs';
 import { verifyFirefoxPicker } from './firefox-picker.mjs';
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import net from 'node:net';
 import { spawn } from 'node:child_process';
@@ -90,6 +92,15 @@ try {
         profile,
         'Marionette attached to a different browser profile'
     );
+    const officialPath = process.env.REACT_DEVTOOLS_OFFICIAL_FIREFOX;
+    const installationOrder =
+        process.env.REACT_DEVTOOLS_INSTALL_ORDER ?? 'ours-first';
+    let officialExtension;
+    if (officialPath && installationOrder === 'official-first')
+        officialExtension = await command('Addon:Install', {
+            path: officialPath,
+            temporary: true
+        });
     await command('Addon:Install', {
         path: new URL(
             '../packages/devtools-firefox-extension/dist',
@@ -97,8 +108,39 @@ try {
         ).pathname,
         temporary: true
     });
+    if (officialPath && !officialExtension)
+        officialExtension = await command('Addon:Install', {
+            path: officialPath,
+            temporary: true
+        });
+    if (officialPath) await new Promise((r) => setTimeout(r, 3000));
     await command('WebDriver:SetWindowRect', { width: 1500, height: 1500 });
+    const requestedHookOrder = process.env.REACT_DEVTOOLS_HOOK_ORDER;
+    if (requestedHookOrder) {
+        const sourcePath =
+            requestedHookOrder === 'ours-first'
+                ? new URL(
+                      '../packages/devtools-firefox-extension/dist/prepare.js',
+                      import.meta.url
+                  ).pathname
+                : process.env.REACT_DEVTOOLS_HOOK_SOURCE;
+        assert(
+            sourcePath,
+            'Provide the pinned official Firefox hook source for official-first verification'
+        );
+        const source = fs.readFileSync(sourcePath, 'utf8');
+        const preload = `addEventListener('DOMWindowCreated',event=>{const win=event.target.defaultView;if(win && win.top===win)win.wrappedJSObject.eval(${JSON.stringify(source)});},true);`;
+        await command('Marionette:SetContext', { value: 'chrome' });
+        await command('WebDriver:ExecuteScript', {
+            script: `Services.mm.loadFrameScript(${JSON.stringify('data:application/javascript,' + encodeURIComponent(preload))},true);return true;`,
+            args: [],
+            newSandbox: true
+        });
+        await command('Marionette:SetContext', { value: 'content' });
+    }
+    console.log('Navigating native Firefox fixture');
     await command('WebDriver:Navigate', { url });
+    console.log('Native Firefox fixture loaded');
     await new Promise((resolve) => setTimeout(resolve, 3000));
     const execute = (script) =>
         command('WebDriver:ExecuteScript', {
@@ -107,7 +149,7 @@ try {
             newSandbox: true
         });
     const app = await execute(
-        'const hook=window.__REACT_DEVTOOLS_GLOBAL_HOOK__;return {url:location.href,hook:!!hook,renderers:hook?[...hook.renderers].map(([id,r])=>({id,version:r.version,roots:hook.getFiberRoots(id).size})):[]};'
+        'const hook=window.__REACT_DEVTOOLS_GLOBAL_HOOK__;return {url:location.href,errors:window.__r10Errors??[],hook:!!hook,bootstrap:window[Symbol.for("react-devtools.browser-bootstrap.v1")],interfaces:hook?[...hook.rendererInterfaces].map(([id,value])=>({id,methods:Object.keys(value)})):[],renderers:hook?[...hook.renderers].map(([id,r])=>({id,version:r.version,roots:hook.getFiberRoots(id).size})):[]};'
     );
     if (updateMode)
         await execute(
@@ -116,12 +158,122 @@ try {
     await command('Marionette:SetContext', { value: 'chrome' });
     const showToolbox = () =>
         command('WebDriver:ExecuteAsyncScript', {
-            script: 'const done=arguments[arguments.length-1];const {require}=ChromeUtils.importESModule("resource://devtools/shared/loader/Loader.sys.mjs");const {gDevTools}=require("devtools/client/framework/devtools");(async()=>{const t=await gDevTools.showToolboxForTab(gBrowser.selectedTab);await new Promise(r=>setTimeout(r,4000));const tools=t.getVisibleAdditionalTools().map(p=>({id:p.id,label:p.label}));const react=tools.find(p=>p.label==="React");if(!react)throw Error("Native React panel missing");await t.selectTool(react.id);await new Promise(r=>setTimeout(r,7000));const frame=t.doc.querySelector("iframe[aria-label=React]");const browser=frame?.contentDocument?.querySelector("browser");done({url:gBrowser.selectedBrowser.currentURI.spec,browsingContextId:gBrowser.selectedBrowser.browsingContext.id,tools,panelUrl:browser?.getAttribute("src"),panelBody:browser?.contentDocument?.body?.innerText,panelBrowsingContextId:browser?.browsingContext?.id});})().catch(e=>done({error:String(e)}));',
+            script: 'const done=arguments[arguments.length-1];const {require}=ChromeUtils.importESModule("resource://devtools/shared/loader/Loader.sys.mjs");const {gDevTools}=require("devtools/client/framework/devtools");(async()=>{const t=await gDevTools.showToolboxForTab(gBrowser.selectedTab);await new Promise(r=>setTimeout(r,4000));const tools=t.getVisibleAdditionalTools().map(p=>({id:p.id,label:p.label}));const react=tools.find(p=>p.label==="React");if(!react)throw Error("Native React panel missing");const official=tools.find(p=>p.label.includes("Components"));if(official){await t.selectTool(official.id);await new Promise(r=>setTimeout(r,3000));}await t.selectTool(react.id);await new Promise(r=>setTimeout(r,7000));const frame=t.doc.querySelector("iframe[aria-label=React]");const browser=frame?.contentDocument?.querySelector("browser");done({url:gBrowser.selectedBrowser.currentURI.spec,browsingContextId:gBrowser.selectedBrowser.browsingContext.id,tools,panelUrl:browser?.getAttribute("src"),panelBody:browser?.contentDocument?.body?.innerText,panelBrowsingContextId:browser?.browsingContext?.id});})().catch(e=>done({error:String(e)}));',
             args: [],
             newSandbox: true
         });
     const toolbox = await showToolbox();
     console.log('Native Firefox', JSON.stringify({ app, toolbox }));
+    let coexistenceChecks;
+    const consoleChecks = [];
+    if (process.argv.includes('--coexistence')) {
+        const tool = async (label) => {
+            await command('Marionette:SetContext', { value: 'chrome' });
+            const response = await command('WebDriver:ExecuteAsyncScript', {
+                script: `const done=arguments[arguments.length-1];const {require}=ChromeUtils.importESModule('resource://devtools/shared/loader/Loader.sys.mjs');const {gDevTools}=require('devtools/client/framework/devtools');(async()=>{const t=await gDevTools.showToolboxForTab(gBrowser.selectedTab);const item=t.getVisibleAdditionalTools().find(p=>p.label.includes(${JSON.stringify(label)}));if(!item)throw Error('Native panel missing');await t.selectTool(item.id);await new Promise(r=>setTimeout(r,500));const frame=[...t.doc.querySelectorAll('iframe[aria-label]')].find(n=>n.getAttribute('aria-label')===item.label);const browser=frame?.contentDocument?.querySelector('browser');done({id:browser?.browsingContext.id,label:item.label});})().catch(e=>done({error:String(e)}));`,
+                args: [],
+                newSandbox: true
+            });
+            assert(response.value.id, JSON.stringify(response));
+            return response.value.id;
+        };
+        const oursId = await tool('React');
+        const officialId = officialPath ? await tool('Components') : undefined;
+        const evaluate = (id) => async (expression) => {
+            await command('Marionette:SetContext', { value: 'chrome' });
+            const response = await command('WebDriver:ExecuteAsyncScript', {
+                script: `const done=arguments[arguments.length-1];BrowsingContext.get(${id}).currentWindowGlobal.getActor('MarionetteCommands').executeScript(${JSON.stringify('return JSON.stringify(' + expression + ');')},[],{sandboxName:'r10',newSandbox:true}).then(done,e=>done({error:String(e)}));`,
+                args: [],
+                newSandbox: true
+            });
+            const value =
+                typeof response.value === 'string'
+                    ? JSON.parse(response.value)
+                    : response.value;
+            if (value?.error) throw Error(value.error);
+            return { result: { result: { value } } };
+        };
+        // The shared UI verifier only needs these real page operations.
+        const page = {
+            waitForTimeout: (ms) => new Promise((r) => setTimeout(r, ms)),
+            locator: (selector) => ({
+                textContent: async () => {
+                    await command('Marionette:SetContext', {
+                        value: 'content'
+                    });
+                    return (
+                        await execute(
+                            `return document.querySelector(${JSON.stringify(selector)}).textContent;`
+                        )
+                    ).value;
+                },
+                click: async () => {
+                    await command('Marionette:SetContext', {
+                        value: 'content'
+                    });
+                    await execute(
+                        `document.querySelector(${JSON.stringify(selector)}).click();return true;`
+                    );
+                }
+            }),
+            reload: async () => {
+                await command('Marionette:SetContext', { value: 'content' });
+                await command('WebDriver:Navigate', { url });
+            }
+        };
+        coexistenceChecks = await verifyNativeCoexistence({
+            page,
+            ours: evaluate(oursId),
+            official: officialId ? evaluate(officialId) : undefined,
+            activate: tool,
+            capture: async (stage) => {
+                for (const label of officialPath
+                    ? ['Components', 'React']
+                    : ['React']) {
+                    await tool(label);
+                    const shot = await command('WebDriver:TakeScreenshot', {
+                        full: true
+                    });
+                    fs.writeFileSync(
+                        `${output}/${stage}-${label}.png`,
+                        Buffer.from(shot.value, 'base64')
+                    );
+                }
+                await command('Marionette:SetContext', { value: 'chrome' });
+                const consoleRead = await command(
+                    'WebDriver:ExecuteAsyncScript',
+                    {
+                        script: `const done=arguments[arguments.length-1];const {require}=ChromeUtils.importESModule('resource://devtools/shared/loader/Loader.sys.mjs');const {gDevTools}=require('devtools/client/framework/devtools');(async()=>{const t=await gDevTools.showToolboxForTab(gBrowser.selectedTab);const p=await t.selectTool('webconsole');await new Promise(r=>setTimeout(r,300));done({messages:[...p.hud.ui.outputNode.querySelectorAll('.message')].map(n=>({level:n.getAttribute('data-level'),text:n.innerText}))});})().catch(e=>done({error:String(e)}));`,
+                        args: [],
+                        newSandbox: true
+                    }
+                );
+                assert(!consoleRead.value.error, JSON.stringify(consoleRead));
+                assert(
+                    !consoleRead.value.messages.some(
+                        (m) => m.level === 'error'
+                    ),
+                    JSON.stringify(consoleRead.value.messages)
+                );
+                consoleChecks.push({ stage, ...consoleRead.value });
+                const consoleShot = await command('WebDriver:TakeScreenshot', {
+                    full: true
+                });
+                fs.writeFileSync(
+                    `${output}/${stage}-Console.png`,
+                    Buffer.from(consoleShot.value, 'base64')
+                );
+            }
+        });
+    }
+    if (requestedHookOrder)
+        assert.equal(
+            app.value.bootstrap?.owner,
+            requestedHookOrder === 'ours-first'
+                ? 'our-bootstrap'
+                : 'existing-hook',
+            'Requested hook order not achieved'
+        );
     let pickerChecks;
     if (process.argv.includes('--picker'))
         pickerChecks = await verifyFirefoxPicker({ command, execute, output });
@@ -467,7 +619,32 @@ try {
         JSON.stringify(
             {
                 session,
+                artifact: {
+                    version: JSON.parse(
+                        fs.readFileSync(
+                            new URL(
+                                '../packages/devtools-firefox-extension/dist/manifest.json',
+                                import.meta.url
+                            )
+                        )
+                    ).version,
+                    prepareSha256: createHash('sha256')
+                        .update(
+                            fs.readFileSync(
+                                new URL(
+                                    '../packages/devtools-firefox-extension/dist/prepare.js',
+                                    import.meta.url
+                                )
+                            )
+                        )
+                        .digest('hex')
+                },
                 app,
+                officialExtension,
+                installationOrder,
+                requestedHookOrder,
+                coexistenceChecks,
+                consoleChecks,
                 toolbox,
                 updateChecks,
                 modelChecks,
@@ -485,6 +662,8 @@ try {
     if (child.exitCode === null && child.signalCode === null) {
         const exited = new Promise((resolve) => child.once('exit', resolve));
         child.kill('SIGTERM');
+        const forcedExit = setTimeout(() => child.kill('SIGKILL'), 5000);
         await exited;
+        clearTimeout(forcedExit);
     }
 }

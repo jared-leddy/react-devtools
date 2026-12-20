@@ -22,10 +22,10 @@ test('emits standalone classic scripts with isolated lexical bindings', async ()
             'import {value} from "./shared.js"; const collision=value+1; globalThis.second=collision;'
         );
         const emitted = [];
-        await extensionClassicScripts({
-            prepare,
-            detector
-        }).generateBundle.call({ emitFile: (file) => emitted.push(file) });
+        await extensionClassicScripts(
+            { prepare, detector },
+            { prepend: { prepare: () => 'globalThis.bootstrap="ready";\n' } }
+        ).generateBundle.call({ emitFile: (file) => emitted.push(file) });
         assert.deepEqual(
             emitted.map((file) => file.fileName),
             ['prepare.js', 'detector.js']
@@ -36,6 +36,7 @@ test('emits standalone classic scripts with isolated lexical bindings', async ()
             new Script(file.source).runInContext(context);
         });
         assert.equal(context.first, 7);
+        assert.equal(context.bootstrap, 'ready');
         assert.equal(context.second, 8);
         new Script(emitted[0].source).runInContext(context);
     } finally {

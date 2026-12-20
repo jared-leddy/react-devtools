@@ -1,3 +1,5 @@
+// Historical simulated-hook experiment; not official-extension compatibility evidence.
+// Current browser integration and native gates: docs/recovery/r10/BACKEND_DECISION.md.
 function createOfficialStyleHook() {
     let uid = 0;
     const listeners = new Map();
@@ -209,4 +211,4 @@ runWrappedScenario();
 runReplacementScenario();
 runInstalledScenario();
 
-console.log('React global hook coexistence prototype passed.');
+console.log('Historical simulated-hook experiment passed; no official renderer was tested.');

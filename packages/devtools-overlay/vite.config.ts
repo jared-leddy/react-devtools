@@ -1,3 +1,7 @@
+import {
+    officialHookSource,
+    officialHookNotices
+} from '../../scripts/official-hook.mjs';
 import { resolve } from 'node:path';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
@@ -27,11 +31,15 @@ export default defineConfig({
     plugins: [
         react(),
         browserBoundaryPlugin(),
-        extensionClassicScripts({
-            prepare: resolve(
-                __dirname,
-                '../devtools-chrome-extension/src/content/prepare.ts'
-            )
-        })
+        officialHookNotices(),
+        extensionClassicScripts(
+            {
+                prepare: resolve(
+                    __dirname,
+                    '../devtools-chrome-extension/src/content/prepare.ts'
+                )
+            },
+            { prepend: { prepare: () => officialHookSource('firefox') } }
+        )
     ]
 });

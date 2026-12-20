@@ -99,9 +99,9 @@ describe('@devtools/kit', () => {
 
         expect(rendererID).toBe(1);
         expect(hook!.renderers.get(rendererID)).toBe(renderer);
-        expect(hook!.rendererInterfaces.get(rendererID)).toEqual({ renderer });
+        expect(hook!.rendererInterfaces.size).toBe(0);
         expect(hook!.getFiberRoots(rendererID).has(root)).toBe(true);
-        expect(events).toEqual(['renderer:1', 'renderer-attached:1']);
+        expect(events).toEqual(['renderer:1']);
         expect(roots).toEqual([
             {
                 didError: false,
@@ -198,7 +198,7 @@ describe('@devtools/kit', () => {
         expect(unmountEvents).toEqual([{ fiber, rendererID }]);
     });
 
-    it('wraps existing hooks that do not populate rendererInterfaces', () => {
+    it('does not fabricate interfaces when the owner has not attached one', () => {
         const existingHook = createMockHook({
             shouldTrackRendererInterface: false
         });
@@ -216,11 +216,65 @@ describe('@devtools/kit', () => {
 
         installation.hook!.inject(renderer);
 
-        expect(rendererAttachedEvents).toEqual([
-            { id: 101, rendererInterface: { renderer } }
-        ]);
+        expect(rendererAttachedEvents).toEqual([]);
     });
 
+    it('preserves injection and interface ownership across repeated observation', () => {
+        const raw = createMockHook();
+        const inject = raw.inject;
+        const interfaces = raw.rendererInterfaces;
+        const first = createDevToolsHook({
+            target: { __REACT_DEVTOOLS_GLOBAL_HOOK__: raw }
+        });
+        const commit = raw.onCommitFiberRoot;
+        createDevToolsHook({ target: { __REACT_DEVTOOLS_GLOBAL_HOOK__: raw } });
+        expect(raw.inject).toBe(inject);
+        expect(raw.rendererInterfaces).toBe(interfaces);
+        expect(raw.onCommitFiberRoot).toBe(commit);
+        const listener = jest.fn();
+        first.hook!.on('commit-fiber-root', listener);
+        raw.onCommitFiberRoot(101, { current: {} });
+        expect(listener).toHaveBeenCalledTimes(1);
+    });
+    it('leaves protected existing hooks untouched', () => {
+        const raw = Object.freeze(createMockHook());
+        const commit = raw.onCommitFiberRoot;
+        const result = createDevToolsHook({
+            target: { __REACT_DEVTOOLS_GLOBAL_HOOK__: raw },
+            logger: { warn: jest.fn(), error: jest.fn() }
+        });
+        expect(result.mode).toBe('disabled');
+        expect(raw.onCommitFiberRoot).toBe(commit);
+    });
+    it('leaves callbacks untouched when a missing once property is protected', () => {
+        const raw = createMockHook();
+        const commit = raw.onCommitFiberRoot;
+        Object.defineProperty(raw, 'once', {
+            value: undefined,
+            writable: false
+        });
+        const installation = createDevToolsHook({
+            target: { __REACT_DEVTOOLS_GLOBAL_HOOK__: raw },
+            logger: { warn: jest.fn(), error: jest.fn() }
+        });
+        expect(installation.mode).toBe('disabled');
+        expect(raw.onCommitFiberRoot).toBe(commit);
+    });
+    it('rejects a method-name-only hook even with a rendererInterfaces Map', () => {
+        const raw = {
+            supportsFiber: true,
+            inject: jest.fn(),
+            onCommitFiberRoot: jest.fn(),
+            onCommitFiberUnmount: jest.fn(),
+            rendererInterfaces: new Map()
+        };
+        const result = createDevToolsHook({
+            target: { __REACT_DEVTOOLS_GLOBAL_HOOK__: raw },
+            logger: { warn: jest.fn(), error: jest.fn() }
+        });
+        expect(result.mode).toBe('disabled');
+        expect(raw.inject).not.toHaveBeenCalled();
+    });
     it('disables installation and warns when a conflicting hook exists', () => {
         const warn = jest.fn();
         const target = {
@@ -282,8 +336,13 @@ function createMockHook(
 
             if (options.shouldTrackRendererInterface ?? true) {
                 hook.rendererInterfaces.set(101, { renderer });
+                hook.emit('renderer-attached', {
+                    id: 101,
+                    rendererInterface: hook.rendererInterfaces.get(101)
+                });
             }
 
+            hook.emit('renderer', { id: 101, renderer });
             return 101;
         },
         off(event: string, listener: MockListener) {
