@@ -21,8 +21,6 @@
     --font-sans: 'DM Sans', Avenir, Helvetica, Arial, sans-serif;
     --font-mono: 'DM Mono', ui-monospace, monospace;
     --font-data-field: 'Roboto Mono', Menlo, Consolas, monospace;
-    --z-index-max: 2147483646;
-    --z-index-max-override: 2147483647;
 }
 
 /* UnoCSS "$ui-*" shortcuts */
@@ -68,7 +66,7 @@
     @apply rounded-[3px];
 }
 @utility ui-border-base {
-    @apply border-gray-500/20;
+    @apply border-gray/20;
 }
 @utility ui-text {
     @apply text-black dark:text-[#dfe0e2];
@@ -88,10 +86,10 @@
     @apply text-black dark:text-[#dfe0e2];
 }
 @utility bg-active {
-    background-color: color-mix(in srgb, gray 5%, transparent);
+    @apply bg-gray/5;
 }
 @utility border-base {
-    border-color: color-mix(in srgb, gray 20%, transparent);
+    @apply border-gray/20;
 }
 @utility navbar-base {
     @apply h-[50px] border-b border-base;
@@ -100,8 +98,7 @@
     @apply transition-all duration-200;
 }
 @utility x-divider {
-    @apply h-px w-full;
-    background-color: color-mix(in srgb, gray 15%, transparent);
+    @apply h-px w-full bg-gray/15;
 }
 @utility glass-effect {
     @apply bg-white/80 backdrop-blur-[6px] dark:bg-[#121212]/90;
@@ -133,8 +130,24 @@
 @utility state-value-string {
     color: #ffb980;
 }
+@utility panel-grids-center {
+    @apply flex h-full flex-col items-center justify-center gap-2;
+}
+@utility selectable-item {
+    @apply flex cursor-pointer items-center rounded px-2 py-1 hover:bg-primary-200 dark:hover:bg-gray-800;
+    &.active {
+        @apply bg-primary-600 text-white hover:bg-primary-600 hover:text-white;
+    }
+}
 
 @layer base {
+    *,
+    ::after,
+    ::before,
+    ::backdrop,
+    ::file-selector-button {
+        border-color: #e5e7eb;
+    }
     html {
         font-family: var(--font-sans);
         overflow-y: scroll;
@@ -184,4 +197,39 @@
 }
 .no-scrollbar {
     scrollbar-width: none;
+}
+
+/* CodeBlock line numbers (devtools/packages/ui/src/components/CodeBlock.vue) */
+.code-block-lines .shiki code {
+    counter-reset: step;
+    counter-increment: step calc(var(--start, 1) - 1);
+}
+.code-block-lines .shiki code .line::before {
+    content: counter(step);
+    counter-increment: step;
+    width: 2.5rem;
+    padding-right: 0.5rem;
+    margin-right: 0.5rem;
+    display: inline-block;
+    text-align: right;
+    color: rgb(163 163 163 / 0.5);
+}
+.code-block-lines .shiki,
+.code-block-lines .shiki span {
+    background-color: white !important;
+}
+html.dark .code-block-lines .shiki,
+html.dark .code-block-lines .shiki span {
+    background-color: #121212 !important;
+}
+.code-block-lines pre:focus-visible {
+    outline: none;
+}
+html.dark .shiki,
+html.dark .shiki span {
+    color: var(--shiki-dark) !important;
+    background-color: var(--shiki-dark-bg) !important;
+    font-style: var(--shiki-dark-font-style) !important;
+    font-weight: var(--shiki-dark-font-weight) !important;
+    text-decoration: var(--shiki-dark-text-decoration) !important;
 }

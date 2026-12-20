@@ -5,12 +5,19 @@
     "license": "UNLICENSED",
     "description": "React design system components for the React DevTools panel.",
     "type": "module",
+    "sideEffects": [
+        "*.css"
+    ],
     "main": "./dist/devtools-ui.js",
     "types": "./dist/index.d.ts",
     "exports": {
         ".": {
             "types": "./dist/index.d.ts",
             "import": "./dist/devtools-ui.js"
+        },
+        "./kit": {
+            "types": "./dist/kit/index.d.ts",
+            "import": "./dist/kit.js"
         },
         "./style.css": "./dist/style.css",
         "./fonts.css": "./src/fonts.css",
@@ -28,6 +35,7 @@
         "typecheck": "tsc --noEmit"
     },
     "dependencies": {
+        "@floating-ui/react": "^0.27.20",
         "@fontsource/dm-mono": "^5.3.1",
         "@fontsource/dm-sans": "^5.3.1",
         "@fontsource/roboto-mono": "^5.3.1",

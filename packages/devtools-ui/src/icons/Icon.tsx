@@ -1,7 +1,7 @@
 import type { SVGProps } from 'react';
 import { iconData } from './icon-data';
 
-export interface IconProps extends Omit<SVGProps<SVGSVGElement>, 'name'> {
+export interface IconSvgProps extends Omit<SVGProps<SVGSVGElement>, 'name'> {
     /** Iconify token as used by Vue DevTools, for example `i-carbon-add`. */
     name: string;
 }
@@ -10,7 +10,7 @@ export interface IconProps extends Omit<SVGProps<SVGSVGElement>, 'name'> {
  * Inline SVG icon resolved from build-time data. Sizes like UnoCSS
  * `presetIcons` (scale 1.2, inline-block, vertical-align middle).
  */
-export function Icon({ name, ...props }: IconProps) {
+export function IconSvg({ name, ...props }: IconSvgProps) {
     const icon = iconData[name];
     if (!icon) return null;
     return (

@@ -6,11 +6,12 @@ import sharp from 'sharp';
 import { pages } from './pages.mjs';
 
 /**
- * Usage: node scripts/parity/compare.mjs <vue-dir> <react-dir> <out-dir>
+ * Usage: node scripts/parity/compare.mjs <vue-dir> <react-dir> <out-dir> [id,id,...]
  * Produces <out-dir>/<id>-side-by-side.png (vue | react | diff) and report.json
  * with the share of differing pixels per page.
  */
-const [vueDir, reactDir, out] = process.argv.slice(2);
+const [vueDir, reactDir, out, idList] = process.argv.slice(2);
+const ids = idList ? idList.split(',') : pages.map((page) => page.id);
 if (!vueDir || !reactDir || !out) {
     throw new Error('Usage: compare.mjs <vue-dir> <react-dir> <out-dir>');
 }
@@ -26,7 +27,7 @@ async function raw(file) {
     return { data, ...info };
 }
 
-for (const { id } of pages) {
+for (const id of ids) {
     const vuePath = path.join(vueDir, `${id}.png`);
     const reactPath = path.join(reactDir, `${id}.png`);
     if (!fs.existsSync(vuePath) || !fs.existsSync(reactPath)) {

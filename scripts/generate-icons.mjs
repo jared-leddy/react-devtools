@@ -43,6 +43,19 @@ for (const dir of sourceDirs) {
     }
 }
 
+// Names for IcIcon (Material "ic" set, used without the i-ic- prefix).
+for (const dir of sourceDirs) {
+    for (const file of walk(dir)) {
+        if (file.endsWith('constants/ic-icons.ts')) continue;
+        const text = readFileSync(file, 'utf8');
+        for (const [, name] of text.matchAll(
+            /['"](baseline-[a-z0-9-]+|round-[a-z0-9-]+|outline-[a-z0-9-]+|sharp-[a-z0-9-]+|twotone-[a-z0-9-]+)['"]/g
+        )) {
+            tokens.add(`i-ic:${name}`);
+        }
+    }
+}
+
 const setsDir = join(root, 'node_modules/@iconify-json');
 const sets = readdirSync(setsDir).sort((a, b) => b.length - a.length);
 const loaded = new Map();

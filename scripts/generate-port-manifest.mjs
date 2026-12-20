@@ -1,10 +1,10 @@
-import { readdirSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
 const root = new URL('..', import.meta.url).pathname;
 const vueRoot = join(root, 'devtools/packages');
 const sources = [
-    ['UI kit', 'ui/src/components', 'packages/devtools-ui/src/components'],
+    ['UI kit', 'ui/src/components', 'packages/devtools-ui/src/kit'],
     ['Client', 'client/src', 'packages/devtools-client/src'],
     ['Applet', 'applet/src', 'packages/devtools-client/src/applet'],
     ['Overlay', 'overlay/src', 'packages/devtools-overlay/src']
@@ -41,13 +41,48 @@ function reactName(rel) {
     return rel;
 }
 
+const deviations = {
+    'ui/src/components/Button.vue':
+        '`type` prop is `variant` (clashes with the HTML attribute); `router-link` becomes `as`/`href`; slots become `icon`/`iconRight` props',
+    'ui/src/components/Checkbox.vue': 'v-model becomes `value`/`onChange`',
+    'ui/src/components/CodeBlock.vue':
+        'shiki loads jsx/tsx grammars instead of vue/vue-html; plain branch keeps line numbers',
+    'ui/src/components/Confirm.vue': 'v-model becomes `open`/`onChange`',
+    'ui/src/components/DarkToggle.vue':
+        'default slot becomes a render-prop child; storage key is `__react-devtools-theme__`',
+    'ui/src/components/Dialog.vue':
+        'v-model becomes `open`/`onChange`; Teleport is a portal; Transition is a local helper',
+    'ui/src/components/Drawer.vue':
+        'v-model becomes `open`/`onChange`; `top` takes an element, not a selector',
+    'ui/src/components/Dropdown.vue':
+        'floating-vue replaced by @floating-ui/react (Popper.tsx); slots become props',
+    'ui/src/components/DropdownButton.vue':
+        '`v-close-popper` becomes a dropdown context `hide()`',
+    'ui/src/components/FormField.vue': 'v-model becomes `value`/`onChange`',
+    'ui/src/components/IcIcon.vue':
+        'icon data is generated at build time from @iconify-json/ic',
+    'ui/src/components/Icon.vue':
+        'renders inline SVG from build-time data instead of a CSS mask class',
+    'ui/src/components/Input.vue': 'v-model becomes `value`/`onChange`',
+    'ui/src/components/Notification.vue':
+        'imperative `showNotification` lives in showNotification.tsx',
+    'ui/src/components/Select.vue':
+        'v-model becomes `value`/`onChange`; slots become render props',
+    'ui/src/components/Switch.vue': 'v-model becomes `value`/`onChange`',
+    'ui/src/components/Tooltip.vue':
+        'floating-vue replaced by @floating-ui/react (Popper.tsx)'
+};
 const rows = [];
 for (const [group, vueDir, reactDir] of sources) {
     for (const file of walk(join(vueRoot, vueDir)).sort()) {
         const rel = relative(join(vueRoot, vueDir), file);
         const target = join(reactDir, reactName(rel));
+        const status = existsSync(join(root, target))
+            ? 'ported'
+            : 'not started';
+        const deviation = deviations[`${vueDir}/${rel}`] ?? '';
         rows.push(
-            `| ${group} | \`devtools/packages/${vueDir}/${rel}\` | \`${target}\` | not started | |`
+            `| ${group} | \`devtools/packages/${vueDir}/${rel}\` | \`${target}\` | ${status} | ${deviation} |`
         );
     }
 }

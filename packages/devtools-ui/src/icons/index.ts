@@ -1,1 +1,1 @@
-export { Icon, type IconProps } from './Icon';
+export { IconSvg, type IconSvgProps } from './Icon';

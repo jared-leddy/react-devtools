@@ -7,8 +7,11 @@ export default defineConfig({
     build: {
         cssCodeSplit: false,
         lib: {
-            entry: resolve(__dirname, 'src/index.ts'),
-            fileName: () => 'devtools-ui.js',
+            entry: {
+                'devtools-ui': resolve(__dirname, 'src/index.ts'),
+                kit: resolve(__dirname, 'src/kit/index.ts')
+            },
+            fileName: (_format, name) => `${name}.js`,
             formats: ['es']
         },
         rollupOptions: {

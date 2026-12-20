@@ -1,10 +1,10 @@
 import '@testing-library/jest-dom';
 import { render } from '@testing-library/react';
-import { Icon } from '../src';
+import { IconSvg } from '../src';
 
-describe('Icon', () => {
+describe('IconSvg', () => {
     it('renders build-time SVG data for a known Iconify token', () => {
-        const { container } = render(<Icon name="i-carbon-add" />);
+        const { container } = render(<IconSvg name="i-carbon-add" />);
         const svg = container.querySelector('svg');
 
         expect(svg).toHaveAttribute('aria-hidden', 'true');
@@ -13,7 +13,9 @@ describe('Icon', () => {
     });
 
     it('renders nothing for an unknown token', () => {
-        const { container } = render(<Icon name="i-carbon-does-not-exist" />);
+        const { container } = render(
+            <IconSvg name="i-carbon-does-not-exist" />
+        );
 
         expect(container).toBeEmptyDOMElement();
     });

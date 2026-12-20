@@ -5,7 +5,9 @@ const config: Config.InitialOptions = {
         'src/**/*.{ts,tsx}',
         '!src/**/*.d.ts',
         '!src/demo.tsx',
-        '!src/demo/**'
+        '!src/demo/**',
+        '!src/kit-gallery.tsx',
+        '!src/kit-gallery/**'
     ],
     coverageDirectory: 'coverage',
     coverageReporters: ['text', 'html', 'lcov'],
@@ -20,6 +22,7 @@ const config: Config.InitialOptions = {
     moduleFileExtensions: ['ts', 'tsx', 'js', 'jsx', 'json'],
     moduleNameMapper: {
         '^shiki$': '<rootDir>/tests/shikiMock.ts',
+        '^shiki/.*$': '<rootDir>/tests/shikiKitMock.ts',
         '\\.(css)$': 'identity-obj-proxy'
     },
     rootDir: '.',
