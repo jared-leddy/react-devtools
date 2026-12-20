@@ -301,3 +301,11 @@ html.dark .shiki span {
 @utility animate-fade {
     animation: fade 2s infinite alternate;
 }
+
+/* theme-card-* (devtools/packages/client/uno.config.ts) */
+@utility theme-card-green {
+    @apply flex min-h-25 min-w-40 items-center justify-center gap-2 rounded-[0.25rem] border border-base bg-base p-2 opacity-50 shadow-sm saturate-0 transition-all hover:bg-[#4ade80]/10 hover:text-[#16a34a] hover:opacity-100 hover:saturate-100;
+}
+@utility theme-card-lime {
+    @apply flex min-h-25 min-w-40 items-center justify-center gap-2 rounded-[0.25rem] border border-base bg-base p-2 opacity-50 shadow-sm saturate-0 transition-all hover:bg-[#a3e635]/10 hover:text-[#65a30d] hover:opacity-100 hover:saturate-100;
+}

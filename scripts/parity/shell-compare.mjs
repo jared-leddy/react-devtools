@@ -7,7 +7,7 @@ import { viewport } from './pages.mjs';
 import { openClient } from './targets.mjs';
 
 /**
- * Usage: node scripts/parity/shell-compare.mjs <out-dir> <vue-url> <react-url> [shell|components]
+ * Usage: node scripts/parity/shell-compare.mjs <out-dir> <vue-url> <react-url> [shell|components|overview]
  * Drives both shells through the same states (rail, docking panel, expanded
  * sidebar, command palette, split screen), then runs compare.mjs on them.
  * Both fixtures must already be running.
@@ -80,7 +80,30 @@ const componentStates = [
         }
     ]
 ];
-const states = set === 'components' ? componentStates : shellStates;
+const overviewStates = [
+    ['overview-default', async () => {}],
+    [
+        'overview-hover-card',
+        async (client) => {
+            await client.locator('a[href="/pages"]').last().hover();
+            await client.waitForTimeout(500);
+        }
+    ],
+    [
+        'overview-narrow',
+        async (client) => {
+            await client.setViewportSize({ height: 828, width: 900 });
+            await client.waitForTimeout(600);
+        }
+    ]
+];
+const statesBySet = {
+    components: componentStates,
+    overview: overviewStates,
+    shell: shellStates
+};
+const states = statesBySet[set];
+const startPath = set === 'overview' ? '/overview' : '/components';
 
 async function capture(target, url, dir) {
     fs.mkdirSync(dir, { recursive: true });
@@ -96,7 +119,7 @@ async function capture(target, url, dir) {
         for (const [id, act] of states) {
             const client = await openClient(context, page, target);
             try {
-                await client.locator('a[href="/components"]').first().click();
+                await client.locator(`a[href="${startPath}"]`).first().click();
                 await client.waitForTimeout(400);
                 await client.mouse.move(1500, 700);
                 await act(client);

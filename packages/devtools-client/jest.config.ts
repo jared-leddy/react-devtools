@@ -26,6 +26,7 @@ const config: Config.InitialOptions = {
         '^@devtools/ui/style.css$': 'identity-obj-proxy',
         '\\.(css)$': 'identity-obj-proxy'
     },
+    globals: { __DEVTOOLS_VERSION__: '0.0.0-test' },
     rootDir: '.',
     setupFilesAfterEnv: ['<rootDir>/jest.setup.ts'],
     testEnvironment: 'jsdom',

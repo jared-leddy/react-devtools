@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react';
 import { EmptyPane } from '../components/common/EmptyPane';
 import { ComponentsPage } from './components';
+import { OverviewPage } from './overview';
 
 /**
  * Pages by tab path. Each page is added here as it is ported from
@@ -8,7 +9,8 @@ import { ComponentsPage } from './components';
  * renders `NotPortedPage`.
  */
 export const pageRegistry: Record<string, ComponentType> = {
-    components: ComponentsPage
+    components: ComponentsPage,
+    overview: OverviewPage
 };
 
 export function NotPortedPage() {

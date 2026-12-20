@@ -59,7 +59,7 @@ function sessionFor(
 
 function renderShell(
     session: DevToolsSession,
-    initialEntries: string[] = ['/overview']
+    initialEntries: string[] = ['/pages']
 ) {
     return render(
         <DevToolsSessionProvider session={session}>
@@ -89,7 +89,7 @@ describe('ShellApp', () => {
     });
 
     it('renders the Vue rail instead of the old header, pill tabs and cards', () => {
-        updateDevtoolsClientState({ isFirstVisit: false, route: '/overview' });
+        updateDevtoolsClientState({ isFirstVisit: false, route: '/pages' });
         const { container } = renderShell(sessionFor('connected'));
         const links = [...container.querySelectorAll('a')].map((a) =>
             a.getAttribute('href')
@@ -171,17 +171,19 @@ describe('ShellApp', () => {
         });
         expect(
             screen.getAllByText('This page is not ported yet.')
-        ).toHaveLength(2);
+        ).toHaveLength(1);
+        expect(screen.getByText('Star on GitHub')).toBeInTheDocument();
         await act(async () => {
             fireEvent.click(screen.getByText('Close Split Screen'));
         });
         expect(
             screen.getAllByText('This page is not ported yet.')
         ).toHaveLength(1);
+        expect(screen.queryByText('Star on GitHub')).not.toBeInTheDocument();
     });
 
     it('shows a chosen tab in the split pane', async () => {
-        updateDevtoolsClientState({ isFirstVisit: false, route: '/overview' });
+        updateDevtoolsClientState({ isFirstVisit: false, route: '/pages' });
         updateDevtoolsClientState({
             splitScreen: { enabled: true, size: [50, 50], view: 'timeline' }
         });
@@ -192,7 +194,7 @@ describe('ShellApp', () => {
     });
 
     it('lets the user pick a tab for the split pane from the grid', async () => {
-        updateDevtoolsClientState({ isFirstVisit: false, route: '/overview' });
+        updateDevtoolsClientState({ isFirstVisit: false, route: '/pages' });
         updateDevtoolsClientState({
             splitScreen: { enabled: true, size: [50, 50], view: '' }
         });
@@ -225,7 +227,7 @@ describe('ShellApp', () => {
     });
 
     it('resizes the split panes by dragging the splitter', () => {
-        updateDevtoolsClientState({ isFirstVisit: false, route: '/overview' });
+        updateDevtoolsClientState({ isFirstVisit: false, route: '/pages' });
         updateDevtoolsClientState({
             splitScreen: { enabled: true, size: [50, 50], view: 'timeline' }
         });

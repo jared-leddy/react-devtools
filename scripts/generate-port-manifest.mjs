@@ -68,6 +68,8 @@ const notStarted = new Set(['overlay/src/App.vue']);
 const composableNote =
     'refs become React state; provide/inject becomes a Provider component (.tsx)';
 const deviations = {
+    'client/src/pages/overview.vue':
+        'fed by the session snapshot, not RPC: React version from the first renderer, pages from routes, components counted from the tree; GitHub links point at this repo; version comes from a build-time define',
     'applet/src/composables/hover.ts':
         'shares the client port (identical in Vue)',
     'applet/src/composables/select.ts':

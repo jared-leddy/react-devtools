@@ -30,3 +30,11 @@ export function useHostEnv(win?: Window): HostEnv {
     if (isInIframe(win)) return 'iframe';
     return 'separate-window';
 }
+
+/** Port of `isMacOS()` from @vue/devtools-shared. */
+export function isMacOS(): boolean {
+    return (
+        typeof navigator !== 'undefined' &&
+        /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent)
+    );
+}
