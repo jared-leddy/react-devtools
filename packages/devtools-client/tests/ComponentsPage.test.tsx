@@ -1,0 +1,277 @@
+import {
+    act,
+    fireEvent,
+    render,
+    screen,
+    waitFor
+} from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
+import type { ComponentNode, DevToolsSession } from '@devtools/core/browser';
+import { createInitialDevToolsCoreState } from '../../devtools-core/src/state';
+import { ComponentsPage } from '../src/pages/components';
+import { TreeViewer } from '../src/applet/components/TreeViewer';
+import { ExpandedProvider } from '../src/applet/composables/toggle-expanded';
+import {
+    filterInspectorState,
+    normalizeComponentState
+} from '../src/applet/utils/state';
+import { filterTreeNodes, toTreeNodes } from '../src/applet/utils/tree';
+import { CommandRegistryProvider } from '../src/composables';
+import { DevToolsSessionProvider } from '../src/session';
+
+const components: ComponentNode[] = [
+    {
+        children: [
+            {
+                displayName: 'Header',
+                id: 'c2',
+                key: 'top',
+                rootId: 'r1',
+                source: {
+                    columnNumber: 1,
+                    fileName: '/src/Header.tsx',
+                    lineNumber: 4
+                },
+                tags: ['memo']
+            },
+            { displayName: 'Footer', id: 'c3', rootId: 'r1' }
+        ],
+        displayName: 'App',
+        id: 'c1',
+        rootId: 'r1'
+    },
+    { displayName: 'Header', id: 'c2', key: 'top', rootId: 'r1' },
+    { displayName: 'Footer', id: 'c3', rootId: 'r1' }
+];
+
+function makeSession(overrides: Partial<DevToolsSession> = {}) {
+    const state = {
+        ...createInitialDevToolsCoreState(),
+        componentState: {
+            c1: {
+                componentId: 'c1',
+                rootId: 'r1',
+                sections: [
+                    {
+                        fields: [
+                            { name: 'title', value: 'Hello' },
+                            { name: 'count', value: 3 },
+                            { name: 'on', value: true },
+                            {
+                                name: 'items',
+                                value: {
+                                    _custom: {
+                                        display: 'Array(2)',
+                                        type: 'array',
+                                        value: ['a', 'b']
+                                    }
+                                }
+                            }
+                        ],
+                        name: 'props'
+                    },
+                    {
+                        fields: [],
+                        name: 'hooks',
+                        notice: 'Hooks unavailable'
+                    }
+                ]
+            }
+        },
+        components
+    };
+    const snapshot = { sessionId: 's', state, status: 'connected' as const };
+    const session: DevToolsSession = {
+        connect: async () => {},
+        dispose: () => {},
+        getSnapshot: () => snapshot,
+        clearHighlight: jest.fn(async () => {}),
+        highlightComponent: jest.fn(async () => {}),
+        inspectComponent: jest.fn(async () => undefined),
+        scrollToComponent: jest.fn(async () => true),
+        setInspectMode: jest.fn(async () => {}),
+        subscribe: () => () => {},
+        ...overrides
+    };
+    return session;
+}
+
+function renderPage(session: DevToolsSession) {
+    return render(
+        <MemoryRouter>
+            <DevToolsSessionProvider session={session}>
+                <CommandRegistryProvider>
+                    <ComponentsPage />
+                </CommandRegistryProvider>
+            </DevToolsSessionProvider>
+        </MemoryRouter>
+    );
+}
+
+describe('ComponentsPage', () => {
+    it('shows the root, expands it, and loads its state', async () => {
+        const session = makeSession();
+        renderPage(session);
+        expect((await screen.findAllByText('App')).length).toBeGreaterThan(0);
+        expect(
+            screen.getByPlaceholderText('Find components...')
+        ).toBeInTheDocument();
+        expect(
+            screen.getByPlaceholderText('Filter State...')
+        ).toBeInTheDocument();
+        await waitFor(() =>
+            expect(session.inspectComponent).toHaveBeenCalledWith({
+                componentId: 'c1',
+                rootId: 'r1'
+            })
+        );
+        expect(screen.getByText('Header')).toBeInTheDocument();
+        expect(screen.getByText('props')).toBeInTheDocument();
+        expect(screen.getByText('title')).toBeInTheDocument();
+        expect(screen.getByText('"Hello"')).toBeInTheDocument();
+        expect(screen.getByText('Array(2)')).toBeInTheDocument();
+    });
+
+    it('selects a node and requests its state', async () => {
+        const session = makeSession();
+        renderPage(session);
+        fireEvent.click(await screen.findByText('Header'));
+        await waitFor(() =>
+            expect(session.inspectComponent).toHaveBeenLastCalledWith({
+                componentId: 'c2',
+                rootId: 'r1'
+            })
+        );
+    });
+
+    it('filters state by key', async () => {
+        renderPage(makeSession());
+        await screen.findByText('title');
+        fireEvent.change(screen.getByPlaceholderText('Filter State...'), {
+            target: { value: 'count' }
+        });
+        expect(screen.queryByText('title')).not.toBeInTheDocument();
+        expect(screen.getByText('count')).toBeInTheDocument();
+    });
+
+    it('moves the selection with the arrow keys', async () => {
+        const session = makeSession();
+        renderPage(session);
+        await screen.findByText('Header');
+        fireEvent.keyDown(window, { key: 'ArrowDown' });
+        await waitFor(() =>
+            expect(session.inspectComponent).toHaveBeenLastCalledWith({
+                componentId: 'c2',
+                rootId: 'r1'
+            })
+        );
+        fireEvent.keyDown(window, { key: 'ArrowUp' });
+        await waitFor(() =>
+            expect(session.inspectComponent).toHaveBeenLastCalledWith({
+                componentId: 'c1',
+                rootId: 'r1'
+            })
+        );
+    });
+
+    it('starts the picker with Ctrl+S', async () => {
+        const session = makeSession();
+        renderPage(session);
+        await screen.findAllByText('App');
+        fireEvent.keyDown(window, { ctrlKey: true, key: 's' });
+        expect(session.setInspectMode).toHaveBeenCalledWith(true);
+    });
+
+    it('debounces highlight on hover and clears it on leave', async () => {
+        jest.useFakeTimers();
+        try {
+            const session = makeSession();
+            renderPage(session);
+            await act(async () => {});
+            const row = screen
+                .getAllByText('App')[0]
+                ?.closest('.group') as HTMLElement;
+            fireEvent.mouseOver(row);
+            act(() => {
+                jest.advanceTimersByTime(250);
+            });
+            expect(session.highlightComponent).toHaveBeenCalledWith({
+                componentId: 'c1',
+                rootId: 'r1'
+            });
+            fireEvent.mouseLeave(row);
+            act(() => {
+                jest.advanceTimersByTime(250);
+            });
+            expect(session.clearHighlight).toHaveBeenCalled();
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+});
+
+describe('applet utils', () => {
+    it('converts session components to roots only', () => {
+        const nodes = toTreeNodes(components);
+        expect(nodes).toHaveLength(1);
+        expect(nodes[0]?.children?.map((n) => n.name)).toEqual([
+            'Header',
+            'Footer'
+        ]);
+        expect(nodes[0]?.children?.[0]).toMatchObject({
+            file: '/src/Header.tsx',
+            renderKey: 'top'
+        });
+    });
+
+    it('filters the tree keeping ancestors of matches', () => {
+        const nodes = filterTreeNodes(toTreeNodes(components), 'foot');
+        expect(nodes[0]?.name).toBe('App');
+        expect(nodes[0]?.children?.map((n) => n.name)).toEqual(['Footer']);
+    });
+
+    it('groups sections and filters by key or value', () => {
+        const { groups, notices } = normalizeComponentState([
+            {
+                fields: [
+                    { name: 'a', value: 'x' },
+                    { name: 'b', value: 'y' }
+                ],
+                name: 'props'
+            },
+            { fields: [], name: 'hooks', notice: 'n' }
+        ]);
+        expect(Object.keys(groups)).toEqual(['props', 'hooks']);
+        expect(notices).toEqual({ hooks: 'n' });
+        expect(
+            filterInspectorState({ filterKey: 'y', state: groups }).props
+        ).toHaveLength(1);
+    });
+});
+
+describe('TreeViewer', () => {
+    it('renders key, fragment and inactive markers', () => {
+        render(
+            <ExpandedProvider>
+                <TreeViewer
+                    data={[
+                        {
+                            id: 'a',
+                            inactive: true,
+                            isFragment: true,
+                            name: 'Thing',
+                            renderKey: '7'
+                        }
+                    ]}
+                    onSelect={() => {}}
+                    selectedNodeId=""
+                    withTag
+                />
+            </ExpandedProvider>
+        );
+        expect(screen.getByText('Thing')).toBeInTheDocument();
+        expect(screen.getByText('fragment')).toBeInTheDocument();
+        expect(screen.getByText('inactive')).toBeInTheDocument();
+        expect(screen.getByText('7')).toBeInTheDocument();
+    });
+});

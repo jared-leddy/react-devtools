@@ -43,13 +43,53 @@ function reactName(rel) {
 
 /** Vue files whose React counterpart lives under a different name. */
 const targetOverrides = {
-    'client/src/App.vue': 'packages/devtools-client/src/ShellApp.tsx'
+    'client/src/App.vue': 'packages/devtools-client/src/ShellApp.tsx',
+    'applet/src/composables/hover.ts':
+        'packages/devtools-client/src/composables/hover.ts',
+    'applet/src/composables/select.ts':
+        'packages/devtools-client/src/composables/select.tsx',
+    'applet/src/composables/state-editor.ts':
+        'packages/devtools-client/src/composables/inspector.tsx',
+    'applet/src/utils/index.ts':
+        'packages/devtools-client/src/applet/utils/state.ts',
+    'applet/src/components/basic/NodeTag.vue':
+        'packages/devtools-client/src/applet/components/NodeTag.tsx',
+    'applet/src/components/basic/ToggleExpanded.vue':
+        'packages/devtools-client/src/applet/components/ToggleExpanded.tsx',
+    'applet/src/components/tree/TreeViewer.vue':
+        'packages/devtools-client/src/applet/components/TreeViewer.tsx',
+    'applet/src/modules/components/index.vue':
+        'packages/devtools-client/src/applet/modules/components/ComponentsPanel.tsx',
+    'applet/src/modules/components/components/RenderCode.vue':
+        'packages/devtools-client/src/applet/components/RenderCode.tsx'
 };
 /** Rows whose existing target is the old hand-made file, not a port. */
 const notStarted = new Set(['overlay/src/App.vue']);
 const composableNote =
     'refs become React state; provide/inject becomes a Provider component (.tsx)';
 const deviations = {
+    'applet/src/composables/hover.ts':
+        'shares the client port (identical in Vue)',
+    'applet/src/composables/select.ts':
+        'shares the client port (identical in Vue); the Components panel keeps its selection in page state',
+    'applet/src/composables/state-editor.ts':
+        'shares the client inspector.tsx port',
+    'applet/src/utils/index.ts':
+        '`filterInspectorState` and `normalizeComponentState` only; no lodash grouping or sorting',
+    'applet/src/modules/components/index.vue':
+        'fed by the session, not RPC: no app list pane, no inspect-DOM or render-code actions (no backend API), arrow keys walk the visible rows, Ctrl/Cmd+S calls preventDefault',
+    'applet/src/modules/components/components/RenderCode.vue':
+        'ported but not wired: React has no render-code API',
+    'applet/src/components/basic/NodeTag.vue':
+        'React tags are plain strings, so no tag colours or tooltip',
+    'applet/src/components/state/StateFieldEditor.vue':
+        'copy menu only: the session reports `editing: false` for every section',
+    'applet/src/components/state/StateFieldViewer.vue':
+        'read-only; values come from `_custom` display data instead of formatInspectorStateValue; fields keep hook order (no key sort)',
+    'applet/src/components/state/StateFieldInputEditor.vue':
+        'not ported: nothing can be edited yet',
+    'applet/src/composables/component-highlight.ts':
+        'debounced with a timer; calls session highlight/clear',
     'client/src/App.vue':
         'named ShellApp and mounted with `?__devtools_shell=vue` until every page is ported; then it replaces the legacy App.tsx. No RPC to the overlay (panel toggle, client-detected) yet',
     'client/src/components/common/SideNav.vue':

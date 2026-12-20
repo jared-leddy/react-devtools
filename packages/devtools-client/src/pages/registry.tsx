@@ -1,12 +1,15 @@
 import type { ComponentType } from 'react';
 import { EmptyPane } from '../components/common/EmptyPane';
+import { ComponentsPage } from './components';
 
 /**
  * Pages by tab path. Each page is added here as it is ported from
  * `client/src/pages/*.vue` (see docs/port/MANIFEST.md). Until then the route
  * renders `NotPortedPage`.
  */
-export const pageRegistry: Record<string, ComponentType> = {};
+export const pageRegistry: Record<string, ComponentType> = {
+    components: ComponentsPage
+};
 
 export function NotPortedPage() {
     return (

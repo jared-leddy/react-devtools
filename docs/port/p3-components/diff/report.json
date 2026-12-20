@@ -1,0 +1,22 @@
+[
+    {
+        "differingPixelShare": 0.0474,
+        "id": "components-default",
+        "status": "compared"
+    },
+    {
+        "differingPixelShare": 0.0549,
+        "id": "components-selected",
+        "status": "compared"
+    },
+    {
+        "differingPixelShare": 0.0462,
+        "id": "components-filter",
+        "status": "compared"
+    },
+    {
+        "differingPixelShare": 0.1353,
+        "id": "components-narrow",
+        "status": "compared"
+    }
+]

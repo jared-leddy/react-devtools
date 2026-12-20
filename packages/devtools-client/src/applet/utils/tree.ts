@@ -1,0 +1,71 @@
+import type { ComponentNode } from '@devtools/core/browser';
+import type { ComponentTreeNode } from '../components/TreeViewer';
+
+/** Converts session components into the Vue `ComponentTreeNode` shape (roots only at the top). */
+export function toTreeNodes(components: ComponentNode[]): ComponentTreeNode[] {
+    const childIds = new Set(
+        components.flatMap((node) => (node.children ?? []).map((c) => c.id))
+    );
+    const convert = (node: ComponentNode): ComponentTreeNode => ({
+        children: node.children?.map(convert),
+        file: node.source?.fileName,
+        id: node.id,
+        name: node.displayName,
+        renderKey: node.key,
+        tags: node.tags
+    });
+    return components.filter((node) => !childIds.has(node.id)).map(convert);
+}
+
+/** Keeps nodes whose name matches, or that have a matching descendant (the `filter` of getInspectorTree). */
+export function filterTreeNodes(
+    nodes: ComponentTreeNode[],
+    filter: string
+): ComponentTreeNode[] {
+    const query = filter.trim().toLowerCase();
+    if (!query) return nodes;
+    return nodes.flatMap((node) => {
+        if (node.name.toLowerCase().includes(query)) return [node];
+        const children = filterTreeNodes(node.children ?? [], query);
+        return children.length ? [{ ...node, children }] : [];
+    });
+}
+
+export function flattenTreeNodes(
+    nodes: ComponentTreeNode[]
+): ComponentTreeNode[] {
+    return nodes.flatMap((node) => [
+        node,
+        ...flattenTreeNodes(node.children ?? [])
+    ]);
+}
+
+/** Ids from the root down to `target`, excluding `target`. */
+export function getAncestorIds(
+    nodes: ComponentTreeNode[],
+    target: string,
+    path: string[] = []
+): string[] | undefined {
+    for (const node of nodes) {
+        if (node.id === target) return path;
+        const found = getAncestorIds(node.children ?? [], target, [
+            ...path,
+            node.id
+        ]);
+        if (found) return found;
+    }
+    return undefined;
+}
+
+/** Nodes in on-screen order, descending only into expanded nodes. */
+export function getVisibleIds(
+    nodes: ComponentTreeNode[],
+    expanded: string[]
+): string[] {
+    return nodes.flatMap((node) => [
+        node.id,
+        ...(expanded.includes(node.id)
+            ? getVisibleIds(node.children ?? [], expanded)
+            : [])
+    ]);
+}

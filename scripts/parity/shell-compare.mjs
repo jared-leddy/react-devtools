@@ -7,18 +7,18 @@ import { viewport } from './pages.mjs';
 import { openClient } from './targets.mjs';
 
 /**
- * Usage: node scripts/parity/shell-compare.mjs <out-dir> <vue-url> <react-url>
+ * Usage: node scripts/parity/shell-compare.mjs <out-dir> <vue-url> <react-url> [shell|components]
  * Drives both shells through the same states (rail, docking panel, expanded
  * sidebar, command palette, split screen), then runs compare.mjs on them.
  * Both fixtures must already be running.
  */
-const [out, vueUrl, reactUrl] = process.argv.slice(2);
+const [out, vueUrl, reactUrl, set = 'shell'] = process.argv.slice(2);
 if (!out || !vueUrl || !reactUrl) {
     throw new Error('Usage: shell-compare.mjs <out-dir> <vue-url> <react-url>');
 }
 process.env.PARITY_SHELL = 'vue';
 
-const states = [
+const shellStates = [
     ['shell-rail', async () => {}],
     [
         'shell-docking',
@@ -55,6 +55,33 @@ const states = [
         }
     ]
 ];
+
+const componentStates = [
+    ['components-default', async () => {}],
+    [
+        'components-selected',
+        async (client) => {
+            const rows = client.locator('.group.cursor-pointer');
+            await rows.nth(1).click();
+            await client.waitForTimeout(500);
+        }
+    ],
+    [
+        'components-filter',
+        async (client) => {
+            await client.getByPlaceholder('Find components...').fill('a');
+            await client.waitForTimeout(900);
+        }
+    ],
+    [
+        'components-narrow',
+        async (client) => {
+            await client.setViewportSize({ height: 828, width: 640 });
+            await client.waitForTimeout(600);
+        }
+    ]
+];
+const states = set === 'components' ? componentStates : shellStates;
 
 async function capture(target, url, dir) {
     fs.mkdirSync(dir, { recursive: true });

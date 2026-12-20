@@ -275,3 +275,29 @@ html.dark .shiki span {
     font-weight: var(--shiki-dark-font-weight) !important;
     text-decoration: var(--shiki-dark-text-decoration) !important;
 }
+
+/* applet state value shortcuts (devtools/packages/applet/uno.config.ts) */
+@utility string-state-type {
+    @apply text-[#e74c3c] dark:text-[#FFB980];
+}
+@utility literal-state-type {
+    @apply text-[#03c] dark:text-[#997fff];
+}
+@utility boolean-state-type {
+    @apply text-[#27ae60] dark:text-[#abebc6];
+}
+@utility null-state-type {
+    @apply text-[#999];
+}
+@keyframes fade {
+    0%,
+    100% {
+        opacity: 0.5;
+    }
+    50% {
+        opacity: 1;
+    }
+}
+@utility animate-fade {
+    animation: fade 2s infinite alternate;
+}
