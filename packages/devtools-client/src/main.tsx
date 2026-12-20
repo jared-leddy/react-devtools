@@ -27,11 +27,7 @@ if (root) {
                 : { preset }
         );
         const mount = () => {
-            const mounted = mountDevToolsClient(root, {
-                session,
-                shell:
-                    params.get('__devtools_shell') === 'vue' ? 'vue' : 'legacy'
-            });
+            const mounted = mountDevToolsClient(root, { session });
             window.addEventListener('pagehide', () => mounted.unmount(), {
                 once: true
             });

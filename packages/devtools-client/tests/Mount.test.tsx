@@ -13,7 +13,7 @@ describe('mountDevToolsClient', () => {
 
         expect(mounted!.root).toBeDefined();
         expect(
-            await screen.findByRole('main', { name: 'React DevTools client' })
+            await screen.findByRole('img', { name: 'React logo' })
         ).toBeInTheDocument();
 
         act(() => {
@@ -21,7 +21,7 @@ describe('mountDevToolsClient', () => {
         });
 
         expect(
-            screen.queryByRole('main', { name: 'React DevTools client' })
+            screen.queryByRole('img', { name: 'React logo' })
         ).not.toBeInTheDocument();
         container.remove();
     });

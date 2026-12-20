@@ -1,5 +1,5 @@
 import { connectViteClientContext } from '@devtools/kit';
-import { setClientRouteEnvironment } from './routing';
+import { setClientRouteEnvironment } from './environment';
 import { setClientRuntimeState } from './runtime';
 import type { DevToolsSession } from '@devtools/core/browser';
 

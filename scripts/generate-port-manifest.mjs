@@ -91,7 +91,7 @@ const deviations = {
     'applet/src/composables/component-highlight.ts':
         'debounced with a timer; calls session highlight/clear',
     'client/src/App.vue':
-        'named ShellApp and mounted with `?__devtools_shell=vue` until every page is ported; then it replaces the legacy App.tsx. No RPC to the overlay (panel toggle, client-detected) yet',
+        'named ShellApp; it is the only client shell (the legacy App was deleted). Unported pages show a placeholder. No RPC to the overlay (panel toggle, client-detected) yet',
     'client/src/components/common/SideNav.vue':
         'no `toggleDevtoolsClientVisible` event (no overlay RPC yet); dropdown dismissal is handled by the popper',
     'client/src/components/common/DockingPanel.vue':

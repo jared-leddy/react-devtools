@@ -16,7 +16,6 @@ const [out, vueUrl, reactUrl, set = 'shell'] = process.argv.slice(2);
 if (!out || !vueUrl || !reactUrl) {
     throw new Error('Usage: shell-compare.mjs <out-dir> <vue-url> <react-url>');
 }
-process.env.PARITY_SHELL = 'vue';
 
 const shellStates = [
     ['shell-rail', async () => {}],
