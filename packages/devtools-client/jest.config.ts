@@ -21,6 +21,7 @@ const config: Config.InitialOptions = {
     moduleNameMapper: {
         '^@devtools/kit$': '<rootDir>/tests/kitMock.ts',
         '^@devtools/ui$': '<rootDir>/tests/uiMock.tsx',
+        '^@devtools/ui/kit$': '<rootDir>/tests/uiKitMock.ts',
         '^@devtools/ui/style.css$': 'identity-obj-proxy',
         '\\.(css)$': 'identity-obj-proxy'
     },

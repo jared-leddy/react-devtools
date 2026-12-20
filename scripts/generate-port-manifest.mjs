@@ -41,7 +41,30 @@ function reactName(rel) {
     return rel;
 }
 
+const composableNote =
+    'refs become React state; provide/inject becomes a Provider component (.tsx)';
 const deviations = {
+    'client/src/composables/app.ts':
+        'backed by session roots instead of devtools-kit app records',
+    'client/src/composables/collapse.ts': composableNote,
+    'client/src/composables/custom-inspector-tabs.ts':
+        'reads session customInspectors; no Vue plugin logo',
+    'client/src/composables/editor.ts':
+        'useClipboard replaced by navigator.clipboard',
+    'client/src/composables/host.ts':
+        'host detection inlined (no @vue/devtools-shared); optional window argument for tests',
+    'client/src/composables/hover.ts': 'takes a RefObject instead of a ref',
+    'client/src/composables/inspector.ts': composableNote,
+    'client/src/composables/open-in-editor.ts':
+        'asks the session to open a source location instead of an RPC to the Vite plugin',
+    'client/src/composables/select.ts': composableNote,
+    'client/src/composables/state-tab.ts':
+        'computed values are memoised hooks; getCategorizedTabs takes plain values',
+    'client/src/composables/state.ts':
+        'VueUse useLocalStorage replaced by a small external store; key is `__REACT_DEVTOOLS_CLIENT_STATE__`',
+    'client/src/constants/tab.ts':
+        'Pinia tab becomes Stores; extra `inChromePanelOrElectron` argument',
+
     'ui/src/components/Button.vue':
         '`type` prop is `variant` (clashes with the HTML attribute); `router-link` becomes `as`/`href`; slots become `icon`/`iconRight` props',
     'ui/src/components/Checkbox.vue': 'v-model becomes `value`/`onChange`',
@@ -77,7 +100,9 @@ for (const [group, vueDir, reactDir] of sources) {
     for (const file of walk(join(vueRoot, vueDir)).sort()) {
         const rel = relative(join(vueRoot, vueDir), file);
         const target = join(reactDir, reactName(rel));
-        const status = existsSync(join(root, target))
+        const status = [target, target.replace(/\.ts$/, '.tsx')].some((file) =>
+            existsSync(join(root, file))
+        )
             ? 'ported'
             : 'not started';
         const deviation = deviations[`${vueDir}/${rel}`] ?? '';
