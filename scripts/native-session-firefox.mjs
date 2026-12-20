@@ -165,6 +165,7 @@ try {
     const toolbox = await showToolbox();
     console.log('Native Firefox', JSON.stringify({ app, toolbox }));
     let coexistenceChecks;
+    const consoleChecks = [];
     if (process.argv.includes('--coexistence')) {
         const tool = async (label) => {
             await command('Marionette:SetContext', { value: 'chrome' });
@@ -238,6 +239,30 @@ try {
                         Buffer.from(shot.value, 'base64')
                     );
                 }
+                await command('Marionette:SetContext', { value: 'chrome' });
+                const consoleRead = await command(
+                    'WebDriver:ExecuteAsyncScript',
+                    {
+                        script: `const done=arguments[arguments.length-1];const {require}=ChromeUtils.importESModule('resource://devtools/shared/loader/Loader.sys.mjs');const {gDevTools}=require('devtools/client/framework/devtools');(async()=>{const t=await gDevTools.showToolboxForTab(gBrowser.selectedTab);const p=await t.selectTool('webconsole');await new Promise(r=>setTimeout(r,300));done({messages:[...p.hud.ui.outputNode.querySelectorAll('.message')].map(n=>({level:n.getAttribute('data-level'),text:n.innerText}))});})().catch(e=>done({error:String(e)}));`,
+                        args: [],
+                        newSandbox: true
+                    }
+                );
+                assert(!consoleRead.value.error, JSON.stringify(consoleRead));
+                assert(
+                    !consoleRead.value.messages.some(
+                        (m) => m.level === 'error'
+                    ),
+                    JSON.stringify(consoleRead.value.messages)
+                );
+                consoleChecks.push({ stage, ...consoleRead.value });
+                const consoleShot = await command('WebDriver:TakeScreenshot', {
+                    full: true
+                });
+                fs.writeFileSync(
+                    `${output}/${stage}-Console.png`,
+                    Buffer.from(consoleShot.value, 'base64')
+                );
             }
         });
     }
@@ -619,6 +644,7 @@ try {
                 installationOrder,
                 requestedHookOrder,
                 coexistenceChecks,
+                consoleChecks,
                 toolbox,
                 updateChecks,
                 modelChecks,

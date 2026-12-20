@@ -20,7 +20,16 @@ const fixture = spawn(
         stdio: 'ignore'
     }
 );
-const results = [];
+const results = fs.existsSync(path.join(output, 'summary.json'))
+    ? JSON.parse(fs.readFileSync(path.join(output, 'summary.json')))
+    : [];
+const browsers = process.env.REACT_DEVTOOLS_MATRIX_BROWSER
+    ? [process.env.REACT_DEVTOOLS_MATRIX_BROWSER]
+    : ['chrome', 'firefox'];
+assert(
+    browsers.every((b) => ['chrome', 'firefox'].includes(b)),
+    'Unknown matrix browser'
+);
 try {
     let ready = false;
     for (let attempt = 0; attempt < 60; attempt++) {
@@ -108,6 +117,8 @@ try {
                 [],
                 `${name}: app errors`
             );
+        const previous = results.findIndex((result) => result.name === name);
+        if (previous >= 0) results.splice(previous, 1);
         results.push({
             name,
             artifact: receipt.artifact,
@@ -122,13 +133,20 @@ try {
         );
         console.log(`Passed native ${name}`);
     };
-    for (const browser of ['chrome', 'firefox'])
+    for (const browser of browsers)
         for (const mode of ['development', 'production'])
             for (const owner of ['ours-first', 'official-first'])
                 await run(browser, mode, owner);
-    for (const control of ['ours-only', 'official-only', 'neither', 'unknown'])
-        await run('chrome', 'development', undefined, control);
-    await run('firefox', 'development', undefined, 'ours-only');
+    if (browsers.includes('chrome'))
+        for (const control of [
+            'ours-only',
+            'official-only',
+            'neither',
+            'unknown'
+        ])
+            await run('chrome', 'development', undefined, control);
+    if (browsers.includes('firefox'))
+        await run('firefox', 'development', undefined, 'ours-only');
 } finally {
     fixture.kill('SIGTERM');
 }
