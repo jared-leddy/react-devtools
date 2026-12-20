@@ -1,0 +1,124 @@
+{
+    "case": "firefox-development-ours-only",
+    "artifact": {
+        "version": "0.0.15",
+        "prepareSha256": "1576e9951de312d3b1fcaff17901f3b0c1fef49f75bddc9e3619ed7ee7864745"
+    },
+    "browser": {
+        "browserName": "firefox",
+        "browserVersion": "163.0",
+        "platformName": "mac"
+    },
+    "fixtureUrl": "http://127.0.0.1:9060/development",
+    "installationOrder": "ours-first",
+    "requestedHookOrder": "",
+    "actualOwner": "our-bootstrap",
+    "hook": {
+        "url": "http://127.0.0.1:9060/development",
+        "errors": [],
+        "hook": true,
+        "bootstrap": {
+            "owner": "our-bootstrap",
+            "version": "8.0.1"
+        },
+        "interfaces": [
+            {
+                "id": 1,
+                "methods": [
+                    "cleanup",
+                    "clearErrorsAndWarnings",
+                    "clearErrorsForElementID",
+                    "clearWarningsForElementID",
+                    "getSerializedElementValueByPath",
+                    "deletePath",
+                    "findHostInstancesForElementID",
+                    "findLastKnownRectsForID",
+                    "flushInitialOperations",
+                    "getBestMatchForTrackedPath",
+                    "getDisplayNameForElementID",
+                    "getNearestMountedDOMNode",
+                    "getElementIDForHostInstance",
+                    "getSuspenseNodeIDForHostInstance",
+                    "getInstanceAndStyle",
+                    "getOwnersList",
+                    "getPathForElement",
+                    "getProfilingData",
+                    "handleCommitFiberRoot",
+                    "handleCommitFiberUnmount",
+                    "handlePostCommitFiberRoot",
+                    "hasElementWithId",
+                    "inspectElement",
+                    "logElementToConsole",
+                    "getComponentStack",
+                    "getElementAttributeByPath",
+                    "getElementSourceFunctionById",
+                    "onErrorOrWarning",
+                    "overrideError",
+                    "overrideSuspense",
+                    "overrideSuspenseMilestone",
+                    "overrideValueAtPath",
+                    "renamePath",
+                    "renderer",
+                    "setTraceUpdatesEnabled",
+                    "setTrackedPath",
+                    "startProfiling",
+                    "stopProfiling",
+                    "storeAsGlobal",
+                    "supportsTogglingSuspense",
+                    "updateComponentFilters",
+                    "getEnvironmentNames"
+                ]
+            }
+        ],
+        "renderers": [
+            {
+                "id": 1,
+                "version": "19.1.1",
+                "roots": 1
+            }
+        ]
+    },
+    "observed": {
+        "before": {
+            "stage": "selected",
+            "count": 7,
+            "ours": {
+                "body": "React DevTools\nCommand\nDark\nOverview\nComponents\nTimeline\nSettings\nPick component\nScroll to component\nTree filter\nState filter\nComponent tree\n5 visible nodes\n4 selected\nv\nCoexistApp\nfunction\nFunctionComponent\ncomponent\nfunction\nv\nmain\nhost\nHostComponent\nhost\nh1\nhost\nHostComponent\nhost\nv\nCoexistCounter\nfunction\nFunctionComponent\ncomponent\nfunction\nbutton\nhost\nHostComponent\nhost\n\nSelected component\nCoexistCounter\n\nNo source file\n\nNAME\nCoexistCounter\nCOMPONENT ID\nc:7a4b67eb-e0a0-42cd-b942-51ce15b41558:4\nTAGS\nFunctionComponent, component, function\nRead-only\nProps\nmarker\n\"R10 observed prop\"\nHooks\n\nObserved hook slots. Custom-hook and variable names are unavailable; state/reducer kinds may be ambiguous. Server metadata is unavailable.\n\nHook 0 (state)\n7",
+                "values": ["", ""]
+            }
+        },
+        "committed": {
+            "stage": "committed",
+            "count": 8,
+            "ours": {
+                "body": "React DevTools\nCommand\nDark\nOverview\nComponents\nTimeline\nSettings\nPick component\nScroll to component\nTree filter\nState filter\nComponent tree\n5 visible nodes\n4 selected\nv\nCoexistApp\nfunction\nFunctionComponent\ncomponent\nfunction\nv\nmain\nhost\nHostComponent\nhost\nh1\nhost\nHostComponent\nhost\nv\nCoexistCounter\nfunction\nFunctionComponent\ncomponent\nfunction\nbutton\nhost\nHostComponent\nhost\n\nSelected component\nCoexistCounter\n\nNo source file\n\nNAME\nCoexistCounter\nCOMPONENT ID\nc:7a4b67eb-e0a0-42cd-b942-51ce15b41558:4\nTAGS\nFunctionComponent, component, function\nRead-only\nProps\nmarker\n\"R10 observed prop\"\nHooks\n\nObserved hook slots. Custom-hook and variable names are unavailable; state/reducer kinds may be ambiguous. Server metadata is unavailable.\n\nHook 0 (state)\n8",
+                "values": ["", ""]
+            }
+        },
+        "reloaded": {
+            "stage": "reloaded",
+            "count": 7,
+            "ours": {
+                "body": "React DevTools\nCommand\nDark\nOverview\nComponents\nTimeline\nSettings\nPick component\nScroll to component\nTree filter\nState filter\nComponent tree\n5 visible nodes\n4 selected\nv\nCoexistApp\nfunction\nFunctionComponent\ncomponent\nfunction\nv\nmain\nhost\nHostComponent\nhost\nh1\nhost\nHostComponent\nhost\nv\nCoexistCounter\nfunction\nFunctionComponent\ncomponent\nfunction\nbutton\nhost\nHostComponent\nhost\n\nSelected component\nCoexistCounter\n\nNo source file\n\nNAME\nCoexistCounter\nCOMPONENT ID\nc:cfb1a4e7-3fe6-4883-bcb7-06f8a06159c5:4\nTAGS\nFunctionComponent, component, function\nRead-only\nProps\nmarker\n\"R10 observed prop\"\nHooks\n\nObserved hook slots. Custom-hook and variable names are unavailable; state/reducer kinds may be ambiguous. Server metadata is unavailable.\n\nHook 0 (state)\n7",
+                "values": ["", ""]
+            }
+        }
+    },
+    "unknownHook": null,
+    "consoleErrors": null,
+    "nativeConsole": [
+        {
+            "stage": "selected",
+            "messages": []
+        },
+        {
+            "stage": "committed",
+            "messages": []
+        },
+        {
+            "stage": "reloaded",
+            "messages": []
+        }
+    ],
+    "appErrors": []
+}

@@ -1,0 +1,153 @@
+{
+    "case": "chrome-development-official-only",
+    "artifact": {
+        "version": "0.0.24",
+        "prepareSha256": "34e2a844e222ea52428cc77588fc9ed1edd8505bf8d007d067ffe57f284e0c17"
+    },
+    "browser": {
+        "protocolVersion": "1.3",
+        "product": "Chrome/159.0.8154.108",
+        "revision": "@f26d35916422bec2c3e3f8447eb6ecd068c43095",
+        "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+        "jsVersion": "15.9.128.73"
+    },
+    "fixtureUrl": "http://127.0.0.1:9060/development",
+    "installationOrder": "ours-first",
+    "requestedHookOrder": null,
+    "actualOwner": null,
+    "hook": {
+        "settings": {
+            "appendComponentStack": true,
+            "breakOnConsoleErrors": false,
+            "showInlineWarningsAndErrors": true,
+            "hideConsoleLogsInStrictMode": false,
+            "disableSecondConsoleLogDimmingInStrictMode": false
+        },
+        "backends": ["compact"],
+        "agent": true,
+        "manager": true,
+        "keys": [
+            "rendererInterfaces",
+            "listeners",
+            "backends",
+            "renderers",
+            "hasUnsupportedRendererAttached",
+            "emit",
+            "getFiberRoots",
+            "inject",
+            "on",
+            "off",
+            "sub",
+            "supportsFiber",
+            "supportsFlight",
+            "checkDCE",
+            "onCommitFiberUnmount",
+            "onCommitFiberRoot",
+            "onPostCommitFiberRoot",
+            "setStrictMode",
+            "settings",
+            "reactDevtoolsAgent"
+        ],
+        "renderers": [1],
+        "interfaces": [
+            {
+                "id": 1,
+                "keys": [
+                    "cleanup",
+                    "clearErrorsAndWarnings",
+                    "clearErrorsForElementID",
+                    "clearWarningsForElementID",
+                    "getSerializedElementValueByPath",
+                    "deletePath",
+                    "findHostInstancesForElementID",
+                    "findLastKnownRectsForID",
+                    "flushInitialOperations",
+                    "getBestMatchForTrackedPath",
+                    "getDisplayNameForElementID",
+                    "getNearestMountedDOMNode",
+                    "getElementIDForHostInstance",
+                    "getSuspenseNodeIDForHostInstance",
+                    "getInstanceAndStyle",
+                    "getOwnersList",
+                    "getPathForElement",
+                    "getProfilingData",
+                    "handleCommitFiberRoot",
+                    "handleCommitFiberUnmount",
+                    "handlePostCommitFiberRoot",
+                    "hasElementWithId",
+                    "inspectElement",
+                    "logElementToConsole",
+                    "getComponentStack",
+                    "getElementAttributeByPath",
+                    "getElementSourceFunctionById",
+                    "onErrorOrWarning",
+                    "overrideError",
+                    "overrideSuspense",
+                    "overrideSuspenseMilestone",
+                    "overrideValueAtPath",
+                    "renamePath",
+                    "renderer",
+                    "setTraceUpdatesEnabled",
+                    "setTrackedPath",
+                    "startProfiling",
+                    "stopProfiling",
+                    "storeAsGlobal",
+                    "supportsTogglingSuspense",
+                    "updateComponentFilters",
+                    "getEnvironmentNames"
+                ]
+            }
+        ]
+    },
+    "observed": {
+        "before": {
+            "stage": "selected",
+            "count": 7,
+            "official": {
+                "body": "CoexistApp\nmain\nh1\nCoexistCounter\nbutton\nCoexistCounter\nprops\n:\n:\u00a0\nhooks\n1State:\nrendered by\nsource",
+                "values": [
+                    "",
+                    "marker",
+                    "\"R10 observed prop\"",
+                    "",
+                    "\"\"",
+                    "7"
+                ]
+            }
+        },
+        "committed": {
+            "stage": "committed",
+            "count": 8,
+            "official": {
+                "body": "CoexistApp\nmain\nh1\nCoexistCounter\nbutton\nCoexistCounter\nprops\n:\n:\u00a0\nhooks\n1State:\nrendered by\nCoexistApp @ \ndevelopment.js:19608\n<CoexistApp>\ncreateRoot()\nreact-dom@19.1.1\nsource\ndevelopment.js:19596",
+                "values": [
+                    "",
+                    "marker",
+                    "\"R10 observed prop\"",
+                    "",
+                    "\"\"",
+                    "8"
+                ]
+            }
+        },
+        "reloaded": {
+            "stage": "reloaded",
+            "count": 7,
+            "official": {
+                "body": "CoexistApp\nCoexistCounter\nCoexistCounter\nprops\n:\n:\u00a0\nhooks\n1State:\nrendered by\nCoexistApp @ \ndevelopment.js:19608\n<CoexistApp>\ncreateRoot()\nreact-dom@19.1.1\nsource\ndevelopment.js:19596",
+                "values": [
+                    "",
+                    "marker",
+                    "\"R10 observed prop\"",
+                    "",
+                    "\"\"",
+                    "7"
+                ]
+            }
+        }
+    },
+    "unknownHook": null,
+    "consoleErrors": [],
+    "nativeConsole": null,
+    "appErrors": null
+}

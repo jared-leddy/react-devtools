@@ -114,3 +114,9 @@ bootstrap hashes, selected values before/after commits and reload, controls,
 builds and packaged archives. Development release versions are root **0.1.16**,
 kit **0.0.25**, core **0.0.29**, overlay **0.0.16**, Chrome **0.0.24** and Firefox
 **0.0.15**. This is a development release, not browser-store distribution.
+
+See the [build, coverage and archive receipt](evidence/build.json), individual
+native-case JSON and unedited screenshots in [the evidence directory](evidence/),
+and its [SHA256SUMS](evidence/SHA256SUMS). All 13 native cases pass; Firefox Console
+captures at selection, commit and reload contain no errors. Chrome's deliberately
+unknown hook records React's expected warning and our explicit connection error.

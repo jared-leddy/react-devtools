@@ -470,6 +470,10 @@ try {
                             awaitPromise: true,
                             returnByValue: true
                         });
+                        if (title === 'React' && evaluatePanel)
+                            await evaluatePanel(
+                                `document.querySelector('.dt-state-viewer')?.scrollIntoView({block:'end'});true`
+                            );
                         const shot = await inspector.send(
                             'Page.captureScreenshot',
                             { format: 'png' }
