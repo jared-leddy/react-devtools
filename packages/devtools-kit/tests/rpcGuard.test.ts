@@ -1,3 +1,4 @@
+import { runInNewContext } from 'node:vm';
 import {
     EXTENSION_RPC_EVENT_KEY,
     EXTENSION_RPC_MESSAGE_SOURCE,
@@ -67,6 +68,23 @@ describe('RPC payload guard', () => {
                     meta
                 })
             ).not.toThrow();
+    });
+
+    // A Firefox content script reads page messages through wrappers whose
+    // prototypes belong to another realm.
+    it('accepts plain data from another realm, and nothing else from it', () => {
+        const reply = runInNewContext(
+            '({ json: { i: "a", r: { rows: [{ name: "App" }] }, t: "s" } })'
+        );
+        expect(isSerializedRpcPayload(reply)).toBe(true);
+        for (const source of [
+            '({ a: new Date() })',
+            '({ a: new Map() })',
+            '({ a: new (class Foo {})() })',
+            '({ a: new (class Foo extends Array {})() })',
+            '({ a: () => 1 })'
+        ])
+            expect(isBoundedRpcPayload(runInNewContext(source))).toBe(false);
     });
 
     it('rejects __proto__ keys, accessors, functions and foreign prototypes', () => {

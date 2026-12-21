@@ -14,27 +14,10 @@ import process from 'node:process';
 import { clearTimeout, setTimeout } from 'node:timers';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+import { until } from './wait.mjs';
 
 const macChrome =
     '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-
-export const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
-/** Polls until `probe` returns something truthy; fails with what it last saw. */
-export async function until(label, probe, { timeout = 15000 } = {}) {
-    const deadline = Date.now() + timeout;
-    let last;
-    while (Date.now() < deadline) {
-        try {
-            last = await probe();
-            if (last) return last;
-        } catch (error) {
-            last = error.message;
-        }
-        await delay(100);
-    }
-    assert.fail(`${label}: timed out, last saw ${JSON.stringify(last)}`);
-}
 
 export async function launchWithExtension(extensionDir) {
     const directory =

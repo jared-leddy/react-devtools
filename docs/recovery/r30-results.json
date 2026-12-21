@@ -1,0 +1,70 @@
+{
+    "browser": "Firefox/163.0",
+    "checks": [
+        {
+            "check": "panel host identity",
+            "detail": "devtools-panel.html inspecting tab 1",
+            "ok": true
+        },
+        {
+            "check": "real component names",
+            "detail": "PanelApp, Context.Provider, button, button, HookCounter, ClassCounter, PickTarget",
+            "ok": true
+        },
+        {
+            "check": "props, hooks and context follow the page",
+            "detail": "label, count and theme updated in the open inspector",
+            "ok": true
+        },
+        {
+            "check": "class state follows the page",
+            "detail": "total 11 to 12",
+            "ok": true
+        },
+        {
+            "check": "picker selects and swallows the click",
+            "detail": "PickTarget selected, application did not receive the click",
+            "ok": true
+        },
+        {
+            "check": "picker cancel",
+            "detail": "cancelled from the panel, page clicks reach the app again",
+            "ok": true
+        },
+        {
+            "check": "reload reconnects with fresh state",
+            "detail": "same panel, new document, values live again",
+            "ok": true
+        },
+        {
+            "check": "a page without React leaves nothing behind",
+            "detail": "tree emptied, then repopulated from the new document",
+            "ok": true
+        },
+        {
+            "check": "closing DevTools releases the page",
+            "detail": "picker overlay removed with the panel",
+            "ok": true
+        },
+        {
+            "check": "reopened panel reads current state",
+            "detail": "count 9, including the change made while closed",
+            "ok": true
+        },
+        {
+            "check": "each tab has its own panel",
+            "detail": "tabs 1 and 2 show only their own components",
+            "ok": true
+        },
+        {
+            "check": "store edits go both ways",
+            "detail": "page 3 to 4 shown in the panel, panel 9 shown by the page",
+            "ok": true
+        },
+        {
+            "check": "no errors in the page or the panels",
+            "detail": "3 panel documents",
+            "ok": true
+        }
+    ]
+}

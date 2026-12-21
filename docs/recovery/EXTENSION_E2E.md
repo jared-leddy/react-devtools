@@ -1,7 +1,8 @@
 # R29: the Chrome extension panel, end to end
 
 `npm run test:extension-e2e` (after `npx turbo build`) runs
-`scripts/extension-e2e/chrome.mjs`. It loads the built extension unpacked into
+`scripts/extension-e2e/chrome.mjs`. The checks live in `scenarios.mjs`, which
+Firefox runs too ([FIREFOX_E2E](FIREFOX_E2E.md)). It loads the built extension unpacked into
 a headed Chrome, lets DevTools open for each tab, and drives the
 `devtools-panel.html` document DevTools creates. Every value travels page, hook,
 main world, isolated world, service worker, panel. The script supplies no
@@ -52,13 +53,11 @@ promise that rejected while the new document was not ready.
 
 The workflow runs it under `xvfb-run` in place of the model, identity, values
 and picker smokes. Those drove the pre-port panel and can no longer pass: their
-selectors name controls that no longer exist. Their scripts remain for the
-Firefox variants until R30. The lifecycle smoke fails for the same reason and
+selectors name controls that no longer exist. Their scripts remain, unused. The lifecycle smoke fails for the same reason and
 is left in place for R31, because it also covers hot reload and frames.
 
 ## Not covered here
 
-- Firefox (R30).
 - Hot reload, iframes, portals picked from the page and service worker restarts
   (R31).
 - Editing component props or state: the Components tab is read-only, so the

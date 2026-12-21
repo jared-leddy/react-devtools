@@ -18,6 +18,23 @@ export const RPC_PAYLOAD_LIMITS = {
 const FORBIDDEN_KEYS = new Set(['__proto__']);
 
 /**
+ * `Object.prototype` of any realm: the only object here with no prototype of
+ * its own. A Firefox content script reads page messages through wrappers, so
+ * their `Object.prototype` is not the script's.
+ */
+function isRootPrototype(prototype: unknown): boolean {
+    return Object.getPrototypeOf(prototype) === null;
+}
+
+/** `Array.prototype` of any realm: itself an array, one step below the root. */
+function isArrayPrototype(prototype: unknown): boolean {
+    return (
+        Array.isArray(prototype) &&
+        isRootPrototype(Object.getPrototypeOf(prototype))
+    );
+}
+
+/**
  * Walks a structured-clone payload without invoking accessors and reports
  * whether it is plain data within the limits. Never throws.
  */
@@ -58,8 +75,8 @@ export function isBoundedRpcPayload(
 
             if (
                 prototype !== null &&
-                prototype !== Object.prototype &&
-                !(isArray && prototype === Array.prototype)
+                !isRootPrototype(prototype) &&
+                !(isArray && isArrayPrototype(prototype))
             )
                 return false;
 
