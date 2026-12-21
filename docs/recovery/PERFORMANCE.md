@@ -55,6 +55,10 @@ Refreshes are throttled: the first after a quiet period runs at once, later ones
 
 p95 ceilings, about 2.5x the measured values: see `scripts/perf/budgets.json`. Run `npm run perf` after `npx turbo build`; it starts the playground, measures and checks. It is not part of the standard gate because it needs a browser.
 
+## Bundle budgets
+
+The core changes (reference children, throttle, plain-JSON serializer) and the truncation notice raised `client-library` to 248,000 raw / 53,500 gzip and `overlay` raw to 485,000 (measured 481,106; gzip 144,259 is still under 145,000).
+
 ## Not covered
 
 - Real extension relay paths in Chrome and Firefox (R28 onward).
