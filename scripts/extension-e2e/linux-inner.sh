@@ -13,6 +13,9 @@ export FIREFOX_EXECUTABLE_PATH=/opt/firefox/firefox
 npm install --global "$(node -p "require('./package.json').packageManager")"
 npm install --no-audit --no-fund
 npm run build
+npm run extensions:package -- --skip-build
+# As in CI: the suites load what a store would receive.
+export REACT_DEVTOOLS_STORE_BUILD=1
 
 failed=0
 for script in "$@"; do

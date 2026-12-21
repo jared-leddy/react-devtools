@@ -15,9 +15,7 @@ export default defineConfig({
             input: {
                 background: resolve(__dirname, 'src/background.ts'),
                 devtools: resolve(__dirname, 'devtools.html'),
-                devtoolsPanel: resolve(__dirname, 'devtools-panel.html'),
-                index: resolve(__dirname, 'src/index.ts'),
-                smoke: resolve(__dirname, 'smoke.html')
+                devtoolsPanel: resolve(__dirname, 'devtools-panel.html')
             },
             output: {
                 entryFileNames: '[name].js'

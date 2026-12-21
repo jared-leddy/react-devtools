@@ -28,26 +28,17 @@
         "128": "icons/128.png"
     },
     "devtools_page": "devtools.html",
-    "permissions": ["activeTab"],
-    "web_accessible_resources": [
-        "detector.js",
-        "prepare.js",
-        "smoke.html",
-        "user-app.js"
-    ],
     "content_scripts": [
         {
             "matches": ["http://*/*", "https://*/*"],
             "js": ["prepare.js", "detector.js", "user-app.js"],
             "world": "MAIN",
-            "run_at": "document_start",
-            "all_frames": true
+            "run_at": "document_start"
         },
         {
             "matches": ["http://*/*", "https://*/*"],
             "js": ["proxy.js"],
-            "run_at": "document_start",
-            "all_frames": true
+            "run_at": "document_start"
         }
     ],
     "content_security_policy": "default-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'self'; frame-src 'self'; child-src 'self'; connect-src 'self'"

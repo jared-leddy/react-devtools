@@ -24,33 +24,23 @@
         "128": "icons/128.png"
     },
     "devtools_page": "devtools.html",
-    "permissions": ["activeTab", "scripting"],
-    "web_accessible_resources": [
-        {
-            "resources": ["smoke.html", "user-app.js"],
-            "matches": ["<all_urls>"]
-        }
-    ],
     "content_scripts": [
         {
             "matches": ["http://*/*", "https://*/*"],
             "js": ["prepare.js", "user-app.js"],
             "run_at": "document_start",
-            "all_frames": true,
             "world": "MAIN"
         },
         {
             "matches": ["http://*/*", "https://*/*"],
             "js": ["detector.js"],
             "run_at": "document_start",
-            "all_frames": true,
             "world": "MAIN"
         },
         {
             "matches": ["http://*/*", "https://*/*"],
             "js": ["proxy.js"],
-            "run_at": "document_start",
-            "all_frames": true
+            "run_at": "document_start"
         }
     ],
     "content_security_policy": {

@@ -6,8 +6,7 @@ const config: Config.InitialOptions = {
         '!src/**/*.d.ts',
         '!src/content/detector.ts',
         '!src/content/user-app.ts',
-        '!src/main.tsx',
-        '!src/smoke.tsx'
+        '!src/main.tsx'
     ],
     coverageDirectory: 'coverage',
     coverageReporters: ['text', 'html', 'lcov'],

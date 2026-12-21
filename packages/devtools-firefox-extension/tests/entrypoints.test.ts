@@ -321,56 +321,6 @@ describe('extension entrypoints', () => {
         );
     });
 
-    it('injects Firefox page-context prepare and detector scripts', async () => {
-        const onReady = jest.fn();
-        (globalThis as typeof globalThis & { browser?: unknown }).browser = {
-            runtime: {
-                getURL: (path: string) => `moz-extension://local/${path}`
-            }
-        };
-        window.addEventListener(
-            '__react_devtools_prepare_loader_ready__',
-            onReady
-        );
-
-        const loader = await import('../src/content/prepare-loader');
-
-        expect(
-            document.getElementById(loader.PREPARE_SCRIPT_ID)
-        ).toHaveAttribute(
-            'src',
-            `moz-extension://local/${loader.PREPARE_SCRIPT_PATH}`
-        );
-        expect(
-            document.getElementById(loader.DETECTOR_SCRIPT_ID)
-        ).toHaveAttribute(
-            'src',
-            `moz-extension://local/${loader.DETECTOR_SCRIPT_PATH}`
-        );
-        expect(onReady).toHaveBeenCalledWith(
-            expect.objectContaining({
-                detail: {
-                    didInjectDetector: true,
-                    didInjectPrepare: true,
-                    source: 'react-devtools-extension'
-                }
-            })
-        );
-        expect(loader.injectFirefoxPageScripts()).toEqual({
-            didInjectDetector: false,
-            didInjectPrepare: false
-        });
-    });
-
-    it('skips Firefox page-context injection when runtime URLs are unavailable', async () => {
-        const loader = await import('../src/content/prepare-loader');
-
-        expect(loader.injectFirefoxPageScripts()).toEqual({
-            didInjectDetector: false,
-            didInjectPrepare: false
-        });
-    });
-
     it('announces the isolated-world proxy script readiness', async () => {
         const onReady = jest.fn();
         const browser = createMockProxyBrowser();
@@ -545,12 +495,11 @@ describe('extension entrypoints', () => {
         document.body.innerHTML = '<div id="root"></div>';
         globalThis.addEventListener('__react_devtools_panel_ready__', onReady);
 
-        const panel = await import('../src/devtools-panel');
+        await import('../src/devtools-panel');
 
+        // the content scripts cover the page: the panel injects nothing
         expect(browser.tabs.executeScript).not.toHaveBeenCalled();
-        expect(browser.devtools.inspectedWindow.eval).toHaveBeenCalledWith(
-            expect.stringContaining('moz-extension://local/user-app.js')
-        );
+        expect(browser.devtools.inspectedWindow.eval).not.toHaveBeenCalled();
         expect(mountDevToolsClient).toHaveBeenCalledWith(
             document.getElementById('root'),
             { session: expect.any(Object) }
@@ -558,16 +507,9 @@ describe('extension entrypoints', () => {
         expect(createDevToolsSession).toHaveBeenCalledWith({
             preset: 'extension'
         });
-        expect(
-            panel.createUserAppInjectionExpression(
-                'moz-extension://local/app.js'
-            )
-        ).toContain(panel.USER_APP_SCRIPT_ID);
         expect(onReady).toHaveBeenCalledWith(
             expect.objectContaining({
                 detail: {
-                    didInjectProxy: false,
-                    didInjectUserApp: true,
                     didMountClient: true,
                     didOpenRpcClient: true,
                     source: 'react-devtools-extension'
@@ -576,18 +518,12 @@ describe('extension entrypoints', () => {
         );
     });
 
-    it('reports missing Firefox DevTools panel APIs without mounting a root', async () => {
-        const browser = createMockPanelBrowser();
-        delete (browser.api as { tabs?: unknown }).tabs;
-        delete (browser.api as { runtime?: unknown }).runtime;
-        (globalThis as typeof globalThis & { browser?: unknown }).browser =
-            browser.api;
+    it('reports a document with nowhere to mount the client', async () => {
+        document.body.innerHTML = '';
 
         const panel = await import('../src/devtools-panel');
 
         expect(panel.bootstrapDevToolsPanel()).toEqual({
-            didInjectProxy: false,
-            didInjectUserApp: false,
             didMountClient: false,
             didOpenRpcClient: true
         });

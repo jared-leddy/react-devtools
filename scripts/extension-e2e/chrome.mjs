@@ -7,12 +7,12 @@
  * Needs `npx turbo build` first. Usage:
  *   node scripts/extension-e2e/chrome.mjs [--suite=panel|lifecycle|coexistence] [outputDirectory]
  *
- * REACT_DEVTOOLS_EXTENSION_DIR and CHROME_EXECUTABLE_PATH override what is
+ * REACT_DEVTOOLS_STORE_BUILD=1 loads the store build that
+ * `npm run extensions:package` stages. REACT_DEVTOOLS_EXTENSION_DIR and CHROME_EXECUTABLE_PATH override what is
  * loaded and where it is loaded.
  */
 import { writeFileSync } from 'node:fs';
-import process from 'node:process';
-import { main } from './cli.mjs';
+import { extensionDirectory, main } from './cli.mjs';
 import { launchWithExtension } from './devtools.mjs';
 
 let session;
@@ -113,9 +113,10 @@ const driver = {
     family: 'chrome',
     restartBackground: (page) => session.restartBackground(page.raw),
     restrictedUrl: 'chrome://version/',
+    toolbar: (_page, tabId) => session.toolbar(tabId),
     async start(options) {
         session = await launchWithExtension(
-            process.env.REACT_DEVTOOLS_EXTENSION_DIR,
+            extensionDirectory('chrome'),
             options
         );
         await session.context.tracing.start({

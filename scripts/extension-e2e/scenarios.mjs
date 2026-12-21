@@ -214,6 +214,59 @@ export const panelSuite = {
             return 'page 3 to 4 shown in the panel, panel 9 shown by the page';
         });
 
+        await check(
+            'a page with a strict Content Security Policy',
+            async () => {
+                // default-src 'none', no inline script or style, no eval
+                await page.goto(`${origin}/csp`);
+                await page.evaluate(
+                    `(window.violations = [],
+                document.addEventListener('securitypolicyviolation', (event) =>
+                    window.violations.push(event.violatedDirective)))`
+                );
+                await until('components under CSP', async () => {
+                    const names = await ui.rows();
+                    return names.includes('MatrixApp');
+                });
+                await ui.select('MatrixApp');
+                await startPicker(ui, page);
+                await page.hover('#root p');
+                await until('highlight', () =>
+                    page.exists('[data-react-devtools-highlighter]')
+                );
+                assert.equal(
+                    await page.evaluate(
+                        `getComputedStyle(document.querySelector('[data-react-devtools-highlighter]')).borderTopWidth`
+                    ),
+                    '2px',
+                    'the highlight is not styled'
+                );
+                await page.click('#root p');
+                await until('picker gone', async () => !(await picking(page)));
+                assert.deepEqual(await page.evaluate('window.violations'), []);
+
+                return 'tree, picker and highlight work with no policy violation';
+            }
+        );
+
+        await check('the toolbar button knows the page', async () => {
+            await until('React detected', async () =>
+                (await driver.toolbar(page, first.tabId)).title.endsWith(
+                    'React detected'
+                )
+            );
+            const { popup } = await driver.toolbar(page, first.tabId);
+            assert(popup.endsWith('/popups/enabled.html'), popup);
+            await page.goto(`${origin}/no-react`);
+            await until('not detected', async () =>
+                (await driver.toolbar(page, first.tabId)).popup.endsWith(
+                    '/popups/not-found.html'
+                )
+            );
+
+            return 'enabled popup for React, not-found popup without it';
+        });
+
         await check('no errors in the page or the panels', async () => {
             assert.deepEqual(await driver.errors(panels), []);
 

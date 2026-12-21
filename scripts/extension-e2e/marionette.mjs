@@ -405,7 +405,22 @@ export async function launchFirefox(
                 if (policy.extension.backgroundState === 'running')
                     throw new Error('background still running');`);
 
+        /** What the toolbar button says for a page's tab. */
+        const toolbar = (page) =>
+            chrome(
+                `const { ExtensionParent } = ChromeUtils.importESModule('resource://gre/modules/ExtensionParent.sys.mjs');
+                const policy = WebExtensionPolicy.getByID('react-devtools@local.dev');
+                const { action } = ExtensionParent.apiManager.global.browserActionFor(policy.extension);
+                const tab = gBrowser.tabs.find((item) => item.linkedBrowser.browserId === arguments[0]);
+                return {
+                    popup: action.getProperty(tab, 'popup'),
+                    title: action.getProperty(tab, 'title')
+                };`,
+                [page.tabId]
+            );
+
         return {
+            toolbar,
             restartBackground,
             /** The whole window. */
             screenshot: () => screenshot('chrome'),

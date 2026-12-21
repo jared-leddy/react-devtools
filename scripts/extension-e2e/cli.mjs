@@ -14,6 +14,20 @@ const suites = {
     visual: visualSuite
 };
 
+/**
+ * The build to load: a given directory, the staged store build, or (undefined)
+ * the development build.
+ */
+export function extensionDirectory(browser) {
+    if (process.env.REACT_DEVTOOLS_EXTENSION_DIR)
+        return process.env.REACT_DEVTOOLS_EXTENSION_DIR;
+    if (!process.env.REACT_DEVTOOLS_STORE_BUILD) return undefined;
+
+    return fileURLToPath(
+        new URL(`../../dist/extensions/${browser}`, import.meta.url)
+    );
+}
+
 export async function main(driver) {
     const args = process.argv.slice(2);
     const flag = args.find((item) => item.startsWith('--suite='));

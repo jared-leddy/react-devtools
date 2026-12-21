@@ -304,7 +304,29 @@ export async function launchWithExtension(
         const extensionUrl = (file) =>
             `chrome-extension://${extension.id}/${file}`;
 
+        /** What the toolbar button says for a tab, asked of the extension. */
+        const toolbar = async (tabId) => {
+            const worker =
+                context
+                    .serviceWorkers()
+                    .find((item) => item.url().includes(extension.id)) ??
+                (await context.waitForEvent('serviceworker'));
+
+            return worker.evaluate(
+                async (id) => ({
+                    popup: await globalThis.chrome.action.getPopup({
+                        tabId: id
+                    }),
+                    title: await globalThis.chrome.action.getTitle({
+                        tabId: id
+                    })
+                }),
+                tabId
+            );
+        };
+
         return {
+            toolbar,
             extensionUrl,
             browser,
             close,

@@ -859,7 +859,7 @@ describe('extension entrypoints', () => {
         ).rejects.toThrow('unavailable');
     });
 
-    it('bootstraps the DevTools panel client and inspected-page user app', async () => {
+    it('mounts the DevTools panel client and injects nothing into the page', async () => {
         document.body.innerHTML = '<div id="root"></div>';
         const chrome = createMockDevToolsPanelChrome();
         (globalThis as typeof globalThis & { chrome?: unknown }).chrome =
@@ -879,19 +879,9 @@ describe('extension entrypoints', () => {
             createDevToolsSession: jest.Mock;
         };
 
+        // the content scripts cover the page: the panel injects nothing
         expect(chrome.scripting.executeScript).not.toHaveBeenCalled();
-        expect(chrome.runtime.getURL).toHaveBeenCalledWith('user-app.js');
-        expect(chrome.inspectedWindow.eval).toHaveBeenCalledWith(
-            expect.stringContaining(
-                'chrome-extension://react-devtools/user-app.js'
-            ),
-            // a callback, so Chrome does not hand back a rejecting promise
-            expect.any(Function)
-        );
-        expect(chrome.inspectedWindow.eval).toHaveBeenCalledWith(
-            expect.stringContaining('__react-devtools-user-app__'),
-            expect.any(Function)
-        );
+        expect(chrome.inspectedWindow.eval).not.toHaveBeenCalled();
         expect(mountDevToolsClient).toHaveBeenCalledWith(
             document.getElementById('root'),
             { session: expect.any(Object) }
@@ -902,8 +892,6 @@ describe('extension entrypoints', () => {
         expect(onReady).toHaveBeenCalledWith(
             expect.objectContaining({
                 detail: {
-                    didInjectProxy: false,
-                    didInjectUserApp: true,
                     didMountClient: true,
                     didOpenRpcClient: true,
                     source: 'react-devtools-extension'

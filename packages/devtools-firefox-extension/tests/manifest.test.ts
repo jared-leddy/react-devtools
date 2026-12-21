@@ -92,7 +92,7 @@ describe('firefox extension manifest', () => {
     });
 
     it('declares only the minimum extension API permission', () => {
-        expect(manifest.permissions).toEqual(['activeTab']);
+        expect(manifest.permissions).toBeUndefined();
         expect(manifest.host_permissions).toBeUndefined();
     });
 
@@ -100,14 +100,12 @@ describe('firefox extension manifest', () => {
         expect(manifest.content_scripts).toHaveLength(2);
         expect(manifest.content_scripts).toEqual([
             {
-                all_frames: true,
                 js: ['prepare.js', 'detector.js', 'user-app.js'],
                 world: 'MAIN',
                 matches: ['http://*/*', 'https://*/*'],
                 run_at: 'document_start'
             },
             {
-                all_frames: true,
                 js: ['proxy.js'],
                 matches: ['http://*/*', 'https://*/*'],
                 run_at: 'document_start'
@@ -116,17 +114,14 @@ describe('firefox extension manifest', () => {
         expect(manifest.content_scripts[1].world).toBeUndefined();
     });
 
-    it('uses extension-owned popup, background, devtools, and smoke entrypoints', () => {
+    it('uses extension-owned popup, background, devtools, entrypoints', () => {
         expect(manifest.browser_action.default_popup).toBe(
             'popups/not-found.html'
         );
         expect(manifest.devtools_page).toBe('devtools.html');
-        expect(manifest.web_accessible_resources).toEqual([
-            'detector.js',
-            'prepare.js',
-            'smoke.html',
-            'user-app.js'
-        ]);
+        // nothing is exposed to web pages, and no permission is asked for
+        expect(manifest.web_accessible_resources).toBeUndefined();
+        expect(manifest).not.toHaveProperty('permissions');
     });
 
     it('emits every manifest script and resource under its declared filename', () => {

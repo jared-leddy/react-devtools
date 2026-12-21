@@ -48,9 +48,9 @@ describe('chrome extension manifest', () => {
     });
 
     it('declares only the minimum extension API permissions', () => {
-        expect(manifest.permissions).toEqual(['activeTab', 'scripting']);
+        // content script matches are the only access the extension asks for
+        expect(manifest.permissions).toBeUndefined();
         expect(manifest.host_permissions).toBeUndefined();
-        expect(manifest.permissions).not.toContain('tabs');
     });
 
     it('uses a Chrome-valid MV3 extension surface', () => {
@@ -74,21 +74,18 @@ describe('chrome extension manifest', () => {
         expect(manifest.content_scripts).toHaveLength(3);
         expect(manifest.content_scripts).toEqual([
             expect.objectContaining({
-                all_frames: true,
                 js: ['prepare.js', 'user-app.js'],
                 matches: ['http://*/*', 'https://*/*'],
                 run_at: 'document_start',
                 world: 'MAIN'
             }),
             expect.objectContaining({
-                all_frames: true,
                 js: ['detector.js'],
                 matches: ['http://*/*', 'https://*/*'],
                 run_at: 'document_start',
                 world: 'MAIN'
             }),
             expect.objectContaining({
-                all_frames: true,
                 js: ['proxy.js'],
                 matches: ['http://*/*', 'https://*/*'],
                 run_at: 'document_start'
@@ -103,12 +100,12 @@ describe('chrome extension manifest', () => {
             type: 'module'
         });
         expect(manifest.devtools_page).toBe('devtools.html');
-        expect(manifest.web_accessible_resources).toEqual([
-            {
-                matches: ['<all_urls>'],
-                resources: ['smoke.html', 'user-app.js']
-            }
-        ]);
+    });
+
+    it('exposes nothing to web pages and stays out of child frames', () => {
+        expect(manifest.web_accessible_resources).toBeUndefined();
+        for (const script of manifest.content_scripts)
+            expect(script.all_frames).toBeUndefined();
     });
 
     it('locks extension pages to self-owned code and frames', () => {

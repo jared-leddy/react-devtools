@@ -14,9 +14,7 @@ export default defineConfig({
         rollupOptions: {
             input: {
                 devtoolsPanel: resolve(__dirname, 'devtools-panel.html'),
-                devtools: resolve(__dirname, 'devtools.html'),
-                index: resolve(__dirname, 'src/index.ts'),
-                smoke: resolve(__dirname, 'smoke.html')
+                devtools: resolve(__dirname, 'devtools.html')
             },
             output: {
                 entryFileNames: '[name].js'
@@ -37,10 +35,6 @@ export default defineConfig({
                 prepare: resolve(
                     __dirname,
                     '../devtools-chrome-extension/src/content/prepare.ts'
-                ),
-                'prepare-loader': resolve(
-                    __dirname,
-                    'src/content/prepare-loader.ts'
                 ),
                 proxy: resolve(__dirname, 'src/content/proxy.ts'),
                 'user-app': resolve(

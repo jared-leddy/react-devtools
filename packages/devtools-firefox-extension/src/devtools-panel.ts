@@ -15,56 +15,15 @@ interface FirefoxDevToolsPanelLike {
                 callback?: () => void
             ) => void | Promise<void>;
         };
-        network?: {
-            onNavigated?: {
-                addListener?: (listener: () => void) => void;
-                removeListener?: (listener: () => void) => void;
-            };
-        };
-        inspectedWindow?: {
-            tabId?: number;
-            eval?: (
-                expression: string,
-                callback?: (result: unknown, exceptionInfo?: unknown) => void
-            ) => void;
-        };
-    };
-    runtime?: {
-        getURL?: (path: string) => string;
-    };
-    tabs?: {
-        executeScript?: (
-            tabId: number,
-            details: {
-                file: string;
-            }
-        ) => Promise<unknown> | void;
     };
 }
 
 interface DevToolsPanelBootstrapResult {
-    didInjectProxy: boolean;
-    didInjectUserApp: boolean;
     didMountClient: boolean;
     didOpenRpcClient: boolean;
 }
 
-const PROXY_SCRIPT_PATH = 'proxy.js';
-const USER_APP_SCRIPT_ID = '__react-devtools-user-app__';
-const USER_APP_SCRIPT_PATH = 'user-app.js';
-
 const bootstrapResult = bootstrapDevToolsPanel();
-const navigationListener = () => {
-    injectUserAppIntoInspectedWindow();
-};
-const navigationApi = getFirefoxPanelApi()?.devtools?.network?.onNavigated;
-navigationApi?.addListener?.(navigationListener);
-globalThis.addEventListener(
-    'unload',
-    () => navigationApi?.removeListener?.(navigationListener),
-    { once: true }
-);
-
 globalThis.dispatchEvent(
     new CustomEvent('__react_devtools_panel_ready__', {
         detail: {
@@ -74,36 +33,15 @@ globalThis.dispatchEvent(
     })
 );
 
+/**
+ * The page side needs nothing from the panel: the manifest's content scripts
+ * already run in every page, so no script is injected from here.
+ */
 export function bootstrapDevToolsPanel(): DevToolsPanelBootstrapResult {
-    const didInjectProxy = false;
-    const didInjectUserApp = injectUserAppIntoInspectedWindow();
-    const didMountClient = mountPanelClient();
-
     return {
-        didInjectProxy,
-        didInjectUserApp,
-        didMountClient,
+        didMountClient: mountPanelClient(),
         didOpenRpcClient: true
     };
-}
-
-function injectUserAppIntoInspectedWindow(): boolean {
-    const extensionApi = getFirefoxPanelApi();
-    const evalInInspectedWindow = extensionApi?.devtools?.inspectedWindow?.eval;
-    const getRuntimeUrl = extensionApi?.runtime?.getURL;
-
-    if (!evalInInspectedWindow || !getRuntimeUrl) {
-        return false;
-    }
-
-    const userAppScriptUrl = getRuntimeUrl(USER_APP_SCRIPT_PATH);
-
-    evalInInspectedWindow.call(
-        extensionApi.devtools?.inspectedWindow,
-        createUserAppInjectionExpression(userAppScriptUrl)
-    );
-
-    return true;
 }
 
 function mountPanelClient(): boolean {
@@ -143,21 +81,6 @@ function mountPanelClient(): boolean {
     return true;
 }
 
-function createUserAppInjectionExpression(userAppScriptUrl: string): string {
-    return `(() => {
-        const scriptId = ${JSON.stringify(USER_APP_SCRIPT_ID)};
-        if (document.getElementById(scriptId)) {
-            return;
-        }
-
-        const script = document.createElement('script');
-        script.id = scriptId;
-        script.async = false;
-        script.src = ${JSON.stringify(userAppScriptUrl)};
-        (document.documentElement || document.head || document.body).appendChild(script);
-    })();`;
-}
-
 function getFirefoxPanelApi() {
     const target = globalThis as typeof globalThis & {
         browser?: FirefoxDevToolsPanelLike;
@@ -166,12 +89,5 @@ function getFirefoxPanelApi() {
 
     return target.browser ?? target.chrome;
 }
-
-export {
-    PROXY_SCRIPT_PATH,
-    USER_APP_SCRIPT_ID,
-    USER_APP_SCRIPT_PATH,
-    createUserAppInjectionExpression
-};
 
 export {};
