@@ -14,7 +14,7 @@ export function ToggleExpanded({
     return (
         <i
             className={cx(
-                'ui-base flex-none text-[1rem] opacity-50 transition-base',
+                'ui-base flex-none text-[1rem] opacity-50 transition-base [&>svg]:block!',
                 value && 'rotate-90 transform',
                 className
             )}

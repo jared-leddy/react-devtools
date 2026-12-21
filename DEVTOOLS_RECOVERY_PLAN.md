@@ -7,6 +7,29 @@ Status: owner-approved implementation backlog, not a claim of release readiness.
 GitHub tracking: [Recovery issue index](RECOVERY_ISSUES.md). The index maps all
 38 recovery items to their issues, milestones, and completion dependencies.
 
+## Status Update (2026-12-21)
+
+The presentation work in section D (R16-R23) and the Timeline workspace (R25)
+is no longer specified by the hand-written designs below. It is tracked
+file by file in [docs/port/MANIFEST.md](docs/port/MANIFEST.md), ported from the
+vendored Vue DevTools source in `devtools/`, with Tailwind v4 built at build
+time and no external requests.
+
+Done on branch `port/p0-manifest-and-parity-harness` (not pushed): the shell,
+Components, Overview, Pages, Timeline, Stores, Assets, Graph, Settings, Router
+and custom views, the overlay, the popups and icons for both extensions, and the
+applet leftovers. R01-R10 (evidence, session, real data) were merged earlier.
+
+Evidence: [side-by-side captures and findings](docs/port/p5-parity/FINDINGS.md),
+[class parity](docs/port/p5-parity/CLASS_PARITY.md) and
+[computed-style probes](docs/port/p5-parity/STYLE_PROBES.md). Every remaining
+visible difference from Vue traces to data the session does not carry yet.
+
+Still open, and now the critical path: R11-R15 (plugin registration, remote
+inspector read/edit, bridge hardening), R24 and R26-R27 (timeline data,
+overhead, dependencies), and the test and distribution gates R28-R38. The
+boxes below are left unticked until each has its own evidence.
+
 ## Outcome
 
 Build a React developer tool with the visual quality and interaction model of

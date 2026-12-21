@@ -43,3 +43,9 @@ select and Debug button, and the empty states.
 No structural difference was found that is not explained by missing session
 data. The unexplained-by-data items to look at next are the Timeline header
 (recording controls) and the Components tag colors.
+
+## Found by the computed-style probes
+
+Tree rows were 22.5px tall against Vue's 19.7px: the expand icon's inline SVG
+made the row's line box taller. `ToggleExpanded` now renders its SVG as a block.
+See [STYLE_PROBES.md](STYLE_PROBES.md) and [CLASS_PARITY.md](CLASS_PARITY.md).
