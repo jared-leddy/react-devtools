@@ -24,11 +24,10 @@ interface FirefoxExtensionApiLike {
 }
 
 interface ToolbarActionLike {
-    setBadgeBackgroundColor?: (details: {
-        color: string;
+    setIcon?: (details: {
+        path: Record<string, string>;
         tabId?: number;
     }) => void;
-    setBadgeText?: (details: { tabId?: number; text: string }) => void;
     setPopup?: (details: { popup: string; tabId?: number }) => void;
     setTitle?: (details: { tabId?: number; title: string }) => void;
 }
@@ -60,9 +59,8 @@ interface TabPorts {
 const REACT_DETECTED_MESSAGE_SOURCE = 'react-devtools-extension';
 const REACT_DETECTED_MESSAGE_TYPE = 'react-devtools:react-detected';
 const CONTENT_SCRIPT_PORT_NAME = 'content-script';
-const DETECTED_BADGE_COLOR = '#149eca';
-const DETECTED_BADGE_TEXT = 'R';
-const POPUP_PATH = 'popup.html';
+const ENABLED_POPUP_PATH = 'popups/enabled.html';
+const NOT_FOUND_POPUP_PATH = 'popups/not-found.html';
 const REACT_DETECTED_TITLE = 'React DevTools - React detected';
 const REACT_NOT_DETECTED_TITLE = 'React DevTools';
 const detectedReactTabs = new Set<number>();
@@ -162,22 +160,22 @@ function clearTabState(tabId: number) {
 function setToolbarState(tabId: number, hasReact: boolean) {
     const action = getFirefoxExtensionApi()?.browserAction;
 
-    action?.setPopup?.({ popup: hasReact ? POPUP_PATH : '', tabId });
+    action?.setIcon?.({
+        path: {
+            '16': hasReact ? 'icons/16.png' : 'icons/16-gray.png',
+            '48': hasReact ? 'icons/48.png' : 'icons/48-gray.png',
+            '128': hasReact ? 'icons/128.png' : 'icons/128-gray.png'
+        },
+        tabId
+    });
+    action?.setPopup?.({
+        popup: hasReact ? ENABLED_POPUP_PATH : NOT_FOUND_POPUP_PATH,
+        tabId
+    });
     action?.setTitle?.({
         tabId,
         title: hasReact ? REACT_DETECTED_TITLE : REACT_NOT_DETECTED_TITLE
     });
-    action?.setBadgeText?.({
-        tabId,
-        text: hasReact ? DETECTED_BADGE_TEXT : ''
-    });
-
-    if (hasReact) {
-        action?.setBadgeBackgroundColor?.({
-            color: DETECTED_BADGE_COLOR,
-            tabId
-        });
-    }
 }
 
 function getTabPorts(tabId: number): TabPorts {

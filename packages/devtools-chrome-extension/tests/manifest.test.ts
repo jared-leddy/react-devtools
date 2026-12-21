@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 interface ChromeExtensionManifest {
@@ -59,7 +59,12 @@ describe('chrome extension manifest', () => {
         expect(manifest.background.service_worker).toBe('background.js');
         expect(manifest.background.type).toBe('module');
         expect(manifest.action).toEqual({
-            default_popup: 'popup.html',
+            default_icon: {
+                '16': 'icons/16-gray.png',
+                '48': 'icons/48-gray.png',
+                '128': 'icons/128-gray.png'
+            },
+            default_popup: 'popups/not-found.html',
             default_title: 'React DevTools'
         });
         expect(manifest.devtools_page).toBe('devtools.html');
@@ -92,7 +97,7 @@ describe('chrome extension manifest', () => {
     });
 
     it('uses extension-owned popup, background, and devtools entrypoints', () => {
-        expect(manifest.action.default_popup).toBe('popup.html');
+        expect(manifest.action.default_popup).toBe('popups/not-found.html');
         expect(manifest.background).toEqual({
             service_worker: 'background.js',
             type: 'module'
@@ -120,5 +125,23 @@ describe('chrome extension manifest', () => {
         expect(csp).not.toContain("'unsafe-inline'");
         expect(csp).not.toContain('https:');
         expect(csp).not.toContain('http:');
+    });
+    it('ships the static popups and toolbar icons it references', () => {
+        const root = join(__dirname, '..', 'public');
+        const files = [
+            'popups/disabled.html',
+            'popups/enabled.html',
+            'popups/not-found.html',
+            'popups/popup.css',
+            'popups/devtools-screenshot.png',
+            ...[16, 48, 128].flatMap((size) => [
+                `icons/${size}.png`,
+                `icons/${size}-gray.png`
+            ])
+        ];
+
+        for (const file of files) {
+            expect(existsSync(join(root, file))).toBe(true);
+        }
     });
 });

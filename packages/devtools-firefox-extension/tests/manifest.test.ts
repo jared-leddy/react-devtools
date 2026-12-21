@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 jest.mock('../../../scripts/official-hook.mjs', () => ({
     officialHookSource: jest.fn(() => ''),
     officialHookNotices: () => ({ name: 'official-browser-hook-notices' })
@@ -73,7 +73,12 @@ describe('firefox extension manifest', () => {
     it('uses the Firefox MV2 extension surface intentionally', () => {
         expect(manifest.manifest_version).toBe(2);
         expect(manifest.browser_action).toEqual({
-            default_popup: 'popup.html',
+            default_icon: {
+                '16': 'icons/16-gray.png',
+                '48': 'icons/48-gray.png',
+                '128': 'icons/128-gray.png'
+            },
+            default_popup: 'popups/not-found.html',
             default_title: 'React DevTools'
         });
         expect(manifest.background).toEqual({
@@ -112,7 +117,9 @@ describe('firefox extension manifest', () => {
     });
 
     it('uses extension-owned popup, background, devtools, and smoke entrypoints', () => {
-        expect(manifest.browser_action.default_popup).toBe('popup.html');
+        expect(manifest.browser_action.default_popup).toBe(
+            'popups/not-found.html'
+        );
         expect(manifest.devtools_page).toBe('devtools.html');
         expect(manifest.web_accessible_resources).toEqual([
             'detector.js',
@@ -149,7 +156,6 @@ describe('firefox extension manifest', () => {
             ...manifest.background.scripts,
             ...manifest.content_scripts.flatMap((script) => script.js),
             ...(manifest.web_accessible_resources ?? []),
-            manifest.browser_action.default_popup,
             manifest.devtools_page
         ];
 
@@ -171,5 +177,23 @@ describe('firefox extension manifest', () => {
         expect(csp).not.toContain("'unsafe-inline'");
         expect(csp).not.toContain('https:');
         expect(csp).not.toContain('http:');
+    });
+    it('ships the static popups and toolbar icons it references', () => {
+        const root = join(__dirname, '..', 'public');
+        const files = [
+            'popups/disabled.html',
+            'popups/enabled.html',
+            'popups/not-found.html',
+            'popups/popup.css',
+            'popups/devtools-screenshot.png',
+            ...[16, 48, 128].flatMap((size) => [
+                `icons/${size}.png`,
+                `icons/${size}-gray.png`
+            ])
+        ];
+
+        for (const file of files) {
+            expect(existsSync(join(root, file))).toBe(true);
+        }
     });
 });

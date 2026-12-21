@@ -16,7 +16,6 @@ export default defineConfig({
                 devtoolsPanel: resolve(__dirname, 'devtools-panel.html'),
                 devtools: resolve(__dirname, 'devtools.html'),
                 index: resolve(__dirname, 'src/index.ts'),
-                popup: resolve(__dirname, 'popup.html'),
                 smoke: resolve(__dirname, 'smoke.html')
             },
             output: {

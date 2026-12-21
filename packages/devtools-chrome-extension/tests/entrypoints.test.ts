@@ -84,19 +84,19 @@ describe('extension entrypoints', () => {
         expect(background.hasDetectedReactInTab(42)).toBe(true);
         expect(background.hasDetectedReactInTab(99)).toBe(false);
         expect(chrome.action.setPopup).toHaveBeenCalledWith({
-            popup: 'popup.html',
+            popup: 'popups/enabled.html',
             tabId: 42
         });
         expect(chrome.action.setTitle).toHaveBeenCalledWith({
             tabId: 42,
             title: 'React DevTools - React detected'
         });
-        expect(chrome.action.setBadgeText).toHaveBeenCalledWith({
-            tabId: 42,
-            text: 'R'
-        });
-        expect(chrome.action.setBadgeBackgroundColor).toHaveBeenCalledWith({
-            color: '#149eca',
+        expect(chrome.action.setIcon).toHaveBeenCalledWith({
+            path: {
+                '16': 'icons/16.png',
+                '48': 'icons/48.png',
+                '128': 'icons/128.png'
+            },
             tabId: 42
         });
     });
@@ -192,12 +192,16 @@ describe('extension entrypoints', () => {
         chrome.removeTab(101);
         expect(background.hasDetectedReactInTab(101)).toBe(false);
         expect(chrome.action.setPopup).toHaveBeenLastCalledWith({
-            popup: '',
+            popup: 'popups/not-found.html',
             tabId: 101
         });
-        expect(chrome.action.setBadgeText).toHaveBeenLastCalledWith({
-            tabId: 101,
-            text: ''
+        expect(chrome.action.setIcon).toHaveBeenLastCalledWith({
+            path: {
+                '16': 'icons/16-gray.png',
+                '48': 'icons/48-gray.png',
+                '128': 'icons/128-gray.png'
+            },
+            tabId: 101
         });
 
         chrome.emitRuntimeMessage(
@@ -1190,8 +1194,7 @@ function createMockBackgroundChrome() {
         (tabId: number, changeInfo?: unknown) => void
     > = [];
     const action = {
-        setBadgeBackgroundColor: jest.fn(),
-        setBadgeText: jest.fn(),
+        setIcon: jest.fn(),
         setPopup: jest.fn(),
         setTitle: jest.fn()
     };

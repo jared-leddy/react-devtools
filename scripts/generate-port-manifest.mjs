@@ -331,9 +331,32 @@ for (const [group, vueDir, reactDir] of extensionShells) {
         .concat([join(base, 'manifest.json')]);
     for (const file of files.sort()) {
         const rel = relative(base, file);
-        const ts = rel.endsWith('.ts') ? rel : rel;
+        const staticAsset = /^(popups|icons)\/|^manifest\.json$/.test(rel);
+        const notApplicable =
+            /nuxt|vitepress|vue2|migration|-beta|popups\/(index|vue)/i.test(
+                rel
+            );
+        const target = staticAsset
+            ? `${reactDir}/public/${rel}`
+            : `${reactDir}/${rel}`;
+        const status = notApplicable
+            ? 'not applicable'
+            : staticAsset && existsSync(join(root, target))
+              ? 'ported'
+              : 'not started';
+        const deviation = notApplicable
+            ? 'Vue-framework-specific variant (Nuxt, VitePress, Vue 2, migration or beta channel); React has no equivalent'
+            : rel === 'popups/popup.css'
+              ? 'no remote font import (extensions load nothing from the network); local font stack; link color is the React docs blue'
+              : rel === 'popups/devtools-screenshot.png'
+                ? 'a capture of the React client, not the Vue screenshot'
+                : rel === 'popups/disabled.html'
+                  ? 'the detector reports no production/disabled flag yet, so this popup ships but is not switched in'
+                  : staticAsset && rel.startsWith('icons/')
+                    ? 'React atom drawn in #61dafb (gray when idle), rendered at build-prep time'
+                    : '';
         rows.push(
-            `| ${group} | \`devtools/packages/${vueDir}/${rel}\` | \`${reactDir}/${ts}\` | not started | |`
+            `| ${group} | \`devtools/packages/${vueDir}/${rel}\` | \`${target}\` | ${status} | ${deviation} |`
         );
     }
 }
