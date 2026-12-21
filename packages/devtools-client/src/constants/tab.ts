@@ -1,3 +1,4 @@
+import { isStoresInspector } from '../applet/utils/inspector';
 import type { ModuleBuiltinTab } from '../types';
 
 export const CUSTOM_TAB_VIEW = 'custom-tab-view';
@@ -100,8 +101,8 @@ export function getBuiltinTab(
                     item.name.startsWith('router-inspector')
                 );
             if (tab.name === 'stores')
-                return customInspectorTabs.some(
-                    (item) => item.name === 'stores'
+                return customInspectorTabs.some((item) =>
+                    isStoresInspector({ id: item.name })
                 );
             return true;
         });
@@ -111,7 +112,7 @@ export function getBuiltinTab(
                 (item) =>
                     !(
                         item.name.startsWith('router-inspector') ||
-                        item.name === 'stores'
+                        isStoresInspector({ id: item.name })
                     )
             )
         ];

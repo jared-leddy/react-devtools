@@ -43,6 +43,24 @@ function reactName(rel) {
 
 /** Vue files whose React counterpart lives under a different name. */
 const targetOverrides = {
+    'client/src/pages/pinia.vue':
+        'packages/devtools-client/src/pages/stores.tsx',
+    'applet/src/modules/pinia/index.vue':
+        'packages/devtools-client/src/applet/modules/stores/StoresPanel.tsx',
+    'applet/src/modules/pinia/components/store/Index.vue':
+        'packages/devtools-client/src/applet/modules/stores/components/StoreView.tsx',
+    'applet/src/modules/pinia/components/timeline/Index.vue':
+        'packages/devtools-client/src/applet/modules/stores/components/StoreTimeline.tsx',
+    'applet/src/modules/pinia/components/About.vue':
+        'packages/devtools-client/src/applet/modules/stores/components/About.tsx',
+    'applet/src/modules/pinia/components/DevToolsLogo.vue':
+        'packages/devtools-client/src/components/common/DevToolsLogo.tsx',
+    'applet/src/composables/virtual-router.ts':
+        'packages/devtools-client/src/applet/composables/virtual-router.tsx',
+    'applet/src/components/basic/DevToolsHeader.vue':
+        'packages/devtools-client/src/applet/components/DevToolsHeader.tsx',
+    'applet/src/components/basic/Navbar.vue':
+        'packages/devtools-client/src/applet/components/Navbar.tsx',
     'applet/src/components/basic/Empty.vue':
         'packages/devtools-client/src/applet/components/Empty.tsx',
     'client/src/App.vue': 'packages/devtools-client/src/ShellApp.tsx',
@@ -70,6 +88,20 @@ const notStarted = new Set(['overlay/src/App.vue']);
 const composableNote =
     'refs become React state; provide/inject becomes a Provider component (.tsx)';
 const deviations = {
+    'client/src/pages/pinia.vue':
+        'Pinia becomes Stores: the page shows the registered stores inspector (id `stores` or `<plugin>-stores`, for example the Nekuta plugin). The tab only appears when one exists',
+    'applet/src/modules/pinia/index.vue':
+        'no plugin settings route and no RPC: tree and state are read from the inspector record in the session, so state shows what the plugin last sent, not per-node state',
+    'applet/src/modules/pinia/components/store/Index.vue':
+        'no inspector or node actions (the session cannot call them); store filter runs locally; placeholders come from the inspector',
+    'applet/src/modules/pinia/components/timeline/Index.vue':
+        'shows the timeline layers that belong to the stores plugin; no recording switcher',
+    'applet/src/modules/pinia/components/About.vue':
+        'uses the shared React DevTools logo and the title from the inspector label; links point at this repo',
+    'applet/src/modules/pinia/components/DevToolsLogo.vue':
+        'not ported: the shared React DevTools logo is used',
+    'applet/src/modules/pinia/components/Settings.vue':
+        'not ported: plugin settings need an RPC the session lacks',
     'client/src/pages/timeline.vue':
         'layers and events come from the session (timelineLayers/timelineEvents), not the four fixed Vue layers; no app list pane; Clear hides events recorded so far',
     'client/src/components/timeline/TimelineLayers.vue':

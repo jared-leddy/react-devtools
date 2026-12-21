@@ -7,7 +7,7 @@ import { viewport } from './pages.mjs';
 import { openClient } from './targets.mjs';
 
 /**
- * Usage: node scripts/parity/shell-compare.mjs <out-dir> <vue-url> <react-url> [shell|components|overview|pages|timeline]
+ * Usage: node scripts/parity/shell-compare.mjs <out-dir> <vue-url> <react-url> [shell|components|overview|pages|timeline|stores]
  * Drives both shells through the same states (rail, docking panel, expanded
  * sidebar, command palette, split screen), then runs compare.mjs on them.
  * Both fixtures must already be running.
@@ -117,7 +117,25 @@ const timelineStates = [
         }
     ]
 ];
+const storesStates = [
+    ['stores-default', async () => {}],
+    [
+        'stores-selected',
+        async (client) => {
+            await client.locator('.group.cursor-pointer').nth(1).click();
+            await client.waitForTimeout(500);
+        }
+    ],
+    [
+        'stores-timeline',
+        async (client) => {
+            await client.getByText('Timeline', { exact: true }).last().click();
+            await client.waitForTimeout(500);
+        }
+    ]
+];
 const statesBySet = {
+    stores: storesStates,
     timeline: timelineStates,
     pages: pagesStates,
     components: componentStates,
@@ -125,9 +143,16 @@ const statesBySet = {
     shell: shellStates
 };
 const states = statesBySet[set];
-const startPath =
-    { overview: '/overview', pages: '/pages', timeline: '/timeline' }[set] ??
-    '/components';
+const startPaths = {
+    overview: '/overview',
+    pages: '/pages',
+    stores: { react: '/stores', vue: '/pinia' },
+    timeline: '/timeline'
+};
+const startPath = (target) => {
+    const entry = startPaths[set] ?? '/components';
+    return typeof entry === 'string' ? entry : entry[target];
+};
 
 async function capture(target, url, dir) {
     fs.mkdirSync(dir, { recursive: true });
@@ -143,7 +168,10 @@ async function capture(target, url, dir) {
         for (const [id, act] of states) {
             const client = await openClient(context, page, target);
             try {
-                await client.locator(`a[href="${startPath}"]`).first().click();
+                await client
+                    .locator(`a[href="${startPath(target)}"]`)
+                    .first()
+                    .click();
                 await client.waitForTimeout(400);
                 await client.mouse.move(1500, 700);
                 await act(client);

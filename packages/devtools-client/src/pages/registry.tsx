@@ -3,6 +3,7 @@ import { EmptyPane } from '../components/common/EmptyPane';
 import { ComponentsPage } from './components';
 import { OverviewPage } from './overview';
 import { PagesPage } from './pages';
+import { StoresPage } from './stores';
 import { TimelinePage } from './timeline';
 
 /**
@@ -14,6 +15,7 @@ export const pageRegistry: Record<string, ComponentType> = {
     components: ComponentsPage,
     overview: OverviewPage,
     pages: PagesPage,
+    stores: StoresPage,
     timeline: TimelinePage
 };
 

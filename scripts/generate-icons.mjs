@@ -21,7 +21,9 @@ const root = new URL('..', import.meta.url).pathname;
 const sourceDirs = ['client/src', 'applet/src', 'ui/src', 'overlay/src'].map(
     (dir) => join(root, 'devtools/packages', dir)
 );
-const extra = process.argv.slice(2);
+/** Icons the React build uses that no Vue source references (for example the Stores tab). */
+const reactIcons = ['i-carbon-data-base'];
+const extra = [...reactIcons, ...process.argv.slice(2)];
 
 function walk(dir) {
     return readdirSync(dir).flatMap((name) => {

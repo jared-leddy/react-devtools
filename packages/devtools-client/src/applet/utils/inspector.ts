@@ -1,0 +1,41 @@
+import type { CustomInspectorRecord } from '@devtools/core/browser';
+import type { CustomInspectorNode } from '@devtools/kit';
+import type { ComponentTreeNode } from '../components/TreeViewer';
+import type { InspectorStateField } from './state';
+
+/** Converts custom inspector nodes into the tree node shape the TreeViewer reads. */
+export function toInspectorTreeNodes(
+    nodes: CustomInspectorNode[]
+): ComponentTreeNode[] {
+    return nodes.map((node) => ({
+        children: node.children
+            ? toInspectorTreeNodes(node.children)
+            : undefined,
+        file: node.file,
+        id: node.id,
+        name: node.name || node.label,
+        tags: node.tags?.map((tag) => tag.label)
+    }));
+}
+
+/** Port of `filterEmptyState`: groups without fields are dropped. */
+export function toInspectorStateGroups(
+    state: CustomInspectorRecord['state']
+): Record<string, InspectorStateField[]> {
+    const groups: Record<string, InspectorStateField[]> = {};
+    for (const [key, entries] of Object.entries(state ?? {})) {
+        if (!entries?.length) continue;
+        groups[key] = entries.map((entry) => ({
+            editable: false,
+            key: entry.key,
+            stateType: key,
+            value: entry.value
+        }));
+    }
+    return groups;
+}
+
+/** The inspector that backs the Stores tab (`stores`, or a plugin's `<name>-stores`). */
+export function isStoresInspector(inspector: { id: string }): boolean {
+    return inspector.id === 'stores' || inspector.id.endsWith('-stores');
+}

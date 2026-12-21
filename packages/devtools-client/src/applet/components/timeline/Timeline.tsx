@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import type { TimelineEventRecord } from '@devtools/core/browser';
 import { Pane, Splitpanes } from '../../../components/common/Splitpanes';
 import { ExpandedProvider } from '../../composables/toggle-expanded';
@@ -20,7 +20,13 @@ function toFields(
 }
 
 /** Port of applet components/timeline/index.vue (header and recording switcher hidden, as the client page uses it). */
-export function Timeline({ events }: { events: TimelineEventRecord[] }) {
+export function Timeline({
+    events,
+    header
+}: {
+    events: TimelineEventRecord[];
+    header?: ReactNode;
+}) {
     const [selected, setSelected] = useState(0);
     const info = events[selected];
     const displayed = useMemo(() => {
@@ -43,6 +49,7 @@ export function Timeline({ events }: { events: TimelineEventRecord[] }) {
     }, [events, info]);
     return (
         <div className="relative flex h-full flex-col">
+            {header}
             {events.length ? (
                 <div className="flex-1 overflow-hidden">
                     <ExpandedProvider id="timeline-state" initial={['0', '1']}>
