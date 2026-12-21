@@ -100,6 +100,63 @@ describe('DevToolsPluginAPI', () => {
         );
     });
 
+    it('keeps delivering plugin events to an earlier context after a later registration', async () => {
+        const earlier = createDevToolsContext();
+        const later = createDevToolsContext();
+        const earlierTabs = jest.fn();
+        const laterTabs = jest.fn();
+
+        earlier.hooks.hook(
+            ReactDevToolsContextHookKeys.CUSTOM_TAB_ADDED,
+            earlierTabs
+        );
+        later.hooks.hook(
+            ReactDevToolsContextHookKeys.CUSTOM_TAB_ADDED,
+            laterTabs
+        );
+        registerDevToolsPluginContext({ context: earlier, hasRoot: true });
+        registerDevToolsPluginContext({ context: later, hasRoot: true });
+        addCustomTab({ name: 'both', title: 'Both' });
+        await new Promise((resolve) => setTimeout(resolve, 0));
+
+        expect(earlierTabs).toHaveBeenCalledTimes(1);
+        expect(laterTabs).toHaveBeenCalledTimes(1);
+    });
+
+    it('shares one registry between separate copies of the module', () => {
+        const copies: Array<typeof import('../src/index.js')> = [];
+
+        for (let index = 0; index < 2; index += 1) {
+            jest.isolateModules(() => {
+                copies.push(jest.requireActual('../src/index.js'));
+            });
+        }
+        const [overlay, app] = copies;
+
+        expect(overlay).not.toBe(app);
+        app!.addCustomTab({ name: 'from-app', title: 'From app' });
+        app!.setupDevToolsPlugin(
+            { id: 'from-app', label: 'From app' },
+            (api) => {
+                api.addInspector({
+                    id: 'from-app-inspector',
+                    label: 'From app'
+                });
+            }
+        );
+        overlay!.registerDevToolsPluginContext({
+            context: overlay!.createDevToolsContext(),
+            hasRoot: true
+        });
+
+        expect(overlay!.getCustomTabs().map(({ name }) => name)).toEqual([
+            'from-app'
+        ]);
+        expect(overlay!.getCustomInspectors().map(({ id }) => id)).toEqual([
+            'from-app-inspector'
+        ]);
+    });
+
     it('deduplicates duplicate plugin ids buffered before any root appears', () => {
         const context = createDevToolsContext();
         const firstSetup = jest.fn();

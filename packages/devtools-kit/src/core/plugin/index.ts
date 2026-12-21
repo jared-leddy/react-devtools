@@ -1,7 +1,8 @@
 import type {
     ContextInspectorState,
     DevToolsContext,
-    InspectorTreeNode
+    InspectorTreeNode,
+    ReactDevToolsContextHookHandlers
 } from '../../ctx/index.js';
 import { ReactDevToolsContextHookKeys } from '../../ctx/index.js';
 import type {
@@ -87,17 +88,30 @@ export interface DevToolsPluginBridge {
     subscribe(listener: () => void): () => void;
 }
 
-const bufferedPlugins: BufferedPlugin[] = [];
-const customCommands = new Map<string, CustomCommand>();
-const customInspectors = new Map<string, CustomInspectorOptions>();
-const customTabs = new Map<string, CustomTab>();
-const installedPlugins = new Map<string, DevToolsPlugin>();
-const inspectorApis = new Map<string, DevToolsPluginAPI>();
-const pluginBridgeListeners = new Set<() => void>();
-const routerAdapters = new Map<string, RegisteredRouterAdapter>();
-let activeContext: DevToolsContext | null = null;
-let activeStorage: PluginSettingsStorage | null | undefined;
-let rootIsAvailable = false;
+interface PluginRegistryState {
+    activeContext: DevToolsContext | null;
+    activeStorage: PluginSettingsStorage | null | undefined;
+    bufferedPlugins: BufferedPlugin[];
+    customCommands: Map<string, CustomCommand>;
+    customInspectors: Map<string, CustomInspectorOptions>;
+    customTabs: Map<string, CustomTab>;
+    inspectorApis: Map<string, DevToolsPluginAPI>;
+    installedPlugins: Map<string, DevToolsPlugin>;
+    pluginBridgeListeners: Set<() => void>;
+    registeredContexts: Set<DevToolsContext>;
+    rootIsAvailable: boolean;
+    routerAdapters: Map<string, RegisteredRouterAdapter>;
+}
+
+const PLUGIN_REGISTRY_KEY = Symbol.for('react-devtools.plugin-registry.v1');
+
+/**
+ * One registry per document, not per module copy. The overlay and the
+ * inspected app can each bundle their own copy of this module, and a plugin
+ * registered through the app's copy must reach the copy that forwards it to
+ * the extension session.
+ */
+const registry = getSharedPluginRegistry();
 
 export class DevToolsPluginAPI {
     readonly descriptor: PluginDescriptor;
@@ -165,9 +179,10 @@ export class DevToolsPluginAPI {
 
     addInspector(options: CustomInspectorOptions): void {
         this.inspectors.set(options.id, options);
-        customInspectors.set(options.id, options);
-        inspectorApis.set(options.id, this);
-        void this.context.hooks.callHook(
+        registry.customInspectors.set(options.id, options);
+        registry.inspectorApis.set(options.id, this);
+        emitContextHook(
+            this.context,
             ReactDevToolsContextHookKeys.ADD_INSPECTOR,
             {
                 inspector: options,
@@ -182,7 +197,7 @@ export class DevToolsPluginAPI {
     }
 
     registerRouterAdapter(adapter: RouterAdapter): void {
-        routerAdapters.set(
+        registry.routerAdapters.set(
             getRouterAdapterRegistrationId(this.descriptor.id, adapter.id),
             {
                 adapter,
@@ -202,7 +217,8 @@ export class DevToolsPluginAPI {
             ? { inspectorId, rootNodes: result }
             : result;
 
-        void this.context.hooks.callHook(
+        emitContextHook(
+            this.context,
             ReactDevToolsContextHookKeys.INSPECTOR_TREE_RESPONSE,
             {
                 inspectorId,
@@ -224,7 +240,8 @@ export class DevToolsPluginAPI {
             ? result
             : { inspectorId, nodeId, state: result ?? {} };
 
-        void this.context.hooks.callHook(
+        emitContextHook(
+            this.context,
             ReactDevToolsContextHookKeys.INSPECTOR_STATE_RESPONSE,
             {
                 inspectorId,
@@ -242,7 +259,8 @@ export class DevToolsPluginAPI {
         nodeId: string,
         state: InspectorState
     ): void {
-        void this.context.hooks.callHook(
+        emitContextHook(
+            this.context,
             ReactDevToolsContextHookKeys.INSPECTOR_STATE_RESPONSE,
             {
                 inspectorId,
@@ -259,7 +277,8 @@ export class DevToolsPluginAPI {
         await this.editInspectorStateHandlers.get(payload.inspectorId)?.(
             payload
         );
-        void this.context.hooks.callHook(
+        emitContextHook(
+            this.context,
             ReactDevToolsContextHookKeys.EDIT_STATE_REQUEST,
             {
                 inspectorId: payload.inspectorId,
@@ -272,7 +291,8 @@ export class DevToolsPluginAPI {
     }
 
     selectInspectorNode(inspectorId: string, nodeId: string): void {
-        void this.context.hooks.callHook(
+        emitContextHook(
+            this.context,
             ReactDevToolsContextHookKeys.CUSTOM_INSPECTOR_SELECT_NODE,
             {
                 inspectorId,
@@ -284,7 +304,8 @@ export class DevToolsPluginAPI {
 
     addTimelineLayer(options: TimelineLayerOptions): void {
         this.timelineLayers.set(options.id, options);
-        void this.context.hooks.callHook(
+        emitContextHook(
+            this.context,
             ReactDevToolsContextHookKeys.TIMELINE_LAYER_ADDED,
             {
                 layer: options,
@@ -295,7 +316,8 @@ export class DevToolsPluginAPI {
 
     addTimelineEvent(options: TimelineEventOptions): void {
         this.timelineEvents.push(options);
-        void this.context.hooks.callHook(
+        emitContextHook(
+            this.context,
             ReactDevToolsContextHookKeys.TIMELINE_EVENT_ADDED,
             {
                 event: { ...options, time: options.time ?? this.now() },
@@ -328,12 +350,12 @@ export function setupDevToolsPlugin<
     setupFn: PluginSetupFunction<AppContext, StateCategory, StateValue>,
     options: SetupDevToolsPluginOptions = {}
 ): void {
-    const context = options.context ?? activeContext;
-    const storage = options.storage ?? activeStorage;
+    const context = options.context ?? registry.activeContext;
+    const storage = options.storage ?? registry.activeStorage;
     // The runtime registry stores heterogeneous plugins; retain generics at registration.
     const registeredSetup = setupFn as PluginSetupFunction;
 
-    if (context && (options.hasRoot ?? rootIsAvailable)) {
+    if (context && (options.hasRoot ?? registry.rootIsAvailable)) {
         installPlugin(
             { descriptor, setupFn: registeredSetup, storage },
             context
@@ -341,7 +363,11 @@ export function setupDevToolsPlugin<
         return;
     }
 
-    bufferedPlugins.push({ descriptor, setupFn: registeredSetup, storage });
+    registry.bufferedPlugins.push({
+        descriptor,
+        setupFn: registeredSetup,
+        storage
+    });
 }
 
 export function setupDevtoolsPlugin<
@@ -357,12 +383,13 @@ export function setupDevtoolsPlugin<
 }
 
 export function addCustomTab(tab: CustomTab): void {
-    if (customTabs.has(tab.name)) {
+    if (registry.customTabs.has(tab.name)) {
         return;
     }
 
-    customTabs.set(tab.name, tab);
-    void activeContext?.hooks.callHook(
+    registry.customTabs.set(tab.name, tab);
+    emitContextHook(
+        registry.activeContext,
         ReactDevToolsContextHookKeys.CUSTOM_TAB_ADDED,
         { tab }
     );
@@ -370,49 +397,51 @@ export function addCustomTab(tab: CustomTab): void {
 }
 
 export function addCustomCommand(command: CustomCommand): void {
-    if (customCommands.has(command.id)) {
+    if (registry.customCommands.has(command.id)) {
         return;
     }
 
-    customCommands.set(command.id, command);
-    void activeContext?.hooks.callHook(
+    registry.customCommands.set(command.id, command);
+    emitContextHook(
+        registry.activeContext,
         ReactDevToolsContextHookKeys.CUSTOM_COMMAND_ADDED,
         { command }
     );
 }
 
 export function removeCustomCommand(commandId: string): void {
-    if (!customCommands.delete(commandId)) {
+    if (!registry.customCommands.delete(commandId)) {
         return;
     }
 
-    void activeContext?.hooks.callHook(
+    emitContextHook(
+        registry.activeContext,
         ReactDevToolsContextHookKeys.CUSTOM_COMMAND_REMOVED,
         { commandId }
     );
 }
 
 export function getCustomCommands(): CustomCommand[] {
-    return Array.from(customCommands.values());
+    return Array.from(registry.customCommands.values());
 }
 
 export function getCustomTabs(): CustomTab[] {
-    return Array.from(customTabs.values());
+    return Array.from(registry.customTabs.values());
 }
 
 export function getCustomInspectors(): CustomInspectorOptions[] {
-    return Array.from(customInspectors.values());
+    return Array.from(registry.customInspectors.values());
 }
 
 export function getRegisteredRouterAdapters(): RegisteredRouterAdapter[] {
-    return Array.from(routerAdapters.values());
+    return Array.from(registry.routerAdapters.values());
 }
 
 export async function sendCustomInspectorTree(
     inspectorId: string,
     filter?: string
 ): Promise<InspectorTreeResponse> {
-    const localApi = inspectorApis.get(inspectorId);
+    const localApi = registry.inspectorApis.get(inspectorId);
 
     if (localApi) {
         return localApi.sendInspectorTree(inspectorId, filter);
@@ -434,7 +463,7 @@ export async function sendCustomInspectorState(
     inspectorId: string,
     nodeId: string
 ): Promise<InspectorStateResponse> {
-    const localApi = inspectorApis.get(inspectorId);
+    const localApi = registry.inspectorApis.get(inspectorId);
 
     if (localApi) {
         return localApi.sendInspectorState(inspectorId, nodeId);
@@ -456,7 +485,7 @@ export async function sendCustomInspectorState(
 export async function editCustomInspectorState(
     payload: EditInspectorStateRequest
 ): Promise<void> {
-    const localApi = inspectorApis.get(payload.inspectorId);
+    const localApi = registry.inspectorApis.get(payload.inspectorId);
 
     if (localApi) {
         await localApi.editInspectorState(payload);
@@ -469,12 +498,13 @@ export async function editCustomInspectorState(
 export function registerDevToolsPluginContext(
     options: RegisterDevToolsPluginContextOptions
 ): void {
-    activeContext = options.context;
-    activeStorage = options.storage;
-    rootIsAvailable = options.hasRoot ?? true;
+    registry.activeContext = options.context;
+    registry.registeredContexts.add(options.context);
+    registry.activeStorage = options.storage;
+    registry.rootIsAvailable = options.hasRoot ?? true;
     installDevToolsPluginBridge();
 
-    if (!rootIsAvailable) {
+    if (!registry.rootIsAvailable) {
         return;
     }
 
@@ -482,26 +512,27 @@ export function registerDevToolsPluginContext(
 }
 
 export function markDevToolsRootAvailable(): void {
-    rootIsAvailable = true;
+    registry.rootIsAvailable = true;
     flushBufferedPlugins();
 }
 
 export function getRegisteredDevToolsPlugins(): DevToolsPlugin[] {
-    return Array.from(installedPlugins.values());
+    return Array.from(registry.installedPlugins.values());
 }
 
 export function resetDevToolsPluginRegistry(): void {
-    activeContext = null;
-    activeStorage = undefined;
-    rootIsAvailable = false;
-    bufferedPlugins.length = 0;
-    customCommands.clear();
-    customInspectors.clear();
-    customTabs.clear();
-    installedPlugins.clear();
-    inspectorApis.clear();
-    pluginBridgeListeners.clear();
-    routerAdapters.clear();
+    registry.activeContext = null;
+    registry.registeredContexts.clear();
+    registry.activeStorage = undefined;
+    registry.rootIsAvailable = false;
+    registry.bufferedPlugins.length = 0;
+    registry.customCommands.clear();
+    registry.customInspectors.clear();
+    registry.customTabs.clear();
+    registry.installedPlugins.clear();
+    registry.inspectorApis.clear();
+    registry.pluginBridgeListeners.clear();
+    registry.routerAdapters.clear();
     clearPluginSettingsMemory();
 }
 
@@ -523,10 +554,10 @@ export function installDevToolsPluginBridge(
         sendCustomInspectorState,
         sendCustomInspectorTree,
         subscribe(listener) {
-            pluginBridgeListeners.add(listener);
+            registry.pluginBridgeListeners.add(listener);
 
             return () => {
-                pluginBridgeListeners.delete(listener);
+                registry.pluginBridgeListeners.delete(listener);
             };
         }
     };
@@ -554,18 +585,42 @@ export function getParentDevToolsPluginBridge(): DevToolsPluginBridge | null {
     }
 }
 
+/**
+ * Delivers a plugin event to every registered context. A later registration
+ * (an app or test context) must not cut off an earlier one, such as the
+ * context that forwards plugin data to the extension session.
+ */
+function emitContextHook<Key extends ReactDevToolsContextHookKeys>(
+    primary: DevToolsContext | null,
+    key: Key,
+    ...args: Parameters<ReactDevToolsContextHookHandlers[Key]>
+): void {
+    const contexts = new Set(registry.registeredContexts);
+
+    if (primary) {
+        contexts.add(primary);
+    }
+
+    for (const context of contexts) {
+        void context.hooks.callHook(key, ...args);
+    }
+}
+
 function flushBufferedPlugins(): void {
-    if (!activeContext || !rootIsAvailable) {
+    if (!registry.activeContext || !registry.rootIsAvailable) {
         return;
     }
 
-    while (bufferedPlugins.length > 0) {
-        installPlugin(bufferedPlugins.shift()!, activeContext);
+    while (registry.bufferedPlugins.length > 0) {
+        installPlugin(
+            registry.bufferedPlugins.shift()!,
+            registry.activeContext
+        );
     }
 }
 
 function notifyPluginBridgeListeners(): void {
-    pluginBridgeListeners.forEach((listener) => {
+    registry.pluginBridgeListeners.forEach((listener) => {
         listener();
     });
 }
@@ -577,7 +632,7 @@ function getCurrentWindow(): PluginBridgeWindow | undefined {
 }
 
 function installPlugin(plugin: BufferedPlugin, context: DevToolsContext): void {
-    if (installedPlugins.has(plugin.descriptor.id)) {
+    if (registry.installedPlugins.has(plugin.descriptor.id)) {
         return;
     }
 
@@ -588,10 +643,10 @@ function installPlugin(plugin: BufferedPlugin, context: DevToolsContext): void {
     const api = new DevToolsPluginAPI({
         context,
         plugin: devtoolsPlugin,
-        storage: plugin.storage ?? activeStorage
+        storage: plugin.storage ?? registry.activeStorage
     });
 
-    installedPlugins.set(plugin.descriptor.id, devtoolsPlugin);
+    registry.installedPlugins.set(plugin.descriptor.id, devtoolsPlugin);
     void plugin.setupFn(api);
 }
 
@@ -638,3 +693,26 @@ function toContextInspectorTreeNode(
 }
 
 export * from './settings.js';
+
+function getSharedPluginRegistry(): PluginRegistryState {
+    const owner = globalThis as typeof globalThis & {
+        [PLUGIN_REGISTRY_KEY]?: PluginRegistryState;
+    };
+
+    owner[PLUGIN_REGISTRY_KEY] ??= {
+        activeContext: null,
+        activeStorage: undefined,
+        bufferedPlugins: [],
+        customCommands: new Map(),
+        customInspectors: new Map(),
+        customTabs: new Map(),
+        inspectorApis: new Map(),
+        installedPlugins: new Map(),
+        pluginBridgeListeners: new Set(),
+        registeredContexts: new Set(),
+        rootIsAvailable: false,
+        routerAdapters: new Map()
+    };
+
+    return owner[PLUGIN_REGISTRY_KEY];
+}

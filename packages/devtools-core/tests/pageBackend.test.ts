@@ -123,6 +123,33 @@ describe('shared page backend', () => {
         });
         backend.dispose?.();
     });
+    it('serves app-side plugin registrations in the session before and after connect', async () => {
+        const target = createMockUserAppWindow();
+        target.__REACT_DEVTOOLS_GLOBAL_HOOK__ = createMockReactHook();
+        const kit = jest.requireActual(
+            '@devtools/kit'
+        ) as typeof import('@devtools/kit');
+        const { createRpcServer } = jest.requireMock('@devtools/kit') as {
+            createRpcServer: jest.Mock;
+        };
+        kit.addCustomTab({ name: 'before-open', title: 'Before' });
+        const backend = createPageBackend(
+            target,
+            createExtensionServerChannel()
+        );
+        const functions = createRpcServer.mock.calls.at(-1)![0];
+        const first = functions.handshake({ clientId: 'panel' });
+        expect(
+            first.state.customTabs.map(({ name }: { name: string }) => name)
+        ).toContain('before-open');
+        kit.addCustomTab({ name: 'after-open', title: 'After' });
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        const next = functions.getSessionSnapshot(first);
+        expect(
+            next.state.customTabs.map(({ name }: { name: string }) => name)
+        ).toEqual(expect.arrayContaining(['before-open', 'after-open']));
+        backend.dispose?.();
+    });
     it('roundtrips observed DOM bounds, rejects wrong roots, and retires removed selections and highlights', () => {
         jest.useFakeTimers();
         const target = createMockUserAppWindow();

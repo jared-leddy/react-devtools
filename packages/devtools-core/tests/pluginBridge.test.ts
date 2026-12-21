@@ -1,0 +1,134 @@
+import type * as Kit from '@devtools/kit';
+import type { DevToolsCoreStateStore } from '../src/state.js';
+
+interface Loaded {
+    connectPagePlugins: (store: DevToolsCoreStateStore) => () => void;
+    createDevToolsCoreStateStore: () => DevToolsCoreStateStore;
+    kit: typeof Kit;
+}
+
+function load(): Loaded {
+    let loaded: Loaded | undefined;
+
+    jest.isolateModules(() => {
+        loaded = {
+            ...(jest.requireActual('../src/pluginBridge.js') as Pick<
+                Loaded,
+                'connectPagePlugins'
+            >),
+            ...(jest.requireActual('../src/state.js') as Pick<
+                Loaded,
+                'createDevToolsCoreStateStore'
+            >),
+            kit: jest.requireActual('@devtools/kit')
+        };
+    });
+
+    // The plugin registry is shared per document, so isolated copies still see old entries.
+    loaded!.kit.resetDevToolsPluginRegistry();
+
+    return loaded!;
+}
+
+describe('page plugin bridge', () => {
+    it('replays plugins registered before the store connects', () => {
+        const { connectPagePlugins, createDevToolsCoreStateStore, kit } =
+            load();
+
+        kit.addCustomTab({ name: 'early', title: 'Early', view: () => null });
+        kit.addCustomCommand({
+            action: jest.fn(),
+            id: 'early',
+            label: 'Early'
+        });
+        kit.setupDevToolsPlugin({ id: 'early', label: 'Early' }, (api) => {
+            api.addInspector({ id: 'early-inspector', label: 'Early' });
+        });
+        const store = createDevToolsCoreStateStore();
+        connectPagePlugins(store);
+
+        const state = store.getState();
+
+        expect(state.customInspectors.map(({ id }) => id)).toEqual([
+            'early-inspector'
+        ]);
+        expect(state.customTabs).toEqual([{ name: 'early', title: 'Early' }]);
+        expect(state.commands).toEqual([{ id: 'early', label: 'Early' }]);
+    });
+
+    it('forwards plugins registered after the store connects', () => {
+        const { connectPagePlugins, createDevToolsCoreStateStore, kit } =
+            load();
+        const store = createDevToolsCoreStateStore();
+
+        connectPagePlugins(store);
+        kit.setupDevToolsPlugin({ id: 'late', label: 'Late' }, (api) => {
+            api.addInspector({ id: 'late-inspector', label: 'Late' });
+            api.addTimelineLayer({ id: 'late-layer', label: 'Late layer' });
+            api.addTimelineEvent({
+                layerId: 'late-layer',
+                time: 5,
+                title: 'tick'
+            });
+        });
+        kit.addCustomTab({ name: 'late', title: 'Late' });
+        kit.addCustomCommand({
+            children: [{ action: jest.fn(), id: 'child', label: 'Child' }],
+            id: 'late',
+            label: 'Late'
+        });
+
+        const state = store.getState();
+
+        expect(state.customInspectors.map(({ id }) => id)).toEqual([
+            'late-inspector'
+        ]);
+        expect(state.customTabs.map(({ name }) => name)).toEqual(['late']);
+        expect(state.commands).toEqual([
+            {
+                children: [{ id: 'child', label: 'Child' }],
+                id: 'late',
+                label: 'Late'
+            }
+        ]);
+        expect(state.timelineLayers).toEqual([
+            { id: 'late-layer', label: 'Late layer' }
+        ]);
+        expect(state.timelineEvents).toEqual([
+            { layerId: 'late-layer', time: 5, title: 'tick' }
+        ]);
+    });
+
+    it('removes commands and stops forwarding after disconnect', () => {
+        const { connectPagePlugins, createDevToolsCoreStateStore, kit } =
+            load();
+        const store = createDevToolsCoreStateStore();
+        const disconnect = connectPagePlugins(store);
+
+        kit.addCustomCommand({ id: 'gone', label: 'Gone' });
+        kit.removeCustomCommand('gone');
+
+        expect(store.getState().commands).toEqual([]);
+
+        disconnect();
+        kit.addCustomTab({ name: 'after', title: 'After' });
+
+        expect(store.getState().customTabs).toEqual([]);
+    });
+
+    it('feeds every connected store from the one document registry', async () => {
+        const { connectPagePlugins, createDevToolsCoreStateStore, kit } =
+            load();
+        const first = createDevToolsCoreStateStore();
+        const second = createDevToolsCoreStateStore();
+
+        connectPagePlugins(first);
+        connectPagePlugins(second);
+        kit.addCustomTab({ name: 'shared', title: 'Shared' });
+        // Hook handlers run serially, so later subscribers run a tick later.
+        await new Promise((resolve) => setTimeout(resolve, 0));
+
+        expect(first.getState().customTabs).toHaveLength(1);
+        expect(second.getState().customTabs).toHaveLength(1);
+    });
+});

@@ -12,6 +12,7 @@ import {
     createInitialDevToolsCoreState,
     type DevToolsCoreStateStore
 } from './state.js';
+import { connectPagePlugins } from './pluginBridge.js';
 import { createDevToolsUpdatePublisher } from './updates.js';
 import { createFiberRootRegistry } from './fiber/record.js';
 import { createFiberWalker } from './fiberWalker.js';
@@ -104,6 +105,7 @@ export function createPageBackend(
     }
 
     const store = createDevToolsCoreStateStore();
+    const disconnectPlugins = connectPagePlugins(store);
     const registry = createFiberRootRegistry({
         createRootId: (_root, index) => `react-root:${index.toString(36)}`
     });
@@ -202,6 +204,7 @@ export function createPageBackend(
         if (singletonKey && owner[singletonKey] === result)
             delete owner[singletonKey];
         picker.stop();
+        disconnectPlugins();
         updates.dispose();
         server.dispose();
         target.removeEventListener('pagehide', dispose);
@@ -343,6 +346,11 @@ function createSessionState(store: DevToolsCoreStateStore) {
         selectedComponentId: state.selectedComponentId,
         selectedRootId: state.selectedRootId,
         performance: state.performance,
+        commands: state.commands,
+        customInspectors: state.customInspectors,
+        customTabs: state.customTabs,
+        timelineEvents: state.timelineEvents.slice(-200),
+        timelineLayers: state.timelineLayers,
         diagnostics: state.diagnostics
             .slice(-100)
             .map(({ details: _details, ...diagnostic }) => diagnostic),
