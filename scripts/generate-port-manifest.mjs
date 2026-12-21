@@ -43,6 +43,14 @@ function reactName(rel) {
 
 /** Vue files whose React counterpart lives under a different name. */
 const targetOverrides = {
+    'applet/src/modules/custom-inspector/index.vue':
+        'packages/devtools-client/src/applet/modules/custom-inspector/CustomInspectorPanel.tsx',
+    'applet/src/modules/custom-inspector/components/state/Index.vue':
+        'packages/devtools-client/src/applet/modules/stores/components/StoreView.tsx',
+    'applet/src/modules/custom-inspector/components/timeline/Index.vue':
+        'packages/devtools-client/src/applet/modules/stores/components/StoreTimeline.tsx',
+    'applet/src/modules/custom-inspector/components/DevToolsLogo.vue':
+        'packages/devtools-client/src/components/common/DevToolsLogo.tsx',
     'client/src/components/assets/AssetFontPreview.vue':
         'packages/devtools-client/src/components/assets/AssetPreview.tsx',
     'client/src/pages/pinia.vue':
@@ -90,6 +98,22 @@ const notStarted = new Set(['overlay/src/App.vue']);
 const composableNote =
     'refs become React state; provide/inject becomes a Provider component (.tsx)';
 const deviations = {
+    'client/src/pages/custom-inspector-tab-view.vue':
+        'the inspector is read from the session instead of an RPC; an unregistered inspector takes the `loadError` path (message, then redirect to the overview after 2s)',
+    'client/src/pages/custom-tab-view.vue':
+        'same lookup and redirect; the tab list comes from the session',
+    'applet/src/modules/custom-inspector/index.vue':
+        'no RPC: the inspector record and its layers come from the session; no Settings route (no plugin settings RPC); timeline layers are matched by inspector or plugin id prefix',
+    'applet/src/modules/custom-inspector/components/state/Index.vue':
+        'rendered by the shared inspector view in StoreView.tsx; no tree/node actions, no per-node state fetch (the session holds one state per inspector), no live tree or state update events',
+    'applet/src/modules/custom-inspector/components/timeline/Index.vue':
+        'rendered by the shared StoreTimeline.tsx',
+    'applet/src/modules/custom-inspector/components/About.vue':
+        'no plugin logo or homepage in the session: the label is shown as text and there is no documentation link',
+    'applet/src/modules/custom-inspector/components/DevToolsLogo.vue':
+        'uses the shared React DevTools logo',
+    'applet/src/modules/custom-inspector/components/Settings.vue':
+        'not ported: the session has no plugin settings RPC (P6)',
     'client/src/pages/settings.vue':
         'same sections and options; v-model becomes `value`/`onChange` writes to the client state; the pin buttons have titles; the Features card shows outside the Chrome panel as in Vue; Reset reloads the page',
     'client/src/pages/graph.vue':

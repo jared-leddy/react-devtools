@@ -1,7 +1,10 @@
 import type { ComponentType } from 'react';
+import { CUSTOM_INSPECTOR_TAB_VIEW, CUSTOM_TAB_VIEW } from '../constants/tab';
 import { EmptyPane } from '../components/common/EmptyPane';
 import { AssetsPage } from './assets';
 import { ComponentsPage } from './components';
+import { CustomInspectorTabViewPage } from './custom-inspector-tab-view';
+import { CustomTabViewPage } from './custom-tab-view';
 import { GraphPage } from './graph';
 import { OverviewPage } from './overview';
 import { PagesPage } from './pages';
@@ -17,6 +20,8 @@ import { TimelinePage } from './timeline';
 export const pageRegistry: Record<string, ComponentType> = {
     assets: AssetsPage,
     components: ComponentsPage,
+    [CUSTOM_INSPECTOR_TAB_VIEW]: CustomInspectorTabViewPage,
+    [CUSTOM_TAB_VIEW]: CustomTabViewPage,
     graph: GraphPage,
     overview: OverviewPage,
     pages: PagesPage,

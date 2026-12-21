@@ -39,3 +39,24 @@ export function toInspectorStateGroups(
 export function isStoresInspector(inspector: { id: string }): boolean {
     return inspector.id === 'stores' || inspector.id.endsWith('-stores');
 }
+
+/**
+ * Timeline layers that belong to an inspector: the layer named like the
+ * inspector or its plugin, or prefixed with either (`<id>-...`).
+ */
+export function inspectorLayerIds(
+    inspector: { id: string; pluginId?: string },
+    layers: { id: string }[]
+): string[] {
+    const prefixes = [inspector.id, inspector.pluginId].filter(
+        (value): value is string => !!value
+    );
+    return layers
+        .filter((layer) =>
+            prefixes.some(
+                (prefix) =>
+                    layer.id === prefix || layer.id.startsWith(`${prefix}-`)
+            )
+        )
+        .map((layer) => layer.id);
+}
