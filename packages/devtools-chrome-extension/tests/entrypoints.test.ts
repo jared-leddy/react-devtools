@@ -884,10 +884,13 @@ describe('extension entrypoints', () => {
         expect(chrome.inspectedWindow.eval).toHaveBeenCalledWith(
             expect.stringContaining(
                 'chrome-extension://react-devtools/user-app.js'
-            )
+            ),
+            // a callback, so Chrome does not hand back a rejecting promise
+            expect.any(Function)
         );
         expect(chrome.inspectedWindow.eval).toHaveBeenCalledWith(
-            expect.stringContaining('__react-devtools-user-app__')
+            expect.stringContaining('__react-devtools-user-app__'),
+            expect.any(Function)
         );
         expect(mountDevToolsClient).toHaveBeenCalledWith(
             document.getElementById('root'),

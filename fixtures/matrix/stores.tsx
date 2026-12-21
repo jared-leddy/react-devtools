@@ -14,7 +14,14 @@ const useCartStore = defineStore({
 function CartSummary() {
     const cart = useStore(useCartStore);
 
-    return <p id="items">Items: {cart.items}</p>;
+    return (
+        <p>
+            <span id="items">Items: {cart.items}</span>{' '}
+            <button id="add-item" onClick={() => (cart.items += 1)}>
+                Add item
+            </button>
+        </p>
+    );
 }
 
 const nekuta = createNekuta();

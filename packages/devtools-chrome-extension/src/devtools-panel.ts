@@ -99,7 +99,10 @@ function injectUserAppIntoInspectedWindow(): boolean {
 
     evalInInspectedWindow.call(
         chromeApi.devtools?.inspectedWindow,
-        createUserAppInjectionExpression(userAppScriptUrl)
+        createUserAppInjectionExpression(userAppScriptUrl),
+        // Without a callback the call returns a promise, which rejects when a
+        // navigation is still under way. The content script covers that case.
+        () => undefined
     );
 
     return true;

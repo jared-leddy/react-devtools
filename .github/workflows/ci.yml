@@ -107,20 +107,11 @@ jobs:
             - name: Product smoke tests
               run: npm run test:product-smoke
 
-            - name: Real model host matrix
-              run: npm run test:model-smoke
-
-            - name: Real component identity matrix
-              run: npm run test:identity-smoke
-
-            - name: Real selected value matrix
-              run: npm run test:values-smoke
+            - name: Chrome extension panel end to end
+              run: xvfb-run --auto-servernum npm run test:extension-e2e
 
             - name: Native extension lifecycle matrix
               run: xvfb-run --auto-servernum npm run test:lifecycle-smoke
-
-            - name: Native extension picker actions
-              run: xvfb-run --auto-servernum npm run test:picker-smoke
 
             - name: Upload product smoke diagnostics
               if: ${{ !cancelled() }}
@@ -130,10 +121,7 @@ jobs:
                   path: |
                       apps/vite-playground/playwright-report
                       apps/vite-playground/test-results
-                      artifacts/r05-model-smoke
-                      artifacts/r06-identity-smoke
-                      artifacts/r07-values-smoke
                       artifacts/r08-lifecycle-smoke
-                      artifacts/r09-picker-smoke
+                      artifacts/extension-e2e-chrome
                   if-no-files-found: ignore
                   retention-days: 7

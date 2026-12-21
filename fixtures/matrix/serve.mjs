@@ -40,6 +40,10 @@ const bundles = {
         mode: 'production',
         minify: true
     }),
+    '/panel.js': await bundle('panel.tsx', {
+        mode: 'development',
+        keepNames: true
+    }),
     '/stores.js': await bundle('stores.tsx', {
         mode: 'development',
         keepNames: true
@@ -53,6 +57,7 @@ const scripts = {
     '/react-production-mangled': '/mangled.js',
     '/incompatible-hook': '/development.js',
     '/csp': '/development.js',
+    '/panel': '/panel.js',
     '/stores': '/stores.js',
     '/empty-root': '/empty-root.js',
     '/no-react': null
@@ -64,6 +69,12 @@ const restrictiveCsp =
 
 http.createServer((request, response) => {
     const { pathname } = new URL(request.url, 'http://127.0.0.1');
+    // An empty icon keeps the browser's own request out of the error log.
+    if (pathname === '/favicon.ico') {
+        response.statusCode = 204;
+        response.end();
+        return;
+    }
     if (pathname in bundles) {
         response.setHeader('Content-Type', 'application/javascript');
         response.end(bundles[pathname]);
