@@ -25,8 +25,9 @@ export function toInspectorStateGroups(
     const groups: Record<string, InspectorStateField[]> = {};
     for (const [key, entries] of Object.entries(state ?? {})) {
         if (!entries?.length) continue;
-        groups[key] = entries.map((entry) => ({
-            editable: false,
+        groups[key] = entries.map((entry, index) => ({
+            editable: entry.editable === true,
+            editPath: [key, index, 'value'],
             key: entry.key,
             stateType: key,
             value: entry.value

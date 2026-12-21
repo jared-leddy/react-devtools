@@ -3,6 +3,8 @@ import type { ComponentStateSection } from '@devtools/core/browser';
 /** Vue-shaped state field (`CustomInspectorState`). */
 export interface InspectorStateField {
     editable?: boolean;
+    /** Where the page's plugin finds this field when it is edited. */
+    editPath?: Array<number | string>;
     key: string;
     path?: string[];
     stateType: string;

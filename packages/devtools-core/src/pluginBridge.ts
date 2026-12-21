@@ -63,6 +63,13 @@ export function connectPagePlugins(store: DevToolsCoreStateStore): () => void {
                 store.removeCustomCommand(commandId);
             }
         ),
+        // A plugin pushing new state (its own store changed) asks panels to read again.
+        context.hooks.hook(
+            ReactDevToolsContextHookKeys.INSPECTOR_UPDATED,
+            () => {
+                store.touchInspectors();
+            }
+        ),
         context.hooks.hook(
             ReactDevToolsContextHookKeys.TIMELINE_LAYER_ADDED,
             ({ layer }) => {

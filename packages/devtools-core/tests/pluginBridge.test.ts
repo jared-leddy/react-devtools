@@ -131,4 +131,37 @@ describe('page plugin bridge', () => {
         expect(first.getState().customTabs).toHaveLength(1);
         expect(second.getState().customTabs).toHaveLength(1);
     });
+
+    it('bumps the inspector revision when a plugin pushes new state, not when it is read', async () => {
+        const { connectPagePlugins, createDevToolsCoreStateStore, kit } =
+            load();
+        const store = createDevToolsCoreStateStore();
+        let push: ((value: number) => void) | undefined;
+
+        connectPagePlugins(store);
+        kit.setupDevToolsPlugin({ id: 'push', label: 'Push' }, (api) => {
+            api.addInspector({ id: 'push-inspector', label: 'Push' });
+            api.on.getInspectorState('push-inspector', ({ nodeId }) => ({
+                inspectorId: 'push-inspector',
+                nodeId,
+                state: {}
+            }));
+            push = (value) => {
+                api.setInspectorState('push-inspector', 'node', {
+                    state: [{ key: 'count', value }]
+                });
+            };
+        });
+        const before = store.getState().inspectorRevision;
+
+        await kit.sendCustomInspectorState('push-inspector', 'node');
+        await new Promise((resolve) => setTimeout(resolve, 0));
+
+        expect(store.getState().inspectorRevision).toBe(before);
+
+        push?.(2);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+
+        expect(store.getState().inspectorRevision).toBe(before + 1);
+    });
 });

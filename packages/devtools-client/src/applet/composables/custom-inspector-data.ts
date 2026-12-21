@@ -7,22 +7,40 @@ import type {
 import type { CustomInspectorNode, InspectorState } from '@devtools/kit';
 import { useDevToolsSession, useDevToolsSessionSnapshot } from '../../session';
 
+export type CustomInspectorTreeStatus =
+    /** The page answered. */
+    | 'ready'
+    /** Waiting for the first answer from the page. */
+    | 'loading'
+    /** The page could not read the tree; the registered record is shown. */
+    | 'error'
+    /** No connected page that can answer; the registered record is shown. */
+    | 'static';
+
+export interface CustomInspectorTreeResult {
+    error?: string;
+    status: CustomInspectorTreeStatus;
+    tree: CustomInspectorNode[];
+}
+
 /**
  * The tree of a custom inspector. With a connected page it is requested from
  * the plugin's own callback and requested again when the page reports an
  * inspector change; otherwise the record registered in the session is shown.
+ * `status` tells the view which lifecycle state to describe.
  */
 export function useCustomInspectorTree(
     inspector: CustomInspectorRecord
-): CustomInspectorNode[] {
+): CustomInspectorTreeResult {
     const session = useDevToolsSession();
     const snapshot = useDevToolsSessionSnapshot();
     const revision = snapshot?.state?.inspectorRevision;
     const remote =
         snapshot?.status === 'connected' && snapshot.capabilities?.stores;
     const [loaded, setLoaded] = useState<{
+        error?: string;
         id: string;
-        tree: CustomInspectorNode[];
+        tree?: CustomInspectorNode[];
     }>();
     const inspectCustomInspectorTree = session?.inspectCustomInspectorTree;
 
@@ -39,16 +57,37 @@ export function useCustomInspectorTree(
                         tree: response.rootNodes
                     });
             })
-            .catch(() => {});
+            .catch((error: unknown) => {
+                if (current)
+                    setLoaded((previous) => ({
+                        error:
+                            error instanceof Error
+                                ? error.message
+                                : 'Could not read the inspector',
+                        id: inspector.id,
+                        tree:
+                            previous?.id === inspector.id
+                                ? previous.tree
+                                : undefined
+                    }));
+            });
 
         return () => {
             current = false;
         };
     }, [inspectCustomInspectorTree, inspector.id, remote, revision, session]);
 
-    return loaded?.id === inspector.id && remote
-        ? loaded.tree
-        : (inspector.tree ?? []);
+    if (!remote || !inspectCustomInspectorTree)
+        return { status: 'static', tree: inspector.tree ?? [] };
+    if (loaded?.id !== inspector.id)
+        return { status: 'loading', tree: inspector.tree ?? [] };
+    if (loaded.error)
+        return {
+            error: loaded.error,
+            status: 'error',
+            tree: loaded.tree ?? inspector.tree ?? []
+        };
+    return { status: 'ready', tree: loaded.tree ?? [] };
 }
 
 /** The state of one node of a custom inspector, fetched like the tree. */
@@ -131,5 +170,17 @@ export function useEditCustomInspectorState(
             }
         },
         [inspector.id, session]
+    );
+}
+
+/** Whether the page can take edits for custom inspectors right now. */
+export function useCanEditCustomInspector(): boolean {
+    const session = useDevToolsSession();
+    const snapshot = useDevToolsSessionSnapshot();
+
+    return Boolean(
+        session?.editCustomInspectorState &&
+        snapshot?.status === 'connected' &&
+        snapshot.capabilities?.stores
     );
 }

@@ -323,6 +323,81 @@ describe('@devtools/nekuta-plugin', () => {
         disposeNekuta(nekuta);
     });
 
+    it('pushes store changes and records actions as the app uses its stores', async () => {
+        const nekuta = createNekuta();
+        const useCounterStore = defineStore({
+            actions: {
+                increment(by: number) {
+                    this.count += by;
+                }
+            },
+            id: 'live-counter',
+            state: () => ({ count: 0 })
+        });
+        const useLateStore = defineStore({
+            id: 'late-store',
+            state: () => ({ ready: true })
+        });
+        const store = useCounterStore(nekuta);
+        const api = createApiMock();
+        const treeHandlers: Array<(payload: InspectorTreeRequest) => unknown> =
+            [];
+
+        api.on.getInspectorTree.mockImplementation((_id, handler) => {
+            treeHandlers.push(handler);
+        });
+        jest.mocked(setupDevToolsPlugin).mockImplementation(
+            (_descriptor, setup) => {
+                setup(api);
+            }
+        );
+        registerNekutaDevTools({ nekuta });
+
+        // Nekuta stops its own state watcher when any subscriber leaves, as React bindings do.
+        store.$subscribe(() => {})();
+
+        const initialPushes = jest.mocked(api.setInspectorState).mock.calls
+            .length;
+
+        store.increment(2);
+        await Promise.resolve();
+
+        expect(
+            jest.mocked(api.setInspectorState).mock.calls.length
+        ).toBeGreaterThan(initialPushes);
+        expect(api.setInspectorState).toHaveBeenLastCalledWith(
+            NEKUTA_INSPECTOR_ID,
+            'live-counter',
+            expect.objectContaining({
+                state: [expect.objectContaining({ key: 'count', value: 2 })]
+            })
+        );
+        expect(api.addTimelineEvent).toHaveBeenCalledWith(
+            expect.objectContaining({
+                layerId: NEKUTA_TIMELINE_LAYER_ID,
+                subtitle: 'live-counter',
+                title: 'increment'
+            })
+        );
+
+        useLateStore(nekuta);
+        await Promise.resolve();
+
+        expect(api.setInspectorState).toHaveBeenCalledWith(
+            NEKUTA_INSPECTOR_ID,
+            'late-store',
+            expect.anything()
+        );
+
+        const pushes = jest.mocked(api.setInspectorState).mock.calls.length;
+
+        treeHandlers[0]?.({ inspectorId: NEKUTA_INSPECTOR_ID });
+
+        expect(jest.mocked(api.setInspectorState).mock.calls.length).toBe(
+            pushes
+        );
+    });
+
     it('returns diagnostic state and rejects unsupported edits', () => {
         const api = createApiMock();
         const stateHandlers = new Map<

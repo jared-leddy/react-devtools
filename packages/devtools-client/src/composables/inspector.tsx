@@ -5,11 +5,17 @@ import {
     useState,
     type ReactNode
 } from 'react';
+import type { CustomInspectorEditResponse } from '@devtools/core/browser';
 
 export interface StateEditorContext {
     disableEdit: boolean;
     inspectorId: string;
     nodeId: string;
+    /** Sends an edit to the page; absent when the viewer cannot edit. */
+    onEdit?: (request: {
+        path: Array<number | string>;
+        value: unknown;
+    }) => Promise<CustomInspectorEditResponse>;
 }
 
 export type EditorInputValidType = 'null' | 'number' | 'object' | 'string';

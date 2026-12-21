@@ -14,6 +14,7 @@ export enum ReactDevToolsContextHookKeys {
     CUSTOM_COMMAND_REMOVED = 'custom-command:removed',
     CUSTOM_TAB_ADDED = 'custom-tab:added',
     CUSTOM_INSPECTOR_SELECT_NODE = 'inspector:select-node',
+    INSPECTOR_UPDATED = 'inspector:updated',
     INSPECTOR_TREE_REQUEST = 'inspector-tree:request',
     INSPECTOR_TREE_RESPONSE = 'inspector-tree:response',
     INSPECTOR_STATE_REQUEST = 'inspector-state:request',
@@ -80,6 +81,10 @@ export interface ReactDevToolsContextHookPayloads {
     };
     [ReactDevToolsContextHookKeys.CUSTOM_TAB_ADDED]: {
         tab: unknown;
+    };
+    [ReactDevToolsContextHookKeys.INSPECTOR_UPDATED]: {
+        inspectorId: string;
+        nodeId: string;
     };
     [ReactDevToolsContextHookKeys.INSPECTOR_TREE_REQUEST]: {
         filter?: string;

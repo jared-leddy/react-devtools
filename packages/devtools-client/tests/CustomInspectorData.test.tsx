@@ -90,9 +90,15 @@ describe('custom inspector data', () => {
             wrapper: wrapper(session)
         });
 
-        expect(result.current).toEqual(inspector.tree);
+        expect(result.current).toEqual({
+            status: 'loading',
+            tree: inspector.tree
+        });
         await waitFor(() =>
-            expect(result.current).toEqual([{ id: 'live', label: 'live' }])
+            expect(result.current).toEqual({
+                status: 'ready',
+                tree: [{ id: 'live', label: 'live' }]
+            })
         );
     });
 
@@ -129,7 +135,10 @@ describe('custom inspector data', () => {
             wrapper: wrapper(withoutCapability.session)
         });
 
-        expect(first.result.current).toEqual(inspector.tree);
+        expect(first.result.current).toEqual({
+            status: 'static',
+            tree: inspector.tree
+        });
         expect(inspectCustomInspectorTree).not.toHaveBeenCalled();
 
         const failing = createSession({ inspectCustomInspectorTree });
@@ -138,9 +147,12 @@ describe('custom inspector data', () => {
         });
 
         await waitFor(() =>
-            expect(inspectCustomInspectorTree).toHaveBeenCalled()
+            expect(second.result.current).toEqual({
+                error: 'page gone',
+                status: 'error',
+                tree: inspector.tree
+            })
         );
-        expect(second.result.current).toEqual(inspector.tree);
     });
 
     it('does not request state without a selected node', () => {

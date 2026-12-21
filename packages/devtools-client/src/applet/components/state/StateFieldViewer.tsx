@@ -1,12 +1,22 @@
 import { useMemo, useRef, useState } from 'react';
 import { Button, IconSvg, Tooltip } from '@devtools/ui/kit';
-import { useHover } from '../../../composables';
+import {
+    useHover,
+    useStateEditor,
+    useStateEditorContext
+} from '../../../composables';
 import { cx } from '../../../utils/cx';
 import { useToggleExpanded } from '../../composables/toggle-expanded';
 import type { InspectorStateField } from '../../utils/state';
+import {
+    getEditableKind,
+    parseEditedValue,
+    toEditText
+} from '../../utils/edit';
 import { ToggleExpanded } from '../ToggleExpanded';
 import { ChildStateViewer } from './ChildStateViewer';
 import { StateFieldEditor } from './StateFieldEditor';
+import { StateFieldInputEditor } from './StateFieldInputEditor';
 
 const STATE_FIELDS_LIMIT_SIZE = 30;
 
@@ -83,7 +93,7 @@ function getChildren(
     return [];
 }
 
-/** Port of StateFieldViewer.vue (read-only: the session cannot edit state yet). */
+/** Port of StateFieldViewer.vue. Fields the page marks editable change in place. */
 export function StateFieldViewer({
     data,
     depth,
@@ -99,6 +109,35 @@ export function StateFieldViewer({
     const { expanded, toggleExpanded } = useToggleExpanded(expandedStateId);
     const container = useRef<HTMLDivElement>(null);
     const { isHovering } = useHover(container);
+    const { disableEdit, onEdit } = useStateEditorContext();
+    const { editing, editingText, setEditingText, toggleEditing } =
+        useStateEditor();
+    const [editError, setEditError] = useState<string>();
+    const editKind = getEditableKind(data.value);
+    const canEdit =
+        !disableEdit &&
+        !!onEdit &&
+        !!data.editable &&
+        !!data.editPath &&
+        !!editKind;
+    const startEditing = () => {
+        setEditError(undefined);
+        setEditingText(toEditText(data.value));
+        toggleEditing();
+    };
+    const submitEdit = async () => {
+        if (!onEdit || !data.editPath || !editKind) return;
+        const parsed = parseEditedValue(editKind, editingText);
+        if (!parsed.ok) return;
+        const response = await onEdit({
+            path: data.editPath,
+            value: parsed.value
+        });
+        if (response.ok) {
+            setEditError(undefined);
+            toggleEditing();
+        } else setEditError(response.error);
+    };
     const display = describe(data.value);
     const custom = getCustom(data.value);
     const path = useMemo(() => data.path ?? [data.key], [data.key, data.path]);
@@ -151,7 +190,15 @@ export function StateFieldViewer({
                             'text-primary-500 before:text-[#aaa] before:content-["<"] after:text-[#aaa] after:content-[">"]'
                     )}
                 >
-                    {custom?.preview ? (
+                    {editing ? (
+                        <StateFieldInputEditor
+                            current={data.value}
+                            onCancel={toggleEditing}
+                            onChange={setEditingText}
+                            onSubmit={() => void submitEdit()}
+                            value={editingText}
+                        />
+                    ) : custom?.preview ? (
                         <Tooltip popper={custom.preview}>
                             <span className="flex">{display.text}</span>
                         </Tooltip>
@@ -167,8 +214,21 @@ export function StateFieldViewer({
                         </span>
                     )}
                 </span>
-                <StateFieldEditor data={data} hovering={isHovering} />
+                <StateFieldEditor
+                    data={data}
+                    hovering={isHovering}
+                    onEdit={canEdit ? startEditing : undefined}
+                />
             </div>
+            {editError ? (
+                <div
+                    className="text-[0.75rem] text-rose-500"
+                    role="alert"
+                    style={{ paddingLeft: `${depth * 15 + 24}px` }}
+                >
+                    {editError}
+                </div>
+            ) : null}
             {hasChildren && open ? (
                 <div>
                     <ChildStateViewer

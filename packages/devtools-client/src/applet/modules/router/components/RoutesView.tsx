@@ -58,7 +58,7 @@ function RoutesViewContent({
     const [debounced, setDebounced] = useState('');
     const { setExpanded: setExpandedTree } = useToggleExpanded();
     const { setExpanded: setExpandedState } = useToggleExpanded('routes-state');
-    const remoteTree = useCustomInspectorTree(inspector);
+    const { tree: remoteTree } = useCustomInspectorTree(inspector);
     const remoteState = useCustomInspectorNodeState(inspector, selected);
     const fullTree = useMemo(
         () => toInspectorTreeNodes(remoteTree),

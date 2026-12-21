@@ -234,11 +234,11 @@ const deviations = {
     'applet/src/components/basic/NodeTag.vue':
         'React tags are plain strings, so no tag colours or tooltip',
     'applet/src/components/state/StateFieldEditor.vue':
-        'copy menu only: the session reports `editing: false` for every section',
+        'copy menu plus Edit Value for custom-inspector fields the page marks editable; component sections stay copy-only (`editing: false`)',
     'applet/src/components/state/StateFieldViewer.vue':
-        'read-only; values come from `_custom` display data instead of formatInspectorStateValue; fields keep hook order (no key sort)',
+        'values come from `_custom` display data instead of formatInspectorStateValue; fields keep hook order (no key sort); inline editing only for top-level primitive fields of custom inspectors',
     'applet/src/components/state/StateFieldInputEditor.vue':
-        'not ported: nothing can be edited yet',
+        'strings, numbers, booleans and null only: no date or object editing; no add/remove property drafting',
     'applet/src/composables/component-highlight.ts':
         'debounced with a timer; calls session highlight/clear',
     'client/src/App.vue':

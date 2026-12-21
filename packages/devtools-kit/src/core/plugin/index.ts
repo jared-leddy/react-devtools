@@ -269,6 +269,11 @@ export class DevToolsPluginAPI {
                 state: toContextInspectorState(state)
             }
         );
+        emitContextHook(
+            this.context,
+            ReactDevToolsContextHookKeys.INSPECTOR_UPDATED,
+            { inspectorId, nodeId }
+        );
     }
 
     async editInspectorState(

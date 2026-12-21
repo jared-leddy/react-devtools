@@ -1,4 +1,7 @@
-import { StateEditorProvider } from '../../../composables';
+import {
+    StateEditorProvider,
+    type StateEditorContext
+} from '../../../composables';
 import { cx } from '../../../utils/cx';
 import { useToggleExpanded } from '../../composables/toggle-expanded';
 import type { InspectorStateField } from '../../utils/state';
@@ -13,7 +16,8 @@ export function RootStateViewer({
     expandedStateId = '',
     inspectorId,
     nodeId,
-    notices = {}
+    notices = {},
+    onEdit
 }: {
     className?: string;
     data: Record<string, InspectorStateField[]>;
@@ -22,10 +26,13 @@ export function RootStateViewer({
     inspectorId: string;
     nodeId: string;
     notices?: Record<string, string>;
+    onEdit?: StateEditorContext['onEdit'];
 }) {
     const { expanded, toggleExpanded } = useToggleExpanded(expandedStateId);
     return (
-        <StateEditorProvider value={{ disableEdit, inspectorId, nodeId }}>
+        <StateEditorProvider
+            value={{ disableEdit, inspectorId, nodeId, onEdit }}
+        >
             <div className={className}>
                 {Object.entries(data).map(([key, item], index) => {
                     const id = `${index}`;

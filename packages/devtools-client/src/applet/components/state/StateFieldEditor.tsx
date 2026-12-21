@@ -5,15 +5,17 @@ import { cx } from '../../../utils/cx';
 import type { InspectorStateField } from '../../utils/state';
 
 /**
- * Port of StateFieldEditor.vue. The React session has no state-editing RPC
- * (`editing` is false for every section), so only the copy menu is ported.
+ * Port of StateFieldEditor.vue: the copy menu, plus Edit Value when the page
+ * allows editing this field (`onEdit` is only passed for those).
  */
 export function StateFieldEditor({
     data,
-    hovering
+    hovering,
+    onEdit
 }: {
     data: InspectorStateField;
     hovering: boolean;
+    onEdit?: () => void;
 }) {
     const { copy } = useCopy();
     const [popupVisible, setPopupVisible] = useState(false);
@@ -24,28 +26,45 @@ export function StateFieldEditor({
                 <Dropdown
                     buttonIcon={<IconSvg name="i-material-symbols:more-vert" />}
                     buttonProps={{ flat: true, size: 'mini' }}
-                    disabled={!supported}
+                    disabled={!supported && !onEdit}
                     onVisibleChange={setPopupVisible}
                     popper={() => (
                         <div className="w-[160px] py-[5px]">
-                            <DropdownButton
-                                icon={
-                                    <>
-                                        <IconSvg name="i-material-symbols-copy-all-rounded" />
-                                        Copy Value
-                                    </>
-                                }
-                                onClick={() => copy(stringify(data.value))}
-                            />
-                            <DropdownButton
-                                icon={
-                                    <>
-                                        <IconSvg name="i-material-symbols-copy-all-rounded" />
-                                        Copy Path
-                                    </>
-                                }
-                                onClick={() => copy(data.key)}
-                            />
+                            {onEdit ? (
+                                <DropdownButton
+                                    icon={
+                                        <>
+                                            <IconSvg name="i-material-symbols-edit" />
+                                            Edit Value
+                                        </>
+                                    }
+                                    onClick={onEdit}
+                                />
+                            ) : null}
+                            {supported ? (
+                                <>
+                                    <DropdownButton
+                                        icon={
+                                            <>
+                                                <IconSvg name="i-material-symbols-copy-all-rounded" />
+                                                Copy Value
+                                            </>
+                                        }
+                                        onClick={() =>
+                                            copy(stringify(data.value))
+                                        }
+                                    />
+                                    <DropdownButton
+                                        icon={
+                                            <>
+                                                <IconSvg name="i-material-symbols-copy-all-rounded" />
+                                                Copy Path
+                                            </>
+                                        }
+                                        onClick={() => copy(data.key)}
+                                    />
+                                </>
+                            ) : null}
                         </div>
                     )}
                 />

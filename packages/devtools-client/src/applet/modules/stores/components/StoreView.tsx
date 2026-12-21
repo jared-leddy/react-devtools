@@ -11,8 +11,10 @@ import {
 } from '../../../components/TreeViewer';
 import { RootStateViewer } from '../../../components/state/RootStateViewer';
 import {
+    useCanEditCustomInspector,
     useCustomInspectorNodeState,
-    useCustomInspectorTree
+    useCustomInspectorTree,
+    useEditCustomInspectorState
 } from '../../../composables/custom-inspector-data';
 import {
     ExpandedProvider,
@@ -61,7 +63,13 @@ function StoreViewContent({
     const { setExpanded: setExpandedTree } = useToggleExpanded();
     const { setExpanded: setExpandedState } =
         useToggleExpanded('pinia-store-state');
-    const remoteTree = useCustomInspectorTree(inspector);
+    const {
+        error: treeError,
+        status,
+        tree: remoteTree
+    } = useCustomInspectorTree(inspector);
+    const canEdit = useCanEditCustomInspector();
+    const editState = useEditCustomInspectorState(inspector);
     const remoteState = useCustomInspectorNodeState(inspector, selected);
     const fullTree = useMemo(
         () => toInspectorTreeNodes(remoteTree),
@@ -110,13 +118,30 @@ function StoreViewContent({
                                 value={filterStoreKey}
                             />
                         </div>
-                        <div className="no-scrollbar flex-1 overflow-scroll select-none">
-                            <TreeViewer
-                                data={tree}
-                                onSelect={setSelected}
-                                selectedNodeId={selected}
-                            />
-                        </div>
+                        {status === 'error' ? (
+                            <div
+                                className="px-2 py-1 text-[0.75rem] text-rose-500"
+                                role="alert"
+                            >
+                                Could not read the page: {treeError}
+                            </div>
+                        ) : null}
+                        {status === 'loading' ? (
+                            <Empty>Reading from the page...</Empty>
+                        ) : status === 'ready' && !fullTree.length ? (
+                            <Empty>
+                                Nothing is registered yet. It appears here as
+                                soon as the app creates one.
+                            </Empty>
+                        ) : (
+                            <div className="no-scrollbar flex-1 overflow-scroll select-none">
+                                <TreeViewer
+                                    data={tree}
+                                    onSelect={setSelected}
+                                    selectedNodeId={selected}
+                                />
+                            </div>
+                        )}
                     </div>
                 </Pane>
                 <Pane size={60}>
@@ -132,9 +157,17 @@ function StoreViewContent({
                             <RootStateViewer
                                 className="no-scrollbar flex-1 overflow-scroll"
                                 data={displayState}
+                                disableEdit={!canEdit}
                                 expandedStateId="pinia-store-state"
                                 inspectorId={inspector.id}
                                 nodeId={selected}
+                                onEdit={({ path, value }) =>
+                                    editState({
+                                        nodeId: selected,
+                                        path,
+                                        state: { value }
+                                    })
+                                }
                             />
                         ) : (
                             <Empty>
