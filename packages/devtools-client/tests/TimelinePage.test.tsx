@@ -28,7 +28,8 @@ function renderPage(
     patch: Record<string, unknown> = {
         timelineEvents: events,
         timelineLayers: layers
-    }
+    },
+    controls: Partial<DevToolsSession> = {}
 ) {
     const snapshot = {
         sessionId: 's',
@@ -39,7 +40,8 @@ function renderPage(
         connect: async () => {},
         dispose: () => {},
         getSnapshot: () => snapshot,
-        subscribe: () => () => {}
+        subscribe: () => () => {},
+        ...controls
     };
     return render(
         <MemoryRouter>
@@ -103,5 +105,73 @@ describe('TimelinePage', () => {
     it('shows an empty state without layers or events', () => {
         renderPage({ timelineEvents: [], timelineLayers: [] });
         expect(screen.getByText('No events')).toBeInTheDocument();
+    });
+});
+
+describe('TimelinePage recording controls', () => {
+    const base = { timelineEvents: events, timelineLayers: layers };
+
+    it('pauses and resumes the page through the session', () => {
+        const setTimelineRecording = jest.fn(async (enabled: boolean) => ({
+            ok: true as const,
+            enabled
+        }));
+        const { unmount } = renderPage(base, { setTimelineRecording });
+        expect(screen.queryByText('Not recording')).not.toBeInTheDocument();
+        fireEvent.click(screen.getByLabelText('Stop recording'));
+        expect(setTimelineRecording).toHaveBeenCalledWith(false);
+        unmount();
+
+        renderPage(
+            { ...base, timelineRecording: false },
+            { setTimelineRecording }
+        );
+        expect(screen.getByText('Not recording')).toBeInTheDocument();
+        fireEvent.click(screen.getByLabelText('Start recording'));
+        expect(setTimelineRecording).toHaveBeenLastCalledWith(true);
+    });
+
+    it('hides the recording control when the session cannot pause the page', () => {
+        renderPage(base);
+        expect(
+            screen.queryByLabelText('Stop recording')
+        ).not.toBeInTheDocument();
+    });
+
+    it('clears through the page instead of hiding events locally', () => {
+        const clearTimeline = jest.fn(async () => ({ ok: true as const }));
+        renderPage(base, { clearTimeline });
+        fireEvent.click(
+            document.querySelector('.cursor-pointer.text-xl') as HTMLElement
+        );
+        expect(clearTimeline).toHaveBeenCalledTimes(1);
+        expect(screen.getByText('click')).toBeInTheDocument();
+    });
+
+    it('says why the list is empty while paused', () => {
+        renderPage({
+            timelineEvents: [],
+            timelineLayers: layers,
+            timelineRecording: false
+        });
+        expect(screen.getByText('No events')).toBeInTheDocument();
+        expect(screen.getByText(/Recording is paused/)).toBeInTheDocument();
+    });
+
+    it('reports dropped events', () => {
+        renderPage({ ...base, timelineDropped: 7 });
+        expect(screen.getByText(/7 older events dropped/)).toBeInTheDocument();
+    });
+
+    it('filters events by title and subtitle', () => {
+        renderPage(base);
+        const input = screen.getByPlaceholderText('Filter events...');
+        fireEvent.change(input, { target: { value: 'button' } });
+        expect(screen.getByText('click')).toBeInTheDocument();
+        expect(screen.queryByText('click again')).not.toBeInTheDocument();
+        fireEvent.change(input, { target: { value: 'zzz' } });
+        expect(
+            screen.getByText('Nothing matches this filter.')
+        ).toBeInTheDocument();
     });
 });

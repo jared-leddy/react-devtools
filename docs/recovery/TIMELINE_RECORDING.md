@@ -22,3 +22,20 @@ What the page backend records, and what it deliberately does not.
 - **Controls.** Pause, resume and clear use the `execute` capability through
   `callPageAction`. No new capability exists. Both are on the panel RPC
   allowlist.
+
+## Timeline workspace (R25)
+
+Ported from `TimelineLayers.vue` and the applet timeline, fed by the session.
+
+- **Recording control.** A red pulsing dot (black when paused) with a "Not
+  recording" label, wired to `session.setTimelineRecording`. It is hidden when
+  the session cannot pause the page. The pulse stops under reduced motion.
+- **Clear.** Calls `session.clearTimeline`, which empties the page's list. A
+  session without it falls back to hiding events locally.
+- **Filter.** A text box above the event list matches title and subtitle. This
+  has no Vue counterpart; it was added because the list can hold 200 events.
+- **Empty states.** "No events", plus the reason: recording is paused, nothing
+  matches the filter, or no commits have happened yet.
+- **Dropped events.** A note appears when the page has discarded older events.
+- **Not ported.** Per-layer Enable/Disable. The page records one React layer
+  and plugin layers, and has no per-layer switch to call.

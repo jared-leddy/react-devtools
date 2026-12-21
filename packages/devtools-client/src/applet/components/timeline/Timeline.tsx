@@ -3,6 +3,7 @@ import type { TimelineEventRecord } from '@devtools/core/browser';
 import { Pane, Splitpanes } from '../../../components/common/Splitpanes';
 import { ExpandedProvider } from '../../composables/toggle-expanded';
 import type { InspectorStateField } from '../../utils/state';
+import { Input } from '@devtools/ui/kit';
 import { Empty } from '../Empty';
 import { RootStateViewer } from '../state/RootStateViewer';
 import { EventList } from './EventList';
@@ -21,14 +22,27 @@ function toFields(
 
 /** Port of applet components/timeline/index.vue (header and recording switcher hidden, as the client page uses it). */
 export function Timeline({
-    events,
+    emptyNote,
+    events: allEvents,
     header
 }: {
+    /** Why there is nothing to show (for example, recording is paused). */
+    emptyNote?: string;
     events: TimelineEventRecord[];
     header?: ReactNode;
 }) {
     const [selected, setSelected] = useState(0);
-    const info = events[selected];
+    const [filter, setFilter] = useState('');
+    const events = useMemo(() => {
+        const needle = filter.trim().toLowerCase();
+        if (!needle) return allEvents;
+        return allEvents.filter((e) =>
+            `${e.title ?? ''} ${e.subtitle ?? ''}`
+                .toLowerCase()
+                .includes(needle)
+        );
+    }, [allEvents, filter]);
+    const info = events[Math.min(selected, events.length - 1)];
     const displayed = useMemo(() => {
         const data = (info?.data ?? {}) as Record<string, unknown>;
         const result: Record<string, InspectorStateField[]> = {
@@ -50,6 +64,16 @@ export function Timeline({
     return (
         <div className="relative flex h-full flex-col">
             {header}
+            {allEvents.length ? (
+                <div className="flex px-3 pt-1 pb-2">
+                    <Input
+                        className="flex-1 text-[0.875rem]"
+                        onChange={setFilter}
+                        placeholder="Filter events..."
+                        value={filter}
+                    />
+                </div>
+            ) : null}
             {events.length ? (
                 <div className="flex-1 overflow-hidden">
                     <ExpandedProvider id="timeline-state" initial={['0', '1']}>
@@ -59,7 +83,10 @@ export function Timeline({
                                     <EventList
                                         data={events}
                                         onSelect={setSelected}
-                                        selected={selected}
+                                        selected={Math.min(
+                                            selected,
+                                            events.length - 1
+                                        )}
                                     />
                                 </div>
                             </Pane>
@@ -79,7 +106,16 @@ export function Timeline({
                     </ExpandedProvider>
                 </div>
             ) : (
-                <Empty className="flex-1">No events</Empty>
+                <Empty className="flex-1">
+                    No events
+                    {filter && allEvents.length ? (
+                        <p className="mt-1 text-xs">
+                            Nothing matches this filter.
+                        </p>
+                    ) : emptyNote ? (
+                        <p className="mt-1 text-xs">{emptyNote}</p>
+                    ) : null}
+                </Empty>
             )}
         </div>
     );
