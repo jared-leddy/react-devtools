@@ -14,7 +14,7 @@ mkdir -p "$root/artifacts/linux" "$root/scripts/extension-e2e/baselines"
 # Four CPUs, as on a GitHub runner: otherwise every test runner inside starts a
 # worker for each CPU of this machine and Docker runs out of memory.
 docker run --rm --init --ipc=host --platform linux/amd64 --cpuset-cpus=0-3 \
-    -e CI=true -e HOME=/root \
+    -e CI=true -e HOME=/root ${FIREFOX_VERSION:+-e FIREFOX_VERSION=$FIREFOX_VERSION} \
     -v "$root:/src:ro" \
     -v "$root/artifacts/linux:/out" \
     -v "$root/scripts/extension-e2e/baselines:/baselines" \

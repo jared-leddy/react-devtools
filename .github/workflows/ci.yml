@@ -80,6 +80,9 @@ jobs:
             - name: Firefox UAT helper tests
               run: npm run test:firefox-uat-helper
 
+            - name: Firefox release tools tests and coverage
+              run: npm run test:firefox-release
+
             - name: Build
               run: npm run build
 
@@ -224,6 +227,9 @@ jobs:
             - name: Package the store build
               run: npm run extensions:package -- --skip-build
 
+            - name: Mozilla add-on linter
+              run: npm run firefox:lint
+
             - name: Install the pinned Firefox
               run: bash scripts/extension-e2e/install-firefox.sh
 
@@ -251,10 +257,84 @@ jobs:
                   if-no-files-found: error
                   retention-days: 14
 
+    firefox-range:
+        name: Firefox ${{ matrix.firefox }}
+        runs-on: ubuntu-latest
+        timeout-minutes: 30
+        # The oldest and newest builds of the support range in
+        # docs/recovery/FIREFOX_SIGNING.md. ESR builds accept an unsigned archive
+        # for the install-and-restart check.
+        strategy:
+            fail-fast: false
+            matrix:
+                firefox: [128.14.0esr, 140.17.0esr, 153.9.0esr]
+        # The image scripts/extension-e2e/linux.sh runs, so a failure here
+        # reproduces locally and the screenshot baselines match.
+        container:
+            image: mcr.microsoft.com/playwright:v1.63.0-noble
+            options: --ipc=host
+        env:
+            CI: 'true'
+            HOME: /root
+            # the suites load what a store would receive
+            REACT_DEVTOOLS_STORE_BUILD: '1'
+            NEXT_TELEMETRY_DISABLED: '1'
+            TURBO_TELEMETRY_DISABLED: '1'
+            FIREFOX_EXECUTABLE_PATH: /opt/firefox/firefox
+            FIREFOX_VERSION: ${{ matrix.firefox }}
+        steps:
+            - name: Check out source
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+
+            - name: Use the repository npm version
+              run: npm install --global "$(node -p "require('./package.json').packageManager")"
+
+            - name: Install dependencies
+              run: npm install --no-audit --no-fund
+
+            - name: Build
+              run: npm run build
+
+            - name: Package the store build
+              run: npm run extensions:package -- --skip-build
+
+            - name: Install Firefox ${{ matrix.firefox }}
+              run: bash scripts/extension-e2e/install-firefox.sh
+
+            - name: Panel end to end
+              if: ${{ !cancelled() }}
+              run: xvfb-run --auto-servernum npm run test:extension-e2e:firefox
+
+            - name: Lifecycle
+              if: ${{ !cancelled() }}
+              run: xvfb-run --auto-servernum npm run test:extension-lifecycle:firefox
+
+            - name: Coexistence
+              if: ${{ !cancelled() }}
+              run: xvfb-run --auto-servernum npm run test:extension-coexistence:firefox
+
+            - name: Install and restart as a regular add-on
+              if: ${{ !cancelled() }}
+              run: xvfb-run --auto-servernum npm run test:extension-persistence:firefox
+
+            - name: Upload results, traces and screenshots
+              if: ${{ !cancelled() }}
+              uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+              with:
+                  name: firefox-${{ matrix.firefox }}-results
+                  path: |
+                      artifacts/extension-*
+                      dist/extensions/*.zip
+                      dist/extensions/*.sha256
+                  if-no-files-found: error
+                  retention-days: 14
+
     release-gate:
         name: Release gate
         # The one check for branch protection to require.
-        needs: [checks, chrome-extension, firefox-extension]
+        needs: [checks, chrome-extension, firefox-extension, firefox-range]
         if: ${{ always() }}
         runs-on: ubuntu-latest
         timeout-minutes: 5

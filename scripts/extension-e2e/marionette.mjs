@@ -6,7 +6,13 @@
 import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+    existsSync,
+    mkdtempSync,
+    readFileSync,
+    rmSync,
+    writeFileSync
+} from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -27,7 +33,7 @@ const toolboxFor = `
     const tab = gBrowser.tabs.find((item) => item.linkedBrowser.browserId === arguments[0]);
 `;
 
-async function freePort() {
+export async function freePort() {
     const server = net.createServer();
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
     const { port } = server.address();
@@ -37,7 +43,7 @@ async function freePort() {
 }
 
 /** The Marionette wire format: `length:[type, id, name or error, payload]`. */
-function protocol(socket) {
+export function protocol(socket) {
     const pending = new Map();
     let buffer = Buffer.alloc(0);
     let messageId = 0;
@@ -90,6 +96,10 @@ export async function launchFirefox(
         existsSync(path.join(directory, 'manifest.json')),
         `No built extension at ${directory}. Run npx turbo build first.`
     );
+    // The add-on ID is the manifest's, so a new ID is changed in one place.
+    const geckoID = JSON.parse(
+        readFileSync(path.join(directory, 'manifest.json'), 'utf8')
+    ).browser_specific_settings.gecko.id;
     const executable =
         process.env.FIREFOX_EXECUTABLE_PATH ??
         (process.platform === 'darwin' ? macFirefox : '/usr/bin/firefox');
@@ -197,7 +207,7 @@ export async function launchFirefox(
         const errorsFor = async () => [
             ...logged,
             ...(await chrome(`
-                const ours = WebExtensionPolicy.getByID('react-devtools@local.dev').mozExtensionHostname;
+                const ours = WebExtensionPolicy.getByID('${geckoID}').mozExtensionHostname;
                 const from = (source) => source?.includes(ours) || source?.startsWith('http://127.0.0.1:');
                 const script = Services.console.getMessageArray()
                     .filter((item) => item instanceof Ci.nsIScriptError && !(item.flags & Ci.nsIScriptError.warningFlag) && from(item.sourceName))
@@ -400,7 +410,7 @@ export async function launchFirefox(
         /** Ends the event page, as Firefox does when it is idle. */
         const restartBackground = () =>
             chrome(`
-                const policy = WebExtensionPolicy.getByID('react-devtools@local.dev');
+                const policy = WebExtensionPolicy.getByID('${geckoID}');
                 await policy.extension.terminateBackground({ ignoreDevToolsAttached: true });
                 if (policy.extension.backgroundState === 'running')
                     throw new Error('background still running');`);
@@ -409,7 +419,7 @@ export async function launchFirefox(
         const toolbar = (page) =>
             chrome(
                 `const { ExtensionParent } = ChromeUtils.importESModule('resource://gre/modules/ExtensionParent.sys.mjs');
-                const policy = WebExtensionPolicy.getByID('react-devtools@local.dev');
+                const policy = WebExtensionPolicy.getByID('${geckoID}');
                 const { action } = ExtensionParent.apiManager.global.browserActionFor(policy.extension);
                 const tab = gBrowser.tabs.find((item) => item.linkedBrowser.browserId === arguments[0]);
                 return {

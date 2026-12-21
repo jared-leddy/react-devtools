@@ -86,6 +86,7 @@ describe('firefox extension manifest', () => {
             scripts: ['background.js']
         });
         expect(manifest.browser_specific_settings.gecko).toEqual({
+            data_collection_permissions: { required: ['none'] },
             id: 'react-devtools@local.dev',
             strict_min_version: '128.0'
         });
