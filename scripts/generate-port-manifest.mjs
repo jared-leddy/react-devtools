@@ -43,6 +43,8 @@ function reactName(rel) {
 
 /** Vue files whose React counterpart lives under a different name. */
 const targetOverrides = {
+    'applet/src/components/basic/Empty.vue':
+        'packages/devtools-client/src/applet/components/Empty.tsx',
     'client/src/App.vue': 'packages/devtools-client/src/ShellApp.tsx',
     'applet/src/composables/hover.ts':
         'packages/devtools-client/src/composables/hover.ts',
@@ -68,6 +70,15 @@ const notStarted = new Set(['overlay/src/App.vue']);
 const composableNote =
     'refs become React state; provide/inject becomes a Provider component (.tsx)';
 const deviations = {
+    'client/src/pages/timeline.vue':
+        'layers and events come from the session (timelineLayers/timelineEvents), not the four fixed Vue layers; no app list pane; Clear hides events recorded so far',
+    'client/src/components/timeline/TimelineLayers.vue':
+        'no recording toggle or per-layer Enable/Disable: they are RPC calls to the Vue backend and the session has no equivalent',
+    'applet/src/components/timeline/index.vue':
+        'receives the events as props; header and switcher stay hidden as the client page uses it',
+    'applet/src/components/timeline/EventList.vue':
+        'plain list instead of vue-virtual-scroller',
+    'applet/src/components/basic/Empty.vue': '',
     'client/src/pages/pages.vue':
         'the session has no current route, router or navigation: the input tests which registered routes a path matches (matched locally, shown as "next") and route buttons fill it. No route meta pane. Routes stay empty until a router plugin reports them',
     'client/src/components/pages/RoutePathItem.vue':

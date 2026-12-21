@@ -57,6 +57,13 @@ function describe(value: unknown): Display {
         case 'undefined':
             return { className: 'literal-state-type', text: 'undefined' };
         default:
+            if (Array.isArray(value))
+                return {
+                    className: 'array-custom-state',
+                    text: `Array(${value.length})`
+                };
+            if (typeof value === 'object')
+                return { className: 'object-custom-state', text: 'Object' };
             return { className: 'unknown-state-type', text: String(value) };
     }
 }
@@ -64,7 +71,9 @@ function describe(value: unknown): Display {
 function getChildren(
     field: InspectorStateField
 ): Array<{ key: string; value: unknown }> {
-    const nested = getCustom(field.value)?.value;
+    const nested = getCustom(field.value)
+        ? getCustom(field.value)?.value
+        : field.value;
     if (Array.isArray(nested))
         return nested.map((value, index) => ({ key: String(index), value }));
     if (nested && typeof nested === 'object' && !getCustom(nested))

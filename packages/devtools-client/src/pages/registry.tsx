@@ -3,6 +3,7 @@ import { EmptyPane } from '../components/common/EmptyPane';
 import { ComponentsPage } from './components';
 import { OverviewPage } from './overview';
 import { PagesPage } from './pages';
+import { TimelinePage } from './timeline';
 
 /**
  * Pages by tab path. Each page is added here as it is ported from
@@ -12,7 +13,8 @@ import { PagesPage } from './pages';
 export const pageRegistry: Record<string, ComponentType> = {
     components: ComponentsPage,
     overview: OverviewPage,
-    pages: PagesPage
+    pages: PagesPage,
+    timeline: TimelinePage
 };
 
 export function NotPortedPage() {

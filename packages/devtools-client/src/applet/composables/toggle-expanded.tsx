@@ -19,12 +19,14 @@ const ExpandedContext = createContext<Record<string, ExpandedContextValue>>({});
 /** Port of `createExpandedContext(id)`: a provider holding the expanded ids for one group. */
 export function ExpandedProvider({
     children,
-    id = ''
+    id = '',
+    initial
 }: {
     children: ReactNode;
     id?: string;
+    initial?: string[];
 }) {
-    const [expanded, setExpanded] = useState<string[]>([]);
+    const [expanded, setExpanded] = useState<string[]>(initial ?? []);
     const parent = useContext(ExpandedContext);
     const value = useMemo(
         () => ({ ...parent, [id]: { expanded, setExpanded } }),
