@@ -43,6 +43,8 @@ function reactName(rel) {
 
 /** Vue files whose React counterpart lives under a different name. */
 const targetOverrides = {
+    'applet/src/components/timeline/index.vue':
+        'packages/devtools-client/src/applet/components/timeline/Timeline.tsx',
     'overlay/src/composables/iframe.ts':
         'packages/devtools-overlay/src/iframeTransport.ts',
     'overlay/src/constants/index.ts':
@@ -111,6 +113,18 @@ const notStarted = new Set();
 const composableNote =
     'refs become React state; provide/inject becomes a Provider component (.tsx)';
 const deviations = {
+    'applet/src/components/settings/Settings.vue':
+        'no `updatePluginSettings` RPC in the session, so the owner passes `onUpdate`; no page renders it yet',
+    'applet/src/components/basic/SelectiveList.vue':
+        'v-model becomes `selected`/`onSelect`; tags render through the plain-string NodeTag',
+    'applet/src/components/basic/AppConnecting.vue':
+        'React logo instead of the Vue logo; the client AppConnecting re-exports this file',
+    'applet/src/utils/search.ts':
+        'no kit sentinel constants: `undefined`, `NaN` and the infinities are matched as native values',
+    'applet/src/composables/custom-inspector.ts':
+        'derived from `state.customInspectors` instead of the `getCustomInspector` RPC and `INSPECTOR_UPDATED` event',
+    'applet/src/composables/custom-inspector-state.ts':
+        'provide/inject becomes a React context provider plus `[state, setState]` hook',
     'overlay/src/App.vue':
         'same floating panel, glow, drag-to-dock and hide-on-inactive; the React logo and blue replace the Vue ones; the element picker, page backend and session relay are React-specific and stay; the panel hides while the picker is active and returns after (as the Vue inspector does); an extra "open in separate window" button shows while the panel is open; no `__TOGGLE_OVERLAY__` global and no `toggle-panel` RPC; the safe-area margins are fixed at 10px',
     'overlay/src/components/FrameBox.vue':
