@@ -31,7 +31,8 @@ describe('OverviewPage', () => {
         const { container } = renderOverview();
         expect(container.textContent).toContain('React DevTools');
         expect(container.textContent).toContain('v0.0.0-test');
-        expect(screen.getByText('1 pages')).toBeInTheDocument();
+        // No router registered: no page count is invented.
+        expect(screen.queryByText(/pages?$/)).not.toBeInTheDocument();
         expect(screen.queryByText(/components$/)).not.toBeInTheDocument();
         expect(container.textContent).toContain('to toggle Command Palette');
         expect(container.textContent).toContain('to toggle DevTools');
@@ -68,5 +69,10 @@ describe('OverviewPage', () => {
             '/components'
         );
         expect(screen.getByText('v19.1.1')).toBeInTheDocument();
+    });
+
+    it('uses the singular for one route', () => {
+        renderOverview({ routes: [{ id: '1', path: '/' }] });
+        expect(screen.getByText('1 page')).toBeInTheDocument();
     });
 });

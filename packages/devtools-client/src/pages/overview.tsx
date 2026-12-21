@@ -29,7 +29,7 @@ export function OverviewPage() {
     const mac = isMacOS();
     const inChromePanel = isInChromePanel();
     const reactVersion = state?.renderers[0]?.version;
-    const pageCount = state?.routes.length || 1;
+    const pageCount = state?.routes.length ?? 0;
     const components = state?.components;
     const componentCount = useMemo(
         () => flattenTreeNodes(toTreeNodes(components ?? [])).length,
@@ -59,17 +59,21 @@ export function OverviewPage() {
                         <ReactLogo className="h-[1.875rem] w-[1.875rem]" />
                         {reactVersion ? <code>v{reactVersion}</code> : null}
                     </div>
-                    <Link
-                        className="theme-card-lime flex min-w-40 flex-auto flex-col p-4"
-                        replace
-                        to="/pages"
-                    >
-                        <Icon
-                            className="text-3xl"
-                            icon="i-carbon-tree-view-alt"
-                        />
-                        <div>{pageCount} pages</div>
-                    </Link>
+                    {pageCount ? (
+                        <Link
+                            className="theme-card-lime flex min-w-40 flex-auto flex-col p-4"
+                            replace
+                            to="/pages"
+                        >
+                            <Icon
+                                className="text-3xl"
+                                icon="i-carbon-tree-view-alt"
+                            />
+                            <div>
+                                {pageCount} {pageCount === 1 ? 'page' : 'pages'}
+                            </div>
+                        </Link>
+                    ) : null}
                     {componentCount ? (
                         <Link
                             className="theme-card-lime flex min-w-40 flex-auto flex-col p-4"

@@ -59,21 +59,90 @@ function isRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/** Like VueUse's `mergeDefaults`: stored values win, missing keys come from defaults. */
-function mergeDefaults<T>(defaults: T, stored: unknown): T {
-    if (!isRecord(defaults) || !isRecord(stored))
-        return (stored === undefined ? defaults : stored) as T;
-    const result: Record<string, unknown> = { ...defaults };
-    for (const [key, value] of Object.entries(stored))
-        result[key] = mergeDefaults(result[key], value);
-    return result as T;
+const MAX_STORED_STRING = 256;
+const MAX_STORED_ARRAY = 200;
+const MINIMIZE_VALUES = [0, 1000, 2000, 5000, 10000, -1];
+
+function clamp(value: number, min: number, max: number): number {
+    return Math.min(max, Math.max(min, value));
+}
+
+/**
+ * Reads a stored value against the shape and type of its default. Anything of
+ * the wrong type, an unknown key, an oversized string or array, or a number
+ * out of range falls back to the default, so a corrupt or hand-edited entry
+ * cannot crash the panel or blow up the layout.
+ */
+function sanitize<T>(defaults: T, stored: unknown): T {
+    if (Array.isArray(defaults)) {
+        if (!Array.isArray(stored) || stored.length > MAX_STORED_ARRAY)
+            return defaults;
+        const kind = typeof defaults[0] === 'number' ? 'number' : 'string';
+        return stored.every((item) =>
+            kind === 'number'
+                ? typeof item === 'number' && Number.isFinite(item)
+                : typeof item === 'string' && item.length <= MAX_STORED_STRING
+        )
+            ? (stored as T)
+            : defaults;
+    }
+    if (isRecord(defaults)) {
+        if (!isRecord(stored)) return defaults;
+        const result: Record<string, unknown> = {};
+        for (const [key, value] of Object.entries(defaults))
+            result[key] = sanitize(value, stored[key]);
+        return result as T;
+    }
+    if (typeof defaults === 'string')
+        return (
+            typeof stored === 'string' && stored.length <= MAX_STORED_STRING
+                ? stored
+                : defaults
+        ) as T;
+    if (typeof defaults === 'number')
+        return (
+            typeof stored === 'number' && Number.isFinite(stored)
+                ? stored
+                : defaults
+        ) as T;
+    if (typeof defaults === 'boolean')
+        return (typeof stored === 'boolean' ? stored : defaults) as T;
+    return defaults;
+}
+
+/** Ranges and allowed values that the type alone cannot express. */
+function bound(
+    state: DevtoolsClientState,
+    defaults: DevtoolsClientState
+): DevtoolsClientState {
+    const size = state.splitScreen.size;
+    return {
+        ...state,
+        componentsSplit: clamp(state.componentsSplit, 10, 90),
+        minimizePanelInteractive: MINIMIZE_VALUES.includes(
+            state.minimizePanelInteractive
+        )
+            ? state.minimizePanelInteractive
+            : defaults.minimizePanelInteractive,
+        route: state.route.startsWith('/') ? state.route : defaults.route,
+        scale: clamp(state.scale, 0.5, 2),
+        splitScreen: {
+            ...state.splitScreen,
+            size:
+                size.length === 2
+                    ? [clamp(size[0]!, 10, 90), clamp(size[1]!, 10, 90)]
+                    : defaults.splitScreen.size
+        }
+    };
 }
 
 function read(): DevtoolsClientState {
     const defaults = clientStateFactory();
     try {
         const raw = globalThis.localStorage?.getItem(clientStateKey);
-        return raw ? mergeDefaults(defaults, JSON.parse(raw)) : defaults;
+        return raw
+            ? bound(sanitize(defaults, JSON.parse(raw)), defaults)
+            : defaults;
     } catch {
         return defaults;
     }
