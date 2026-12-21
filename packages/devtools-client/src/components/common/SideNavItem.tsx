@@ -85,6 +85,7 @@ export function SideNavItem({
             {target === 'main' ? (
                 <NavLink
                     aria-disabled={disabled}
+                    aria-label={tab.title}
                     className={cx(classes, exactActive && activeClasses)}
                     onClick={(event) => {
                         if (disabled) event.preventDefault();
@@ -96,6 +97,7 @@ export function SideNavItem({
                 </NavLink>
             ) : (
                 <button
+                    aria-label={tab.title}
                     className={classes}
                     disabled={disabled}
                     onClick={onClick}

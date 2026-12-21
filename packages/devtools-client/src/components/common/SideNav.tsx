@@ -56,7 +56,8 @@ export function SideNav() {
         scrollableSidebar || expandSidebar ? enabledTabs : categorizedInline;
 
     return (
-        <div
+        <nav
+            aria-label="DevTools"
             className="ui-z-max-override bg-base border-base flex h-full flex-col items-start overflow-hidden border-r"
             ref={containerRef}
         >
@@ -69,6 +70,7 @@ export function SideNav() {
                     trigger="click"
                 >
                     <button
+                        aria-label="DevTools panel options"
                         className={cx(
                             'hover:bg-active relative flex h-10 w-full items-center justify-center gap-2 p-2 select-none',
                             expandSidebar ? 'rounded pl-2.5' : 'rounded-xl'
@@ -127,6 +129,7 @@ export function SideNav() {
                         )}
                     >
                         <button
+                            aria-label={`More tabs (${overflowTabs.length})`}
                             className="hover:bg-active relative flex h-10 w-10 items-center justify-center rounded-xl p-1 select-none"
                             type="button"
                         >
@@ -154,6 +157,6 @@ export function SideNav() {
                     }}
                 />
             </div>
-        </div>
+        </nav>
     );
 }

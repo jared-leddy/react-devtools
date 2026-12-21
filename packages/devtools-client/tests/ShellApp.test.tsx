@@ -138,6 +138,20 @@ describe('ShellApp', () => {
         ).toBeInTheDocument();
     });
 
+    it('gives the rail a landmark and every icon-only item an accessible name', () => {
+        updateDevtoolsClientState({ isFirstVisit: false, route: '/router' });
+        renderShell(sessionFor('connected'));
+        const rail = screen.getByRole('navigation', { name: 'DevTools' });
+
+        for (const name of ['Overview', 'Components', 'Settings'])
+            expect(
+                within(rail).getByRole('link', { name })
+            ).toBeInTheDocument();
+        expect(
+            within(rail).getByRole('button', { name: 'DevTools panel options' })
+        ).toBeInTheDocument();
+    });
+
     it('applies the client font scale and reduced motion', () => {
         window.matchMedia = jest.fn().mockReturnValue({
             addEventListener: () => {},
