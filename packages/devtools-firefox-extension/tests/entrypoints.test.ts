@@ -41,6 +41,37 @@ describe('extension entrypoints', () => {
         jest.resetModules();
     });
 
+    it('shows the disabled popup for a production build and the enabled one again after an upgrade', async () => {
+        const browser = createMockBackgroundBrowser();
+        (globalThis as typeof globalThis & { browser?: unknown }).browser =
+            browser.api;
+        await import('../src/background');
+        const detected = (devtoolsEnabled: boolean) =>
+            browser.emitRuntimeMessage(
+                {
+                    devtoolsEnabled,
+                    source: 'react-devtools-extension',
+                    type: 'react-devtools:react-detected'
+                },
+                { tab: { id: 7 } }
+            );
+
+        detected(false);
+        expect(browser.browserAction.setPopup).toHaveBeenLastCalledWith({
+            popup: 'popups/disabled.html',
+            tabId: 7
+        });
+        expect(browser.browserAction.setTitle).toHaveBeenLastCalledWith({
+            tabId: 7,
+            title: 'React DevTools - React detected, inspection unavailable'
+        });
+        detected(true);
+        expect(browser.browserAction.setPopup).toHaveBeenLastCalledWith({
+            popup: 'popups/enabled.html',
+            tabId: 7
+        });
+    });
+
     it('registers background listeners, toolbar detection, and tab cleanup', async () => {
         const addEventListener = jest.spyOn(self, 'addEventListener');
         const browser = createMockBackgroundBrowser();
@@ -374,6 +405,25 @@ describe('extension entrypoints', () => {
             setTimeout(resolve, 0);
         });
         expect(browser.runtime.sendMessage).toHaveBeenCalledWith({
+            devtoolsEnabled: true,
+            source: 'react-devtools-extension',
+            type: 'react-devtools:react-detected'
+        });
+        window.dispatchEvent(
+            new MessageEvent('message', {
+                source: window,
+                data: {
+                    devtoolsEnabled: false,
+                    source: 'react-devtools-extension',
+                    type: 'react-devtools:react-detected'
+                }
+            })
+        );
+        await new Promise((resolve) => {
+            setTimeout(resolve, 0);
+        });
+        expect(browser.runtime.sendMessage).toHaveBeenLastCalledWith({
+            devtoolsEnabled: false,
             source: 'react-devtools-extension',
             type: 'react-devtools:react-detected'
         });

@@ -8,6 +8,7 @@ export * from './host';
 export * from './hover';
 export * from './inspector';
 export * from './open-in-editor';
+export * from './panel';
 export * from './select';
 export * from './state';
 export * from './state-commands';

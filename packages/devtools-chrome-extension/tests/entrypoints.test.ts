@@ -101,6 +101,37 @@ describe('extension entrypoints', () => {
         });
     });
 
+    it('shows the disabled popup for a production build and the enabled one again after an upgrade', async () => {
+        const chrome = createMockBackgroundChrome();
+        (globalThis as typeof globalThis & { chrome?: unknown }).chrome =
+            chrome.api;
+        await import('../src/background');
+        const detected = (devtoolsEnabled: boolean) =>
+            chrome.emitRuntimeMessage(
+                {
+                    devtoolsEnabled,
+                    source: 'react-devtools-extension',
+                    type: 'react-devtools:react-detected'
+                },
+                { tab: { id: 7 } }
+            );
+
+        detected(false);
+        expect(chrome.action.setPopup).toHaveBeenLastCalledWith({
+            popup: 'popups/disabled.html',
+            tabId: 7
+        });
+        expect(chrome.action.setTitle).toHaveBeenLastCalledWith({
+            tabId: 7,
+            title: 'React DevTools - React detected, inspection unavailable'
+        });
+        detected(true);
+        expect(chrome.action.setPopup).toHaveBeenLastCalledWith({
+            popup: 'popups/enabled.html',
+            tabId: 7
+        });
+    });
+
     it('relays only bounded RPC payloads and ignores spoofed ports', async () => {
         const chrome = createMockBackgroundChrome();
         (globalThis as typeof globalThis & { chrome?: unknown }).chrome =
@@ -576,10 +607,62 @@ describe('extension entrypoints', () => {
         );
         expect(postedMessages).toEqual([
             {
+                devtoolsEnabled: true,
                 source: 'react-devtools-extension',
                 type: 'react-devtools:react-detected'
             }
         ]);
+    });
+
+    it('reports a production-only page as disabled and upgrades when a development renderer registers', async () => {
+        const postedMessages: unknown[] = [];
+        jest.spyOn(window, 'postMessage').mockImplementation((message) => {
+            postedMessages.push(message);
+        });
+
+        await import('../src/content/prepare');
+        await import('../src/content/detector');
+
+        const hook = (
+            window as unknown as Window & {
+                __REACT_DEVTOOLS_GLOBAL_HOOK__: {
+                    inject: (renderer: Record<string, unknown>) => number;
+                };
+            }
+        ).__REACT_DEVTOOLS_GLOBAL_HOOK__;
+
+        hook.inject({ bundleType: 0, rendererPackageName: 'react-dom' });
+        hook.inject({ bundleType: 0, rendererPackageName: 'react-dom' });
+        hook.inject({ bundleType: 1, rendererPackageName: 'react-dom' });
+        hook.inject({ bundleType: 1, rendererPackageName: 'react-dom' });
+
+        expect(
+            postedMessages.map(
+                (message) =>
+                    (message as { devtoolsEnabled: boolean }).devtoolsEnabled
+            )
+        ).toEqual([false, true]);
+    });
+
+    it('treats hooks without renderer details as enabled', async () => {
+        const { isDevToolsEnabled } = await import('../src/content/detector');
+        const hook = (renderers: unknown) => ({
+            renderers,
+            supportsFiber: true
+        });
+
+        expect(isDevToolsEnabled(undefined)).toBe(true);
+        expect(isDevToolsEnabled(hook(new Map()))).toBe(true);
+        expect(isDevToolsEnabled(hook(new Map([[1, { bundleType: 0 }]])))).toBe(
+            false
+        );
+        expect(isDevToolsEnabled(hook(new Map([[1, 'odd']])))).toBe(true);
+        expect(isDevToolsEnabled(hook({ 1: { bundleType: 0 } }))).toBe(false);
+        expect(isDevToolsEnabled(hook([{ bundleType: 0 }]))).toBe(false);
+        expect(isDevToolsEnabled(hook('x'))).toBe(true);
+        expect(isDevToolsEnabled(hook({ 1: { bundleType: 0 }, 2: {} }))).toBe(
+            true
+        );
     });
 
     it('opens the isolated-world proxy relay and preserves React detection forwarding', async () => {
@@ -606,6 +689,16 @@ describe('extension entrypoints', () => {
             new MessageEvent('message', {
                 source: window,
                 data: {
+                    source: 'react-devtools-extension',
+                    type: 'react-devtools:react-detected'
+                }
+            })
+        );
+        window.dispatchEvent(
+            new MessageEvent('message', {
+                source: window,
+                data: {
+                    devtoolsEnabled: false,
                     source: 'react-devtools-extension',
                     type: 'react-devtools:react-detected'
                 }
@@ -651,6 +744,12 @@ describe('extension entrypoints', () => {
         });
         expect(sentMessages).toEqual([
             {
+                devtoolsEnabled: true,
+                source: 'react-devtools-extension',
+                type: 'react-devtools:react-detected'
+            },
+            {
+                devtoolsEnabled: false,
                 source: 'react-devtools-extension',
                 type: 'react-devtools:react-detected'
             }

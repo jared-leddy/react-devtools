@@ -48,6 +48,7 @@ interface ExtensionPortLike {
 }
 
 interface ReactDetectedRuntimeMessage {
+    devtoolsEnabled?: unknown;
     source?: unknown;
     type?: unknown;
 }
@@ -61,8 +62,11 @@ const REACT_DETECTED_MESSAGE_SOURCE = 'react-devtools-extension';
 const REACT_DETECTED_MESSAGE_TYPE = 'react-devtools:react-detected';
 const CONTENT_SCRIPT_PORT_NAME = 'content-script';
 const ENABLED_POPUP_PATH = 'popups/enabled.html';
+const DISABLED_POPUP_PATH = 'popups/disabled.html';
 const NOT_FOUND_POPUP_PATH = 'popups/not-found.html';
 const REACT_DETECTED_TITLE = 'React DevTools - React detected';
+const REACT_DISABLED_TITLE =
+    'React DevTools - React detected, inspection unavailable';
 const REACT_NOT_DETECTED_TITLE = 'React DevTools';
 const detectedReactTabs = new Set<number>();
 const portsByTab = new Map<number, TabPorts>();
@@ -80,7 +84,7 @@ extensionApi?.runtime?.onMessage?.addListener?.((message, sender) => {
     const tabId = getSenderTabId(sender);
 
     if (tabId !== undefined) {
-        markReactDetected(tabId);
+        markReactDetected(tabId, message.devtoolsEnabled !== false);
     }
 });
 
@@ -137,9 +141,9 @@ extensionApi?.tabs?.onUpdated?.addListener?.((tabId, changeInfo) => {
     }
 });
 
-function markReactDetected(tabId: number) {
+function markReactDetected(tabId: number, devtoolsEnabled = true) {
     detectedReactTabs.add(tabId);
-    setToolbarState(tabId, true);
+    setToolbarState(tabId, true, devtoolsEnabled);
 }
 
 function clearTabState(tabId: number) {
@@ -159,7 +163,15 @@ function clearTabState(tabId: number) {
     setToolbarState(tabId, false);
 }
 
-function setToolbarState(tabId: number, hasReact: boolean) {
+/**
+ * `devtoolsEnabled` is false for a page whose React is a production build: the
+ * toolbar then shows the disabled popup instead of the enabled one.
+ */
+function setToolbarState(
+    tabId: number,
+    hasReact: boolean,
+    devtoolsEnabled = true
+) {
     const action = getFirefoxExtensionApi()?.browserAction;
 
     action?.setIcon?.({
@@ -171,12 +183,20 @@ function setToolbarState(tabId: number, hasReact: boolean) {
         tabId
     });
     action?.setPopup?.({
-        popup: hasReact ? ENABLED_POPUP_PATH : NOT_FOUND_POPUP_PATH,
+        popup: !hasReact
+            ? NOT_FOUND_POPUP_PATH
+            : devtoolsEnabled
+              ? ENABLED_POPUP_PATH
+              : DISABLED_POPUP_PATH,
         tabId
     });
     action?.setTitle?.({
         tabId,
-        title: hasReact ? REACT_DETECTED_TITLE : REACT_NOT_DETECTED_TITLE
+        title: !hasReact
+            ? REACT_NOT_DETECTED_TITLE
+            : devtoolsEnabled
+              ? REACT_DETECTED_TITLE
+              : REACT_DISABLED_TITLE
     });
 }
 

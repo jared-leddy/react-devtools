@@ -2,6 +2,8 @@ type ReactDetectedMessageSource = 'react-devtools-extension';
 type ReactDetectedMessageType = 'react-devtools:react-detected';
 
 interface ReactDetectedMessage {
+    /** False when every renderer on the page is a production build. */
+    devtoolsEnabled: boolean;
     source: ReactDetectedMessageSource;
     type: ReactDetectedMessageType;
 }
@@ -42,19 +44,25 @@ export function hasDetectedReact(hook: unknown): boolean {
 }
 
 function startReactDetection(target: ReactDevToolsDetectorWindow) {
-    let didSignalReactDetected = false;
+    let lastSignal: boolean | undefined;
 
+    // Signals once per page, and again if a development renderer shows up
+    // after a production one was reported.
     const signalReactDetected = () => {
-        if (didSignalReactDetected) {
+        const hook = target[REACT_DEVTOOLS_GLOBAL_HOOK_KEY];
+
+        if (!hasDetectedReact(hook)) {
             return;
         }
 
-        if (!hasDetectedReact(target[REACT_DEVTOOLS_GLOBAL_HOOK_KEY])) {
+        const devtoolsEnabled = isDevToolsEnabled(hook);
+
+        if (lastSignal === true || lastSignal === devtoolsEnabled) {
             return;
         }
 
-        didSignalReactDetected = true;
-        target.postMessage(createReactDetectedMessage(), '*');
+        lastSignal = devtoolsEnabled;
+        target.postMessage(createReactDetectedMessage(devtoolsEnabled), '*');
     };
 
     signalReactDetected();
@@ -74,11 +82,38 @@ function startReactDetection(target: ReactDevToolsDetectorWindow) {
     };
 }
 
-function createReactDetectedMessage(): ReactDetectedMessage {
+function createReactDetectedMessage(
+    devtoolsEnabled: boolean
+): ReactDetectedMessage {
     return {
+        devtoolsEnabled,
         source: REACT_DETECTED_MESSAGE_SOURCE,
         type: REACT_DETECTED_MESSAGE_TYPE
     };
+}
+
+/**
+ * Inspection is off when every renderer that reports its build is a production
+ * build (`bundleType` 0). A renderer that does not say counts as enabled.
+ */
+export function isDevToolsEnabled(hook: unknown): boolean {
+    if (!isReactDevToolsHook(hook)) {
+        return true;
+    }
+
+    const renderers =
+        hook.renderers instanceof Map
+            ? [...hook.renderers.values()]
+            : isRecord(hook.renderers)
+              ? Object.values(hook.renderers)
+              : [];
+
+    return (
+        renderers.length === 0 ||
+        renderers.some(
+            (renderer) => !isRecord(renderer) || renderer.bundleType !== 0
+        )
+    );
 }
 
 function hasRegisteredRenderer(registry: unknown): boolean {

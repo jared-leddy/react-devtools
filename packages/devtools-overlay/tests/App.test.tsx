@@ -201,6 +201,44 @@ describe('DevtoolsOverlay', () => {
         );
     });
 
+    it('shows, hides and flips the panel when the client asks', () => {
+        render(<DevtoolsOverlay defaultOpen />);
+        const iframe = document.querySelector('iframe')!;
+        const send = (data: unknown, source: MessageEventSource | null) =>
+            act(() => {
+                window.dispatchEvent(
+                    new MessageEvent('message', { data, source })
+                );
+            });
+        const toggle = 'react-devtools:toggle-panel';
+
+        send({ type: toggle, visible: false }, iframe.contentWindow);
+        expect(getFrameState().open).toBe(false);
+        send({ type: toggle, visible: true }, iframe.contentWindow);
+        expect(getFrameState().open).toBe(true);
+        send({ type: toggle }, iframe.contentWindow);
+        expect(getFrameState().open).toBe(false);
+        send({ type: toggle }, iframe.contentWindow);
+        expect(getFrameState().open).toBe(true);
+    });
+
+    it('ignores toggle requests from other windows or with a bad value', () => {
+        render(<DevtoolsOverlay defaultOpen />);
+        const iframe = document.querySelector('iframe')!;
+        const send = (data: unknown, source: MessageEventSource | null) =>
+            act(() => {
+                window.dispatchEvent(
+                    new MessageEvent('message', { data, source })
+                );
+            });
+        const toggle = 'react-devtools:toggle-panel';
+
+        send({ type: toggle, visible: false }, window);
+        send({ type: toggle, visible: 'no' }, iframe.contentWindow);
+        send({ type: toggle, visible: 0 }, iframe.contentWindow);
+        expect(getFrameState().open).toBe(true);
+    });
+
     it('closes on an outside click only when the client asks for it', () => {
         render(<DevtoolsOverlay defaultOpen />);
         fireEvent.mouseDown(document.body);

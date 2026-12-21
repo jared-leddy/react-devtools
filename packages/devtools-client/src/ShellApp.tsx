@@ -17,11 +17,13 @@ import { SideNav } from './components/common/SideNav';
 import { SplitScreen } from './components/common/SplitScreen';
 import {
     CommandRegistryProvider,
+    togglePanel,
     updateDevtoolsClientState,
     useCopy,
     useDevToolsState,
     useDevtoolsClientState,
     useRegisterCommands,
+    useTogglePanelShortcut,
     type CommandItem
 } from './composables';
 import { CUSTOM_INSPECTOR_TAB_VIEW, CUSTOM_TAB_VIEW } from './constants/tab';
@@ -46,6 +48,7 @@ function useEyeDropperCommands(): CommandItem[] {
         return [
             {
                 action: async () => {
+                    togglePanel(false);
                     const { sRGBHex } = (await new EyeDropper().open()) ?? {};
                     if (sRGBHex) copy(sRGBHex);
                 },
@@ -74,6 +77,7 @@ function Shell() {
     const isUtilityView = pathname.startsWith('/__') || pathname === '/';
 
     useRegisterCommands(useEyeDropperCommands());
+    useTogglePanelShortcut();
 
     useEffect(() => {
         document.documentElement.style.fontSize = `${scale * 15}px`;

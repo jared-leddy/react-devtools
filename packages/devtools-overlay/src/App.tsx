@@ -37,6 +37,7 @@ const ROOT_ID_ATTRIBUTE = 'data-react-devtools-root-id';
 
 /** Message the client posts to its parent when its settings change. */
 export const CLIENT_STATE_MESSAGE = 'react-devtools:client-state';
+export const TOGGLE_PANEL_MESSAGE = 'react-devtools:toggle-panel';
 
 export interface InspectOverlayTarget {
     componentId?: string;
@@ -220,8 +221,15 @@ export function DevtoolsOverlay({
                           showPanel?: boolean;
                       };
                       type?: string;
+                      visible?: unknown;
                   }
                 | undefined;
+            if (data?.type === TOGGLE_PANEL_MESSAGE) {
+                const { visible } = data;
+                if (visible === undefined || typeof visible === 'boolean')
+                    updateFrameState({ open: visible ?? !getOpen() });
+                return;
+            }
             if (data?.type !== CLIENT_STATE_MESSAGE || !data.state) return;
             const patch = {
                 closeOnOutsideClick: data.state.interactionCloseOnOutsideClick,
