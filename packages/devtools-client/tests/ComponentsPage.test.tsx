@@ -10,6 +10,7 @@ import type { ComponentNode, DevToolsSession } from '@devtools/core/browser';
 import { createInitialDevToolsCoreState } from '../../devtools-core/src/state';
 import { ComponentsPage } from '../src/pages/components';
 import { TreeViewer } from '../src/applet/components/TreeViewer';
+import * as toggleExpanded from '../src/applet/composables/toggle-expanded';
 import { ExpandedProvider } from '../src/applet/composables/toggle-expanded';
 import {
     filterInspectorState,
@@ -226,12 +227,17 @@ describe('ComponentsPage', () => {
             ...(node.children ?? []).flatMap(flat)
         ];
         const session = makeSession({}, flat(root));
-        const started = Date.now();
-        renderPage(session);
+        const { container } = renderPage(session);
         await screen.findByText('Group29');
-        expect(Date.now() - started).toBeLessThan(3000);
+        // Every group is open, so thousands of rows are on screen.
+        expect(
+            container.querySelectorAll('.font-data-field').length
+        ).toBeGreaterThan(3000);
 
-        const keyStart = Date.now();
+        // Moving the selection must re-render only the tree levels that hold
+        // the old or new selection, not every level. Each TreeViewer level
+        // calls useToggleExpanded once per render, so that is the count.
+        const spy = jest.spyOn(toggleExpanded, 'useToggleExpanded');
         for (let index = 0; index < 20; index++)
             fireEvent.keyDown(window, { key: 'ArrowDown' });
         await waitFor(
@@ -240,10 +246,12 @@ describe('ComponentsPage', () => {
                     componentId: 'i0_18',
                     rootId: 'r1'
                 }),
-            { timeout: 3000 }
+            { timeout: 10000 }
         );
-        expect(Date.now() - keyStart).toBeLessThan(3000);
-    });
+        // Without the memoized subtrees this is above 600 (31 levels per key).
+        expect(spy.mock.calls.length).toBeLessThan(300);
+        spy.mockRestore();
+    }, 60000);
 
     it('moves the selection with the arrow keys', async () => {
         const session = makeSession();

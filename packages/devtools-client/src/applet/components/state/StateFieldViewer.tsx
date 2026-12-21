@@ -143,20 +143,22 @@ export function StateFieldViewer({
     const path = useMemo(() => data.path ?? [data.key], [data.key, data.path]);
     const displayedKey = path[path.length - 1];
     const allChildren = useMemo(() => getChildren(data), [data]);
+    const id = `${depth}-${index}`;
+    const open = expanded.includes(id);
+    // Rows are only built once a field is open, so a deep value costs nothing
+    // until the user expands it.
     const children = useMemo<InspectorStateField[]>(
         () =>
-            allChildren.slice(0, limit).map((child) => ({
+            allChildren.slice(0, open ? limit : 0).map((child) => ({
                 editable: false,
                 key: child.key,
                 path: [...path, child.key],
                 stateType: data.stateType,
                 value: child.value
             })),
-        [allChildren, data.stateType, limit, path]
+        [allChildren, data.stateType, limit, open, path]
     );
-    const hasChildren = children.length > 0;
-    const id = `${depth}-${index}`;
-    const open = expanded.includes(id);
+    const hasChildren = allChildren.length > 0;
     const isString = getPrimitiveType(data.value) === 'string';
     const isCustomFunction = custom?.type === 'function';
     const isComponent = custom?.type === 'component';
@@ -205,10 +207,18 @@ export function StateFieldViewer({
                     ) : (
                         <span
                             className={cx(
-                                'flex whitespace-nowrap',
-                                isString && 'max-w-[30rem] select-text truncate'
+                                'flex max-w-[30rem] whitespace-nowrap',
+                                isString
+                                    ? 'select-text truncate'
+                                    : 'overflow-hidden text-ellipsis'
                             )}
-                            title={isString ? String(data.value) : undefined}
+                            title={
+                                isString
+                                    ? String(data.value)
+                                    : display.text.length > 60
+                                      ? display.text
+                                      : undefined
+                            }
                         >
                             {isString ? `"${display.text}"` : display.text}
                         </span>
