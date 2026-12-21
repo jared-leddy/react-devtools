@@ -53,13 +53,14 @@ promise that rejected while the new document was not ready.
 
 The workflow runs it under `xvfb-run` in place of the model, identity, values
 and picker smokes. Those drove the pre-port panel and can no longer pass: their
-selectors name controls that no longer exist. Their scripts remain, unused. The lifecycle smoke fails for the same reason and
-is left in place for R31, because it also covers hot reload and frames.
+selectors name controls that no longer exist. Their scripts remain, unused. The
+old lifecycle smoke is replaced by the suites in
+[REGRESSION_SUITES](REGRESSION_SUITES.md).
 
 ## Not covered here
 
 - Hot reload, iframes, portals picked from the page and service worker restarts
-  (R31).
+  ([REGRESSION_SUITES](REGRESSION_SUITES.md) covers these).
 - Editing component props or state: the Components tab is read-only, so the
   two-way edit is the store's.
 - The toolbar popup, which DevTools automation cannot open.

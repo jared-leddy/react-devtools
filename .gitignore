@@ -79,3 +79,6 @@ apps/*/src/**/*.d.ts
 !apps/content/src/app/(payload)/admin/importMap.js
 artifacts/extension-e2e-chrome/
 artifacts/extension-e2e-firefox/
+artifacts/extension-lifecycle-*/
+artifacts/extension-coexistence-*/
+artifacts/extension-visual-*/

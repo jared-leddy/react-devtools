@@ -19,7 +19,10 @@ import { until } from './wait.mjs';
 const macChrome =
     '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 
-export async function launchWithExtension(extensionDir) {
+export async function launchWithExtension(
+    extensionDir,
+    { after = [], args = [], before = [], executablePath: pinned } = {}
+) {
     const directory =
         extensionDir ??
         fileURLToPath(
@@ -33,6 +36,7 @@ export async function launchWithExtension(extensionDir) {
         `No built extension at ${directory}. Run npx turbo build first.`
     );
     const executablePath =
+        pinned ??
         process.env.CHROME_EXECUTABLE_PATH ??
         (process.platform === 'darwin' && existsSync(macChrome)
             ? macChrome
@@ -45,7 +49,8 @@ export async function launchWithExtension(extensionDir) {
             '--auto-open-devtools-for-tabs',
             '--enable-unsafe-extension-debugging',
             '--remote-debugging-port=0',
-            '--window-size=1500,1100'
+            '--window-size=1500,1100',
+            ...args
         ],
         executablePath,
         headless: false,
@@ -64,9 +69,11 @@ export async function launchWithExtension(extensionDir) {
     };
 
     try {
-        const extension = await cdp.send('Extensions.loadUnpacked', {
-            path: directory
-        });
+        const load = (unpacked) =>
+            cdp.send('Extensions.loadUnpacked', { path: unpacked });
+        for (const unpacked of before) await load(unpacked);
+        const extension = await load(directory);
+        for (const unpacked of after) await load(unpacked);
         const browser = await cdp.send('Browser.getVersion');
         const debugPort = await until('debugging port', () =>
             Number(
@@ -181,7 +188,7 @@ export async function launchWithExtension(extensionDir) {
                 return reply.result.result.value;
             };
 
-            return { errors, evaluate };
+            return { errors, evaluate, send };
         };
 
         /**
@@ -268,13 +275,44 @@ export async function launchWithExtension(extensionDir) {
             await cdp.send('Target.openDevTools', { targetId: tab.targetId });
         };
 
+        /** Stops the service worker, as the browser does when it is idle. */
+        const restartBackground = async (page) => {
+            const worker = await context.newCDPSession(page);
+            const versions = new Map();
+            worker.on('ServiceWorker.workerVersionUpdated', (event) => {
+                for (const version of event.versions)
+                    versions.set(version.versionId, version);
+            });
+            await worker.send('ServiceWorker.enable');
+            const running = () =>
+                [...versions.values()].find(
+                    (version) =>
+                        version.scriptURL ===
+                            `chrome-extension://${extension.id}/background.js` &&
+                        version.runningStatus === 'running'
+                );
+            const { versionId } = await until('running worker', running);
+            await worker.send('ServiceWorker.stopWorker', { versionId });
+            await until(
+                'worker stopped',
+                () => versions.get(versionId).runningStatus !== 'running'
+            );
+            await worker.detach();
+        };
+
+        /** The extension's own page, outside DevTools. */
+        const extensionUrl = (file) =>
+            `chrome-extension://${extension.id}/${file}`;
+
         return {
+            extensionUrl,
             browser,
             close,
             context,
             extension,
             openPanel,
-            reopenDevTools
+            reopenDevTools,
+            restartBackground
         };
     } catch (error) {
         await close();

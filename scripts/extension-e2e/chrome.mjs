@@ -1,25 +1,18 @@
 /**
- * End to end through the built Chrome extension: page, hook, main and isolated
+ * The suites in Chrome, end to end through the built Chrome extension: page, hook, main and isolated
  * worlds, service worker, and the panel DevTools creates. It needs a real,
  * headed Chrome (under xvfb on Linux) and fails if it cannot load the
  * extension or show the panel. It never skips.
  *
  * Needs `npx turbo build` first. Usage:
- *   node scripts/extension-e2e/chrome.mjs [outputDirectory]
+ *   node scripts/extension-e2e/chrome.mjs [--suite=panel|lifecycle|coexistence] [outputDirectory]
  *
  * REACT_DEVTOOLS_EXTENSION_DIR and CHROME_EXECUTABLE_PATH override what is
  * loaded and where it is loaded.
  */
 import process from 'node:process';
-import { fileURLToPath } from 'node:url';
+import { main } from './cli.mjs';
 import { launchWithExtension } from './devtools.mjs';
-import { runScenarios } from './scenarios.mjs';
-
-const output =
-    process.argv[2] ??
-    fileURLToPath(
-        new URL('../../artifacts/extension-e2e-chrome', import.meta.url)
-    );
 
 let session;
 const pageErrors = [];
@@ -32,6 +25,11 @@ function wrapPage(page) {
         exists: async (selector) => (await page.locator(selector).count()) > 0,
         goto: (url) => page.goto(url),
         hover: (selector) => page.hover(selector),
+        back: () => page.goBack(),
+        clickInFrame: (frame, selector) =>
+            page.frameLocator(frame).locator(selector).click(),
+        close: () => page.close(),
+        evaluate: (expression) => page.evaluate(expression),
         raw: page,
         reload: () => page.reload(),
         screenshot: () => page.screenshot(),
@@ -58,7 +56,11 @@ async function openPanel() {
 }
 
 const driver = {
-    close: async () => session?.close(),
+    async close() {
+        await session?.close();
+        session = undefined;
+        pageErrors.length = 0;
+    },
     errors: async (panels) => [
         ...pageErrors,
         ...panels.flatMap((panel) => panel.errors)
@@ -84,13 +86,18 @@ const driver = {
 
         return openPanel();
     },
-    async start() {
+    extensionUrl: (file) => session.extensionUrl(file),
+    family: 'chrome',
+    restartBackground: (page) => session.restartBackground(page.raw),
+    restrictedUrl: 'chrome://version/',
+    async start(options) {
         session = await launchWithExtension(
-            process.env.REACT_DEVTOOLS_EXTENSION_DIR
+            process.env.REACT_DEVTOOLS_EXTENSION_DIR,
+            options
         );
 
         return { browser: session.browser.product };
     }
 };
 
-process.exit(await runScenarios(driver, output));
+await main(driver);

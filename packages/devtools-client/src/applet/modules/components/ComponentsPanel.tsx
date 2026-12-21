@@ -178,8 +178,10 @@ function ComponentsPanelContent({
         activeComponentId,
         componentById.get(activeComponentId)?.rootId
     );
-    const sections =
-        fetched ?? state?.componentState[activeComponentId]?.sections;
+    // A component that left the page has no values, whatever is still cached.
+    const sections = activeComponent
+        ? (fetched ?? state?.componentState[activeComponentId]?.sections)
+        : undefined;
     const { groups, notices } = useMemo(
         () => normalizeComponentState(sections),
         [sections]

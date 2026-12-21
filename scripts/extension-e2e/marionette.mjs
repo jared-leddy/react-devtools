@@ -74,7 +74,10 @@ function protocol(socket) {
         });
 }
 
-export async function launchFirefox(extensionDir) {
+export async function launchFirefox(
+    extensionDir,
+    { after = [], before = [] } = {}
+) {
     const directory =
         extensionDir ??
         fileURLToPath(
@@ -151,7 +154,11 @@ export async function launchFirefox(extensionDir) {
             profile,
             'Marionette attached to a different browser profile'
         );
-        await command('Addon:Install', { path: directory, temporary: true });
+        const install = (unpacked) =>
+            command('Addon:Install', { path: unpacked, temporary: true });
+        for (const unpacked of before) await install(unpacked);
+        await install(directory);
+        for (const unpacked of after) await install(unpacked);
         await command('WebDriver:SetWindowRect', {
             height: 1100,
             width: 1500
@@ -241,7 +248,45 @@ export async function launchFirefox(extensionDir) {
             };
 
             return {
+                async back() {
+                    await content('return true;');
+                    await command('WebDriver:Back');
+                },
                 click: (selector) => point(selector, true),
+                async clickInFrame(frame, selector) {
+                    await content('return true;');
+                    const found = await command('WebDriver:FindElement', {
+                        using: 'css selector',
+                        value: frame
+                    });
+                    await command('WebDriver:SwitchToFrame', {
+                        element: found.value[elementKey]
+                    });
+                    const target = await command('WebDriver:FindElement', {
+                        using: 'css selector',
+                        value: selector
+                    });
+                    await command('WebDriver:ElementClick', {
+                        id: target.value[elementKey]
+                    });
+                    await command('WebDriver:SwitchToParentFrame');
+                },
+                async close() {
+                    await content('return true;');
+                    await command('WebDriver:CloseWindow');
+                },
+                // In the page's own realm, not a sandbox beside it.
+                async evaluate(expression) {
+                    await content('return true;');
+                    const reply = await command('WebDriver:ExecuteScript', {
+                        args: [],
+                        newSandbox: false,
+                        sandbox: null,
+                        script: `return ${expression};`
+                    });
+
+                    return reply.value;
+                },
                 exists: (selector) =>
                     content(
                         'return Boolean(document.querySelector(arguments[0]));',
@@ -352,7 +397,16 @@ export async function launchFirefox(extensionDir) {
             };
         }
 
+        /** Ends the event page, as Firefox does when it is idle. */
+        const restartBackground = () =>
+            chrome(`
+                const policy = WebExtensionPolicy.getByID('react-devtools@local.dev');
+                await policy.extension.terminateBackground({ ignoreDevToolsAttached: true });
+                if (policy.extension.backgroundState === 'running')
+                    throw new Error('background still running');`);
+
         return {
+            restartBackground,
             browser: `Firefox/${capabilities.browserVersion}`,
             close,
             errors: errorsFor,

@@ -164,6 +164,43 @@ describe('flat components with child references', () => {
 });
 
 describe('ComponentsPage', () => {
+    it('drops the values of a component that has left the page', async () => {
+        const listeners = new Set<() => void>();
+        const full = makeSession().getSnapshot();
+        let snapshot = full;
+        const session = makeSession({
+            getSnapshot: () => snapshot,
+            inspectComponent: jest.fn(async () => ({
+                componentId: 'c1',
+                rootId: 'r1',
+                sections: [
+                    {
+                        fields: [{ name: 'title', value: 'Still here' }],
+                        name: 'props' as const
+                    }
+                ]
+            })),
+            subscribe: (listener) => {
+                listeners.add(listener);
+                return () => listeners.delete(listener);
+            }
+        });
+        renderPage(session);
+        await screen.findByText('"Still here"');
+
+        // The root unmounts. The last response and the cached state remain.
+        snapshot = {
+            ...full,
+            state: { ...full.state!, components: [] }
+        };
+        act(() => listeners.forEach((listener) => listener()));
+
+        await waitFor(() =>
+            expect(screen.queryByText('"Still here"')).toBeNull()
+        );
+        expect(screen.queryByText('title')).toBeNull();
+    });
+
     it('says when the tree was cut to its limit', async () => {
         const session = makeSession({}, components, {
             diagnostics: [

@@ -52,7 +52,7 @@ run yet.
 ## Not covered
 
 - Hot reload, iframes, portals picked from the page and background restarts
-  (R31).
+  ([REGRESSION_SUITES](REGRESSION_SUITES.md) covers these).
 - CI. Making this a required job is R32.
 - The older `scripts/native-session-firefox.mjs` and `firefox-*.mjs` harnesses
   still drive the pre-port panel and cannot pass. This run supersedes them.

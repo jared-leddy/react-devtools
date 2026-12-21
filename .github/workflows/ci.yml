@@ -110,8 +110,11 @@ jobs:
             - name: Chrome extension panel end to end
               run: xvfb-run --auto-servernum npm run test:extension-e2e
 
-            - name: Native extension lifecycle matrix
-              run: xvfb-run --auto-servernum npm run test:lifecycle-smoke
+            - name: Chrome extension lifecycle
+              run: xvfb-run --auto-servernum npm run test:extension-lifecycle
+
+            - name: Chrome extension coexistence
+              run: xvfb-run --auto-servernum npm run test:extension-coexistence
 
             - name: Upload product smoke diagnostics
               if: ${{ !cancelled() }}
@@ -121,7 +124,8 @@ jobs:
                   path: |
                       apps/vite-playground/playwright-report
                       apps/vite-playground/test-results
-                      artifacts/r08-lifecycle-smoke
                       artifacts/extension-e2e-chrome
+                      artifacts/extension-lifecycle-chrome
+                      artifacts/extension-coexistence-chrome
                   if-no-files-found: ignore
                   retention-days: 7
