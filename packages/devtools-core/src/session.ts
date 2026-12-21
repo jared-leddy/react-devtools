@@ -10,6 +10,8 @@ import type {
     ComponentStateRequest,
     ComponentStateResponse,
     CustomInspectorEditRequest,
+    NavigateAppRequest,
+    PageActionResponse,
     CustomInspectorEditResponse,
     CustomInspectorStateRequest,
     CustomInspectorStateResponse,
@@ -45,6 +47,8 @@ export interface DevToolsSession {
         request: CustomInspectorEditRequest
     ): Promise<CustomInspectorEditResponse>;
     highlightComponent?(request: HighlightRequest): Promise<void>;
+    navigateApp?(request: NavigateAppRequest): Promise<PageActionResponse>;
+    runCommand?(commandId: string): Promise<PageActionResponse>;
     inspectCustomInspectorState?(
         request: CustomInspectorStateRequest
     ): Promise<CustomInspectorStateResponse | undefined>;
@@ -377,6 +381,29 @@ export function createDevToolsSession(
             throw error;
         }
     };
+    const callPageAction = async (
+        call: () => Promise<PageActionResponse>
+    ): Promise<PageActionResponse> => {
+        if (
+            disposed ||
+            snapshot.status !== 'connected' ||
+            !snapshot.capabilities?.execute
+        )
+            return { error: 'Page actions unavailable', ok: false };
+        const streamId = snapshot.streamId;
+        try {
+            const result = await call();
+
+            return snapshot.streamId === streamId
+                ? result
+                : { error: 'Session changed during the action', ok: false };
+        } catch (error) {
+            return {
+                error: error instanceof Error ? error.message : 'Action failed',
+                ok: false
+            };
+        }
+    };
     const requireAction = (capability: 'inspect' | 'highlight') => {
         if (
             disposed ||
@@ -403,6 +430,10 @@ export function createDevToolsSession(
             requireAction('highlight');
             return client.scrollToComponent(request);
         },
+        navigateApp: (request) =>
+            callPageAction(() => client.navigateApp(request)),
+        runCommand: (commandId) =>
+            callPageAction(() => client.runCommand(commandId)),
         async editCustomInspectorState(request) {
             const result = await callCurrentStream(() =>
                 client.editInspectorState(request)
@@ -548,6 +579,7 @@ export function createDevToolsSession(
                                 'highlight',
                                 'inspect',
                                 'edit',
+                                'execute',
                                 'stores'
                             ] as const
                         ).every(

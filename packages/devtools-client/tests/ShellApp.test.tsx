@@ -392,6 +392,11 @@ describe('command palette', () => {
         const action = jest.fn();
         const openSpy = jest.spyOn(window, 'open').mockReturnValue(null);
         const registered = [{ action, id: 'registered', title: 'Registered' }];
+        const runCommand = jest.fn(async (id: string) =>
+            id === 'act'
+                ? { ok: true as const }
+                : { error: 'no action', ok: false as const }
+        );
         function Probe({ children }: { children: ReactNode }) {
             useRegisterCommands(registered);
             const commands = useCommands();
@@ -413,33 +418,36 @@ describe('command palette', () => {
             <MemoryRouter>
                 <CommandRegistryProvider>
                     <DevToolsSessionProvider
-                        session={sessionFor('connected', {
-                            commands: [
-                                {
-                                    id: 'url',
-                                    label: 'Open site',
-                                    order: 2,
-                                    url: 'https://x.test'
-                                },
-                                {
-                                    action,
-                                    id: 'act',
-                                    label: 'Run it',
-                                    order: 1
-                                },
-                                {
-                                    children: [
-                                        {
-                                            id: 'child',
-                                            label: 'Child',
-                                            url: 'https://y.test'
-                                        }
-                                    ],
-                                    id: 'group',
-                                    label: 'Group'
-                                }
-                            ]
-                        })}
+                        session={{
+                            ...sessionFor('connected', {
+                                commands: [
+                                    {
+                                        id: 'url',
+                                        label: 'Open site',
+                                        order: 2,
+                                        url: 'https://x.test'
+                                    },
+                                    {
+                                        action,
+                                        id: 'act',
+                                        label: 'Run it',
+                                        order: 1
+                                    },
+                                    {
+                                        children: [
+                                            {
+                                                id: 'child',
+                                                label: 'Child',
+                                                url: 'https://y.test'
+                                            }
+                                        ],
+                                        id: 'group',
+                                        label: 'Group'
+                                    }
+                                ]
+                            }),
+                            runCommand
+                        }}
                     >
                         <Probe>{null}</Probe>
                     </DevToolsSessionProvider>
@@ -447,12 +455,17 @@ describe('command palette', () => {
             </MemoryRouter>
         );
         fireEvent.click(screen.getByText('Open site'));
-        expect(openSpy).toHaveBeenCalledWith('https://x.test', '_blank');
+        expect(openSpy).toHaveBeenCalledWith(
+            'https://x.test',
+            '_blank',
+            'noopener,noreferrer'
+        );
         fireEvent.click(screen.getByText('Run it'));
         fireEvent.click(screen.getByText('Registered'));
         fireEvent.click(screen.getByText('Group'));
         fireEvent.click(screen.getByText('Settings'));
-        expect(action).toHaveBeenCalledTimes(2);
+        expect(runCommand).toHaveBeenCalledWith('act');
+        expect(action).toHaveBeenCalledTimes(1);
         openSpy.mockRestore();
     });
 });
@@ -631,7 +644,18 @@ describe('common components', () => {
                 tab={{ name: 't', title: 'T', view: { type: 'other' } }}
             />
         );
-        expect(container.textContent).toContain('Unknown tab type');
+        expect(container.textContent).toContain('cannot be loaded here');
+        rerender(
+            <CustomTabComponent
+                tab={{
+                    iframeUrl: 'javascript:alert(1)',
+                    name: 't',
+                    title: 'T'
+                }}
+            />
+        );
+        expect(container.querySelector('iframe')).toBeNull();
+        expect(container.textContent).toContain('cannot be loaded here');
         render(<SFCView name="x" sfc="" />);
     });
 

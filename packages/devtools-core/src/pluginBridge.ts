@@ -3,12 +3,16 @@ import {
     getCustomCommands,
     getCustomInspectors,
     getCustomTabs,
+    getRegisteredRouterAdapters,
     ReactDevToolsContextHookKeys,
     registerDevToolsPluginContext,
     type CustomCommand,
-    type DevToolsContext
+    type DevToolsContext,
+    type RouterRouteNode
 } from '@devtools/kit';
 import type { DevToolsCoreStateStore } from './state.js';
+import { toSerializableTab } from './tabs.js';
+import type { RouteRecord } from './types.js';
 
 let sharedContext: DevToolsContext | undefined;
 
@@ -31,9 +35,29 @@ export function connectPagePlugins(store: DevToolsCoreStateStore): () => void {
     };
     const syncTabs = () => {
         for (const tab of getCustomTabs()) {
-            const { view: _view, ...serializable } = tab;
+            store.registerCustomTab(toSerializableTab(tab));
+        }
+    };
+    let routeSync = 0;
+    const syncRoutes = async () => {
+        const sync = ++routeSync;
 
-            store.registerCustomTab(serializable);
+        try {
+            const adapters = getRegisteredRouterAdapters();
+            const trees = await Promise.all(
+                adapters.map(({ adapter }) => adapter.getRouteTree())
+            );
+
+            // A newer sync supersedes this one, so a slow tree never overwrites a fresh one.
+            if (sync === routeSync) {
+                store.setRoutes(
+                    trees.flatMap((nodes, index) =>
+                        toRouteRecords(adapters[index]!.adapter.id, nodes)
+                    )
+                );
+            }
+        } catch {
+            // An adapter that cannot read its tree leaves the previous routes in place.
         }
     };
     const syncCommands = () => {
@@ -57,6 +81,15 @@ export function connectPagePlugins(store: DevToolsCoreStateStore): () => void {
                 syncCommands();
             }
         ),
+        context.hooks.hook(
+            ReactDevToolsContextHookKeys.INSPECTOR_REMOVED,
+            ({ inspectorId }) => {
+                store.removeCustomInspector(inspectorId);
+            }
+        ),
+        context.hooks.hook(ReactDevToolsContextHookKeys.ROUTER_CHANGED, () => {
+            void syncRoutes();
+        }),
         context.hooks.hook(
             ReactDevToolsContextHookKeys.CUSTOM_COMMAND_REMOVED,
             ({ commandId }) => {
@@ -87,6 +120,7 @@ export function connectPagePlugins(store: DevToolsCoreStateStore): () => void {
     syncInspectors();
     syncTabs();
     syncCommands();
+    void syncRoutes();
 
     return () => {
         for (const unsubscribe of unsubscribers) {
@@ -116,4 +150,18 @@ function toSerializableCommand(command: CustomCommand): CustomCommand {
     return children
         ? { ...serializable, children: children.map(toSerializableCommand) }
         : serializable;
+}
+
+function toRouteRecords(
+    adapterId: string,
+    nodes: RouterRouteNode[]
+): RouteRecord[] {
+    return nodes.flatMap((node) => [
+        {
+            component: node.name ?? node.label,
+            id: `${adapterId}:${node.id}`,
+            path: node.fullPath ?? node.path ?? ''
+        },
+        ...toRouteRecords(adapterId, node.children ?? [])
+    ]);
 }

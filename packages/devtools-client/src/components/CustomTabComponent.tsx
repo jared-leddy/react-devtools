@@ -1,4 +1,5 @@
 import { isValidElement, useEffect, useState } from 'react';
+import { getTabFrameUrl } from '@devtools/core/browser';
 import type { CustomTab } from '@devtools/kit';
 import { IconSvg } from '@devtools/ui/kit';
 import { IframeView } from './common/IframeView';
@@ -47,7 +48,7 @@ export function CustomTabComponent({
             </div>
         );
     const view = tab.view as TabView | undefined;
-    const iframeSrc = view?.type === 'iframe' ? view.src : tab.iframeUrl;
+    const iframeSrc = getTabFrameUrl(tab);
     if (iframeSrc)
         return (
             <div className={className}>
@@ -67,7 +68,8 @@ export function CustomTabComponent({
     return (
         <div className={className}>
             <div className="ui-base-br border-base flex h-full flex-col items-center justify-center rounded-lg border p-4">
-                Unknown tab type {JSON.stringify(view)}
+                This tab&apos;s view cannot be loaded here. Only web pages and
+                inline HTML can be shown in the panel.
             </div>
         </div>
     );

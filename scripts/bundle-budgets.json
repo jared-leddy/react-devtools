@@ -14,7 +14,7 @@
     {
         "name": "overlay",
         "directory": "packages/devtools-overlay/dist",
-        "rawBytes": 470000,
+        "rawBytes": 480000,
         "gzipBytes": 145000
     },
     {

@@ -164,4 +164,80 @@ describe('page plugin bridge', () => {
 
         expect(store.getState().inspectorRevision).toBe(before + 1);
     });
+
+    it('keeps routes in step with the router adapters and clears them on removal', async () => {
+        const { connectPagePlugins, createDevToolsCoreStateStore, kit } =
+            load();
+        const store = createDevToolsCoreStateStore();
+        const listeners = new Set<() => void>();
+        let paths = ['/a'];
+        let remove: (() => void) | undefined;
+
+        connectPagePlugins(store);
+        kit.setupDevToolsPlugin({ id: 'rt', label: 'Router' }, (api) => {
+            remove = api.registerRouterAdapter({
+                getRouteTree: () =>
+                    paths.map((path) => ({
+                        fullPath: path,
+                        id: path,
+                        label: path
+                    })),
+                id: 'app',
+                kind: 'custom',
+                label: 'App',
+                onRouteChange(listener) {
+                    listeners.add(listener);
+
+                    return () => listeners.delete(listener);
+                }
+            });
+        });
+        await new Promise((resolve) => setTimeout(resolve, 0));
+
+        expect(store.getState().routes).toEqual([
+            { component: '/a', id: 'app:/a', path: '/a' }
+        ]);
+        expect(store.getState().customInspectors.map(({ id }) => id)).toEqual([
+            'router-inspector:rt:app'
+        ]);
+
+        paths = ['/a', '/b'];
+        listeners.forEach((listener) => listener());
+        await new Promise((resolve) => setTimeout(resolve, 0));
+
+        expect(store.getState().routes.map(({ path }) => path)).toEqual([
+            '/a',
+            '/b'
+        ]);
+
+        remove?.();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+
+        expect(store.getState().routes).toEqual([]);
+        expect(store.getState().customInspectors).toEqual([]);
+        expect(listeners.size).toBe(0);
+    });
+
+    it('sends tabs with only a loadable frame address', () => {
+        const { connectPagePlugins, createDevToolsCoreStateStore, kit } =
+            load();
+        const store = createDevToolsCoreStateStore();
+
+        kit.addCustomTab({
+            iframeUrl: 'javascript:alert(1)',
+            name: 'bad',
+            title: 'Bad'
+        });
+        kit.addCustomTab({
+            name: 'good',
+            title: 'Good',
+            view: { src: 'https://ok.test', type: 'iframe' }
+        });
+        connectPagePlugins(store);
+
+        expect(store.getState().customTabs).toEqual([
+            { name: 'bad', title: 'Bad' },
+            { iframeUrl: 'https://ok.test', name: 'good', title: 'Good' }
+        ]);
+    });
 });

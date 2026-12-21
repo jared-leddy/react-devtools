@@ -53,6 +53,7 @@ describe('DevtoolsOverlay', () => {
                 highlight: false,
                 inspect: false,
                 edit: false,
+                execute: false,
                 stores: false
             }
         };

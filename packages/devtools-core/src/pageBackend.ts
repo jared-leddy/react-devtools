@@ -13,6 +13,7 @@ import {
     type DevToolsCoreStateStore
 } from './state.js';
 import { createInspectorDispatch } from './inspectorDispatch.js';
+import { createPageActions } from './pageActions.js';
 import { connectPagePlugins } from './pluginBridge.js';
 import { createDevToolsUpdatePublisher } from './updates.js';
 import { createFiberRootRegistry } from './fiber/record.js';
@@ -270,6 +271,7 @@ function createUserAppServerFunctions(
     return {
         ...coreFunctions,
         ...createInspectorDispatch(store),
+        ...createPageActions(),
         handshake(request) {
             const response = coreFunctions.handshake(request);
             return {
@@ -279,6 +281,7 @@ function createUserAppServerFunctions(
                     components: true,
                     componentState: true,
                     highlight: true,
+                    execute: true,
                     inspect: true,
                     stores: true
                 },
@@ -353,6 +356,7 @@ function createSessionState(store: DevToolsCoreStateStore) {
         commands: state.commands,
         customInspectors: state.customInspectors,
         customTabs: state.customTabs,
+        routes: state.routes,
         timelineEvents: state.timelineEvents.slice(-200),
         timelineLayers: state.timelineLayers,
         diagnostics: state.diagnostics

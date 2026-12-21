@@ -354,6 +354,7 @@ export interface DevToolsSessionCapabilities {
     highlight: boolean;
     inspect: boolean;
     edit: boolean;
+    execute: boolean;
     stores: boolean;
 }
 
@@ -436,6 +437,13 @@ export interface CustomInspectorEditRequest {
 export type CustomInspectorEditResponse =
     | { error: string; ok: false }
     | { inspectorId: string; nodeId: string; ok: true };
+
+export type PageActionResponse = { error: string; ok: false } | { ok: true };
+
+export interface NavigateAppRequest {
+    replace?: boolean;
+    to: string;
+}
 
 export interface AssetsRequest {
     type?: AssetInfo['type'];

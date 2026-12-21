@@ -16,3 +16,4 @@ export * from './types.js';
 export * from './session.js';
 export * from './sessionRelay.js';
 export * from './updates.js';
+export * from './tabs.js';

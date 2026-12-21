@@ -24,6 +24,8 @@ import type {
     CustomInspectorRecord,
     CustomInspectorStateRequest,
     CustomInspectorEditRequest,
+    NavigateAppRequest,
+    PageActionResponse,
     CustomInspectorEditResponse,
     CustomInspectorStateResponse,
     CustomInspectorTreeRequest,
@@ -130,6 +132,12 @@ export interface DevToolsCoreServerFunctions {
     sendInspectorTree: (
         request: CustomInspectorTreeRequest
     ) => CustomInspectorTreeResponse | Promise<CustomInspectorTreeResponse>;
+    navigateApp: (
+        request: NavigateAppRequest
+    ) => PageActionResponse | Promise<PageActionResponse>;
+    runCommand: (
+        commandId: string
+    ) => PageActionResponse | Promise<PageActionResponse>;
     editInspectorState: (
         request: CustomInspectorEditRequest
     ) => CustomInspectorEditResponse | Promise<CustomInspectorEditResponse>;
@@ -339,6 +347,7 @@ export function createDevToolsCoreServerFunctions(
                     highlight: false,
                     inspect: false,
                     edit: false,
+                    execute: false,
                     stores: false
                 },
                 serverId,
@@ -409,6 +418,12 @@ export function createDevToolsCoreServerFunctions(
         },
         editInspectorState() {
             return { error: 'Inspector editing unavailable', ok: false };
+        },
+        navigateApp() {
+            return { error: 'App navigation unavailable', ok: false };
+        },
+        runCommand() {
+            return { error: 'Commands unavailable', ok: false };
         },
         sendInspectorState(request) {
             const inspector = getInspector(store, request.inspectorId);

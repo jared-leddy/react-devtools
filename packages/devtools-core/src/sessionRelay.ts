@@ -117,6 +117,7 @@ export function createDevToolsSessionRelay(
                     inspect:
                         source.capabilities.inspect && !!session.setInspectMode,
                     edit: false,
+                    execute: false,
                     stores: false
                 }
             };

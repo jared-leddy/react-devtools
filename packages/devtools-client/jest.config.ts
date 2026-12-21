@@ -19,6 +19,8 @@ const config: Config.InitialOptions = {
     },
     moduleFileExtensions: ['ts', 'tsx', 'js', 'jsx', 'json'],
     moduleNameMapper: {
+        '^(\\.{1,2}/.*)\\.js$': '$1',
+        '^@devtools/core/browser$': '<rootDir>/../devtools-core/src/browser.ts',
         '^@devtools/kit$': '<rootDir>/tests/kitMock.ts',
         '^@devtools/ui$': '<rootDir>/tests/uiMock.tsx',
         '^@devtools/ui/kit$': '<rootDir>/../devtools-ui/src/kit/index.ts',

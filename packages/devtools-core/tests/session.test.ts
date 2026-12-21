@@ -245,7 +245,7 @@ describe('backend-confirmed sessions', () => {
         expect(session.getSnapshot()).toMatchObject({
             status: 'connected',
             sessionId: expect.any(String),
-            capabilities: { edit: false, stores: false },
+            capabilities: { edit: false, execute: false, stores: false },
             state: { roots: [{ id: 'actual-root' }] }
         });
         store.setRoots([{ id: 'updated-root' }]);
@@ -350,6 +350,75 @@ describe('backend-confirmed sessions', () => {
         ).resolves.toEqual({ inspectorId: 'a', nodeId: 'n', ok: true });
         session.dispose();
         stores.dispose();
+        updates.dispose();
+    });
+
+    it('runs page actions only once the backend advertises execute', async () => {
+        const [client, backend] = channels();
+        const store = createDevToolsCoreStateStore();
+        const server = createDevToolsCoreServer({ channel: backend, store });
+        const unavailable = createDevToolsSession({ channel: client });
+
+        await unavailable.connect();
+        await expect(unavailable.runCommand?.('x')).resolves.toEqual({
+            error: 'Page actions unavailable',
+            ok: false
+        });
+        unavailable.dispose();
+        server.dispose();
+
+        const [secondClient, secondBackend] = channels();
+        const updates = createDevToolsUpdatePublisher({
+            store,
+            publish: () => {}
+        });
+        const functions = createDevToolsCoreServerFunctions(
+            store,
+            'actions-backend',
+            updates
+        );
+        const actions = createRpcServer<
+            DevToolsCoreClientFunctions,
+            DevToolsCoreServerFunctions
+        >(
+            {
+                ...functions,
+                handshake: (request) => {
+                    const response = functions.handshake(request);
+
+                    return {
+                        ...response,
+                        capabilities: {
+                            ...response.capabilities,
+                            execute: true
+                        }
+                    };
+                },
+                navigateApp: (request) =>
+                    request.to.startsWith('/')
+                        ? { ok: true }
+                        : { error: 'in-app only', ok: false },
+                runCommand: () => {
+                    throw new Error('exploded');
+                }
+            },
+            { channel: secondBackend }
+        );
+        const session = createDevToolsSession({ channel: secondClient });
+
+        await session.connect();
+        await expect(session.navigateApp?.({ to: '/a' })).resolves.toEqual({
+            ok: true
+        });
+        await expect(session.navigateApp?.({ to: 'x' })).resolves.toEqual({
+            error: 'in-app only',
+            ok: false
+        });
+        await expect(session.runCommand?.('c')).resolves.toMatchObject({
+            ok: false
+        });
+        session.dispose();
+        actions.dispose();
         updates.dispose();
     });
 
@@ -506,6 +575,7 @@ it('forwards supported borrowed-session page actions and cancels only owned pick
                 highlight: true,
                 inspect: true,
                 edit: false,
+                execute: false,
                 stores: false
             }
         }),

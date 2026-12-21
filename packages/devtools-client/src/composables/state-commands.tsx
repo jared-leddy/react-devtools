@@ -8,8 +8,11 @@ import {
     useState,
     type ReactNode
 } from 'react';
+import type { PageActionResponse } from '@devtools/core/browser';
 import type { CustomCommand } from '@devtools/kit';
+import { showNotification } from '@devtools/ui/kit';
 import { useNavigate } from 'react-router';
+import { useDevToolsSession } from '../session';
 import { getTabPath } from '../utils/tab';
 import { useAllTabs } from './state-tab';
 import { useDevToolsState } from './devtools-state';
@@ -90,16 +93,53 @@ function byOrderDescending<T extends { order?: number }>(a: T, b: T) {
     return (b.order ?? 0) - (a.order ?? 0);
 }
 
-function resolveCustomCommand(command: CustomCommand): CommandItem {
+interface CommandRunners {
+    /** Moves the panel (not the app) to one of its own routes. */
+    navigate: (path: string) => void;
+    /** Runs the command's action in the inspected app. */
+    run: (commandId: string) => Promise<PageActionResponse>;
+}
+
+function isHttpUrl(value: string): boolean {
+    try {
+        const { protocol } = new URL(value);
+        return protocol === 'http:' || protocol === 'https:';
+    } catch {
+        return false;
+    }
+}
+
+/**
+ * A plugin command. Submenus open, web links open in a new tab, `route` moves
+ * the panel, and anything else runs in the app, where its action lives; a
+ * refusal or failure is shown instead of being swallowed.
+ */
+function resolveCustomCommand(
+    command: CustomCommand,
+    runners: CommandRunners
+): CommandItem {
     return {
         action: () => {
             if (command.children?.length)
                 return command.children
-                    .map(resolveCustomCommand)
+                    .map((child) => resolveCustomCommand(child, runners))
                     .sort(byOrderDescending);
-            if (command.url) window.open(command.url, '_blank');
-            else return command.action?.() as undefined;
-            return undefined;
+            if (command.url) {
+                if (isHttpUrl(command.url))
+                    window.open(command.url, '_blank', 'noopener,noreferrer');
+                return undefined;
+            }
+            if (command.route && /^\/(?!\/)/.test(command.route)) {
+                runners.navigate(command.route);
+                return undefined;
+            }
+            return runners.run(command.id).then((result) => {
+                if (!result.ok)
+                    showNotification({
+                        message: `${command.label}: ${result.error}`,
+                        type: 'error'
+                    });
+            });
         },
         icon: command.icon,
         id: command.id,
@@ -128,6 +168,7 @@ export function useCommands(): CommandItem[] {
     const { enabledFlattenTabs } = useAllTabs();
     const navigate = useNavigate();
     const { commands } = useDevToolsState();
+    const session = useDevToolsSession();
     const registry = useContext(CommandRegistryContext);
     const registered = registry?.registered;
     return useMemo(() => {
@@ -159,8 +200,23 @@ export function useCommands(): CommandItem[] {
         return uniqueById([
             ...fixed,
             ...tabs,
-            ...commands.map(resolveCustomCommand).sort(byOrderDescending),
+            ...commands
+                .map((command) =>
+                    resolveCustomCommand(command, {
+                        navigate: (path) => {
+                            void navigate(path);
+                        },
+                        run: async (commandId) =>
+                            session?.runCommand
+                                ? session.runCommand(commandId)
+                                : {
+                                      error: 'Page actions unavailable',
+                                      ok: false
+                                  }
+                    })
+                )
+                .sort(byOrderDescending),
             ...Object.values(registered ?? {}).flat()
         ]);
-    }, [commands, enabledFlattenTabs, navigate, registered]);
+    }, [commands, enabledFlattenTabs, navigate, registered, session]);
 }

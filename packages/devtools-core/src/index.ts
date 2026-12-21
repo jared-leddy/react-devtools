@@ -13,3 +13,4 @@ export * from './types.js';
 export * from './valueFormat.js';
 export * from './session.js';
 export * from './sessionRelay.js';
+export * from './tabs.js';

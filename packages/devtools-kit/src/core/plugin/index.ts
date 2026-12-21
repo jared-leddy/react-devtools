@@ -24,9 +24,16 @@ import type {
     PluginSettingValue,
     RegisteredRouterAdapter,
     RouterAdapter,
+    RouterNavigateRequest,
     TimelineEventOptions,
     TimelineLayerOptions
 } from '../../types/index.js';
+import {
+    findRouteNode,
+    isSafeAppPath,
+    toRouteInspectorNodes,
+    toRouteInspectorState
+} from './router.js';
 import {
     clearPluginSettingsMemory,
     initializePluginSettings,
@@ -196,15 +203,97 @@ export class DevToolsPluginAPI {
         this.addInspector(options);
     }
 
-    registerRouterAdapter(adapter: RouterAdapter): void {
-        registry.routerAdapters.set(
-            getRouterAdapterRegistrationId(this.descriptor.id, adapter.id),
-            {
-                adapter,
-                pluginId: this.descriptor.id,
-                pluginLabel: this.descriptor.label
-            }
+    /**
+     * Registers a router adapter and a route inspector for it. The returned
+     * function removes both, stops listening to route changes and tells the
+     * panel to drop the inspector.
+     */
+    registerRouterAdapter(adapter: RouterAdapter): () => void {
+        const key = getRouterAdapterRegistrationId(
+            this.descriptor.id,
+            adapter.id
         );
+        const inspectorId = `router-inspector:${key}`;
+        const getSnapshot = async () => {
+            const snapshot = await adapter.getSnapshot?.();
+            const rootNodes =
+                snapshot?.rootNodes ?? (await adapter.getRouteTree());
+            const currentRoute =
+                snapshot?.currentRoute ?? (await adapter.getCurrentRoute?.());
+
+            return { currentRoute, rootNodes };
+        };
+
+        registry.routerAdapters.set(key, {
+            adapter,
+            pluginId: this.descriptor.id,
+            pluginLabel: this.descriptor.label
+        });
+        this.addInspector({
+            icon: 'i-carbon-tree-view',
+            id: inspectorId,
+            label: adapter.label,
+            noSelectionText: 'Select a route to inspect it.',
+            stateFilterPlaceholder: 'Filter route state',
+            treeFilterPlaceholder: 'Filter routes'
+        });
+        this.on.getInspectorTree(inspectorId, async () => {
+            const { currentRoute, rootNodes } = await getSnapshot();
+
+            return toRouteInspectorNodes(rootNodes, currentRoute);
+        });
+        this.on.getInspectorState(inspectorId, async ({ nodeId }) => {
+            const { currentRoute, rootNodes } = await getSnapshot();
+
+            return toRouteInspectorState(
+                findRouteNode(rootNodes, nodeId),
+                currentRoute
+            );
+        });
+
+        const stopListening = adapter.onRouteChange?.(() => {
+            emitContextHook(
+                this.context,
+                ReactDevToolsContextHookKeys.ROUTER_CHANGED,
+                { adapterId: key }
+            );
+            emitContextHook(
+                this.context,
+                ReactDevToolsContextHookKeys.INSPECTOR_UPDATED,
+                { inspectorId, nodeId: '' }
+            );
+        });
+
+        emitContextHook(
+            this.context,
+            ReactDevToolsContextHookKeys.ROUTER_CHANGED,
+            { adapterId: key }
+        );
+
+        return () => {
+            if (registry.routerAdapters.get(key)?.adapter !== adapter) {
+                return;
+            }
+
+            stopListening?.();
+            registry.routerAdapters.delete(key);
+            this.inspectors.delete(inspectorId);
+            this.inspectorTreeHandlers.delete(inspectorId);
+            this.inspectorStateHandlers.delete(inspectorId);
+            registry.customInspectors.delete(inspectorId);
+            registry.inspectorApis.delete(inspectorId);
+            emitContextHook(
+                this.context,
+                ReactDevToolsContextHookKeys.INSPECTOR_REMOVED,
+                { inspectorId }
+            );
+            emitContextHook(
+                this.context,
+                ReactDevToolsContextHookKeys.ROUTER_CHANGED,
+                { adapterId: key }
+            );
+            notifyPluginBridgeListeners();
+        };
     }
 
     async sendInspectorTree(
@@ -432,6 +521,71 @@ export function removeCustomCommand(commandId: string): void {
         ReactDevToolsContextHookKeys.CUSTOM_COMMAND_REMOVED,
         { commandId }
     );
+}
+
+/**
+ * Runs the action of a registered command, including nested ones. The command
+ * must exist and have an action: nothing else in the page can be reached by id.
+ */
+export async function runCustomCommand(commandId: string): Promise<void> {
+    const command = findCommand(
+        Array.from(registry.customCommands.values()),
+        commandId
+    );
+
+    if (!command) {
+        throw new Error(`Unknown command: ${commandId}`);
+    }
+
+    if (!command.action) {
+        throw new Error(`Command ${commandId} has no action`);
+    }
+
+    await command.action();
+}
+
+/**
+ * Navigates the inspected app through a registered router adapter. Only
+ * in-app paths are accepted, so the panel cannot send the page elsewhere.
+ */
+export async function navigateRegisteredRouter(
+    request: RouterNavigateRequest & { adapterKey?: string }
+): Promise<void> {
+    if (!isSafeAppPath(request.to)) {
+        throw new Error('Navigation target must be an in-app path');
+    }
+
+    const adapters = Array.from(registry.routerAdapters.entries()).filter(
+        ([key, { adapter }]) =>
+            adapter.navigate &&
+            (!request.adapterKey || key === request.adapterKey)
+    );
+    const target = adapters[0]?.[1].adapter;
+
+    if (!target?.navigate) {
+        throw new Error('No router adapter can navigate');
+    }
+
+    await target.navigate({ replace: request.replace, to: request.to });
+}
+
+function findCommand(
+    commands: CustomCommand[],
+    commandId: string
+): CustomCommand | undefined {
+    for (const command of commands) {
+        if (command.id === commandId) {
+            return command;
+        }
+
+        const child = findCommand(command.children ?? [], commandId);
+
+        if (child) {
+            return child;
+        }
+    }
+
+    return undefined;
 }
 
 export function getCustomCommands(): CustomCommand[] {

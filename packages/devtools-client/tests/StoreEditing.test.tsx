@@ -49,6 +49,7 @@ function renderStores({
             componentState: true,
             components: true,
             edit: false,
+            execute: false,
             highlight: true,
             inspect: true,
             roots: true,

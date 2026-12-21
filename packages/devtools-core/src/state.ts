@@ -44,6 +44,7 @@ export interface DevToolsCoreStateStore {
     registerCustomTab(tab: CustomTab): DevToolsCoreState;
     reportDiagnostic(diagnostic: DetectionDiagnosticRecord): DevToolsCoreState;
     removeCustomCommand(commandId: string): DevToolsCoreState;
+    removeCustomInspector(inspectorId: string): DevToolsCoreState;
     replaceState(state: DevToolsCoreState): DevToolsCoreState;
     selectComponent(componentId: null | string): DevToolsCoreState;
     selectRoot(rootId: null | string): DevToolsCoreState;
@@ -275,6 +276,13 @@ export function createDevToolsCoreStateStore(
             return update({
                 commands: state.commands.filter(
                     (command) => command.id !== commandId
+                )
+            });
+        },
+        removeCustomInspector(inspectorId) {
+            return update({
+                customInspectors: state.customInspectors.filter(
+                    (inspector) => inspector.id !== inspectorId
                 )
             });
         },
