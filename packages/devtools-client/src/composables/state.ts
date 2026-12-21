@@ -32,6 +32,7 @@ export interface DevtoolsClientState {
 }
 
 export const clientStateKey = '__REACT_DEVTOOLS_CLIENT_STATE__';
+export const clientStateMessage = 'react-devtools:client-state';
 
 /** Port of `clientStateFactory()`. */
 export function clientStateFactory(): DevtoolsClientState {
@@ -77,9 +78,32 @@ function read(): DevtoolsClientState {
 
 let current: DevtoolsClientState = read();
 const listeners = new Set<() => void>();
+notifyParentOfClientState(current);
+
+/**
+ * Port of the `update-client-state` RPC: the overlay that hosts this client in
+ * an iframe mirrors the settings it needs (panel behaviour, motion).
+ */
+export function notifyParentOfClientState(state: DevtoolsClientState) {
+    if (typeof window === 'undefined' || window.parent === window) return;
+    window.parent.postMessage(
+        {
+            state: {
+                interactionCloseOnOutsideClick:
+                    state.interactionCloseOnOutsideClick,
+                minimizePanelInteractive: state.minimizePanelInteractive,
+                reduceMotion: state.reduceMotion,
+                showPanel: state.showPanel
+            },
+            type: clientStateMessage
+        },
+        '*'
+    );
+}
 
 function commit(next: DevtoolsClientState) {
     current = next;
+    notifyParentOfClientState(next);
     try {
         globalThis.localStorage?.setItem(clientStateKey, JSON.stringify(next));
     } catch {

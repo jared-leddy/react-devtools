@@ -43,6 +43,11 @@ function reactName(rel) {
 
 /** Vue files whose React counterpart lives under a different name. */
 const targetOverrides = {
+    'overlay/src/composables/iframe.ts':
+        'packages/devtools-overlay/src/iframeTransport.ts',
+    'overlay/src/constants/index.ts':
+        'packages/devtools-overlay/src/constants.ts',
+    'overlay/src/utils/index.ts': 'packages/devtools-overlay/src/utils.ts',
     'applet/src/modules/router/index.vue':
         'packages/devtools-client/src/applet/modules/router/RouterPanel.tsx',
     'applet/src/modules/router/components/routes/Index.vue':
@@ -102,10 +107,23 @@ const targetOverrides = {
         'packages/devtools-client/src/applet/components/RenderCode.tsx'
 };
 /** Rows whose existing target is the old hand-made file, not a port. */
-const notStarted = new Set(['overlay/src/App.vue']);
+const notStarted = new Set();
 const composableNote =
     'refs become React state; provide/inject becomes a Provider component (.tsx)';
 const deviations = {
+    'overlay/src/App.vue':
+        'same floating panel, glow, drag-to-dock and hide-on-inactive; the React logo and blue replace the Vue ones; the element picker, page backend and session relay are React-specific and stay; the panel hides while the picker is active and returns after (as the Vue inspector does); an extra "open in separate window" button shows while the panel is open; no `__TOGGLE_OVERLAY__` global and no `toggle-panel` RPC; the safe-area margins are fixed at 10px',
+    'overlay/src/components/FrameBox.vue':
+        'same resize handles and size limits; no xs/fullscreen view modes (Vue never switches away from default); settings arrive by postMessage instead of the `update-client-state` RPC',
+    'overlay/src/composables/state.ts':
+        'localStorage key `__react-devtools-frame-state__`; a small external store replaces `useLocalStorage`',
+    'overlay/src/composables/position.ts':
+        'no device safe-area margins (fixed 10px)',
+    'overlay/src/composables/panel.ts':
+        'the shortcut is a prop on the overlay (default alt+shift+D)',
+    'overlay/src/composables/iframe.ts':
+        'the lazy iframe controller and RPC transport live in iframeTransport.ts (React-specific: session relay)',
+    'overlay/src/composables/index.ts': 'also exports the colour-mode hook',
     'client/src/pages/router.vue':
         'the Router tab reads the registered `router-inspector` from the session instead of the vue-router inspector found through `useCustomInspector`; without one the page says so',
     'applet/src/modules/router/index.vue':
@@ -210,7 +228,7 @@ const deviations = {
     'applet/src/composables/component-highlight.ts':
         'debounced with a timer; calls session highlight/clear',
     'client/src/App.vue':
-        'named ShellApp; it is the only client shell (the legacy App was deleted). Unported pages show a placeholder. No RPC to the overlay (panel toggle, client-detected) yet',
+        'named ShellApp; it is the only client shell (the legacy App was deleted). The client posts its panel settings to the overlay with `postMessage` (`react-devtools:client-state`); no panel-toggle or client-detected RPC yet',
     'client/src/components/common/SideNav.vue':
         'no `toggleDevtoolsClientVisible` event (no overlay RPC yet); dropdown dismissal is handled by the popper',
     'client/src/components/common/DockingPanel.vue':

@@ -1,10 +1,43 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import React from 'react';
 import { DevtoolsOverlay, resolveDefaultInspectTarget } from '../src/App';
+import {
+    getFrameState,
+    resetFrameState,
+    updateFrameState
+} from '../src/composables/state';
 import { createInitialDevToolsCoreState } from '../../devtools-core/src/state';
 import type { DevToolsSession } from '@devtools/core/browser';
+
+function rect(init: Partial<DOMRect> = {}): DOMRect {
+    return {
+        bottom: 70,
+        height: 40,
+        left: 10,
+        right: 110,
+        top: 30,
+        width: 100,
+        x: 10,
+        y: 30,
+        toJSON() {
+            return {};
+        },
+        ...init
+    };
+}
+
+const entry = () =>
+    screen.getByRole('button', { name: 'Toggle devtools panel' });
+const inspector = () =>
+    screen.getByRole('button', { name: 'Toggle component inspector' });
+
+beforeEach(() => {
+    window.localStorage.clear();
+    resetFrameState();
+});
+
+afterEach(() => {
+    jest.useRealTimers();
+});
 
 describe('DevtoolsOverlay', () => {
     it('bridges a supplied host session to its iframe and releases only the relay', async () => {
@@ -56,348 +89,265 @@ describe('DevtoolsOverlay', () => {
         expect(listeners.size).toBe(0);
         expect(session.dispose).not.toHaveBeenCalled();
     });
-    afterEach(() => {
-        window.localStorage.clear();
-        jest.useRealTimers();
-    });
 
-    it('renders a fixed-position toggle button', () => {
+    it('renders the floating panel with the logo and inspector buttons', () => {
         render(<DevtoolsOverlay />);
-
-        const overlay = screen.getByTestId('react-devtools-overlay');
-        const button = screen.getByRole('button', {
-            name: 'Toggle React DevTools panel'
-        });
-
-        expect(overlay).toBeInTheDocument();
-        expect(button).toHaveAttribute('aria-pressed', 'false');
-        expect(button).toHaveClass('react-devtools-overlay__toggle');
-    });
-
-    it('toggles the open state and reports changes when clicked', () => {
-        const onToggle = jest.fn();
-        render(<DevtoolsOverlay onToggle={onToggle} />);
-
-        const button = screen.getByRole('button', {
-            name: 'Toggle React DevTools panel'
-        });
-
-        fireEvent.click(button);
-
-        expect(button).toHaveAttribute('aria-pressed', 'true');
-        expect(screen.getByTestId('react-devtools-overlay')).toHaveAttribute(
-            'data-open',
-            'true'
-        );
-        expect(onToggle).toHaveBeenCalledWith(true);
-
-        fireEvent.click(button);
-
-        expect(button).toHaveAttribute('aria-pressed', 'false');
-        expect(onToggle).toHaveBeenLastCalledWith(false);
-    });
-
-    it('creates one iframe lazily and reuses it across toggle clicks', () => {
-        render(<DevtoolsOverlay clientUrl="/client/" />);
-
-        const button = screen.getByRole('button', {
-            name: 'Toggle React DevTools panel'
-        });
-
-        expect(document.querySelectorAll('iframe')).toHaveLength(0);
-
-        fireEvent.click(button);
-
-        const iframe = document.querySelector('iframe');
-
-        expect(document.querySelectorAll('iframe')).toHaveLength(1);
-        expect(iframe).toHaveAttribute(
-            'src',
-            expect.stringContaining('/client/?__devtools_session=iframe')
-        );
-        expect(iframe).not.toHaveAttribute('hidden');
-
-        fireEvent.click(button);
-
-        expect(document.querySelectorAll('iframe')).toHaveLength(1);
-        expect(document.querySelector('iframe')).toBe(iframe);
-        expect(iframe).toHaveAttribute('hidden');
-
-        fireEvent.click(button);
-
-        expect(document.querySelectorAll('iframe')).toHaveLength(1);
-        expect(document.querySelector('iframe')).toBe(iframe);
-        expect(iframe).not.toHaveAttribute('hidden');
-    });
-
-    it('keeps the iframe mounted immediately when configured', () => {
-        render(<DevtoolsOverlay clientUrl="/client/" keepMounted />);
-
-        const iframe = document.querySelector('iframe');
-
-        expect(iframe).toHaveAttribute(
-            'src',
-            expect.stringContaining('/client/?__devtools_session=iframe')
-        );
-        expect(iframe).toHaveAttribute('hidden');
-    });
-
-    it('persists open, docking, and reduce-motion preferences', () => {
-        const storageKey = 'overlay-test-preferences';
-        render(
-            <DevtoolsOverlay defaultOpen reduceMotion storageKey={storageKey} />
-        );
-
-        fireEvent.click(
-            screen.getByRole('button', {
-                name: 'Dock React DevTools to right'
-            })
-        );
-
-        expect(screen.getByTestId('react-devtools-overlay')).toHaveAttribute(
-            'data-dock',
-            'right'
-        );
-        expect(screen.getByTestId('react-devtools-overlay')).toHaveAttribute(
-            'data-reduce-motion',
-            'true'
-        );
+        const anchor = screen.getByTestId('react-devtools-overlay');
+        expect(anchor).toHaveClass('react-devtools__anchor');
+        expect(anchor).toHaveAttribute('data-react-devtools-overlay', 'true');
+        expect(entry()).toHaveAttribute('title', 'Toggle React DevTools');
+        expect(inspector()).toHaveAttribute('aria-pressed', 'false');
         expect(
-            JSON.parse(window.localStorage.getItem(storageKey) ?? '{}')
-        ).toMatchObject({
-            dock: 'right',
-            open: true,
-            reduceMotion: true
-        });
-    });
-
-    it('supports panel minimize, restore, close, and separate-window controls', () => {
-        render(
-            <DevtoolsOverlay
-                clientUrl="/client/?tab=components"
-                defaultOpen
-                separateWindowUrl="/client/?separate=true"
-            />
-        );
-
-        expect(
-            screen.getByRole('link', {
+            screen.queryByRole('link', {
                 name: 'Open React DevTools in separate window'
             })
-        ).toHaveAttribute(
-            'href',
-            expect.stringContaining(
-                '/client/?separate=true&__devtools_session=broadcast-channel&__devtools_channel='
-            )
-        );
-
-        fireEvent.click(
-            screen.getByRole('button', {
-                name: 'Minimize React DevTools panel'
-            })
-        );
-
-        expect(screen.getByTestId('react-devtools-overlay')).toHaveAttribute(
-            'data-minimized',
-            'true'
-        );
-
-        fireEvent.click(
-            screen.getByRole('button', {
-                name: 'Restore React DevTools panel'
-            })
-        );
-
-        expect(screen.getByTestId('react-devtools-overlay')).toHaveAttribute(
-            'data-minimized',
-            'false'
-        );
-
-        fireEvent.click(
-            screen.getByRole('button', {
-                name: 'Close React DevTools panel'
-            })
-        );
-
-        expect(screen.getByTestId('react-devtools-overlay')).toHaveAttribute(
-            'data-open',
-            'false'
-        );
+        ).toBeNull();
     });
 
-    it('honors minimize delay and keyboard toggle shortcut', () => {
-        jest.useFakeTimers();
-        render(<DevtoolsOverlay minimizeDelay={250} />);
+    it('toggles the panel, reports it, and creates the iframe once', () => {
+        const onToggle = jest.fn();
+        render(<DevtoolsOverlay clientUrl="/client/" onToggle={onToggle} />);
+        expect(document.querySelector('iframe')).toBeNull();
+        fireEvent.click(entry());
+        const iframe = document.querySelector('iframe')!;
+        expect(iframe.src).toContain('/client/');
+        expect(onToggle).toHaveBeenLastCalledWith(true);
+        expect(getFrameState().open).toBe(true);
+        fireEvent.click(entry());
+        expect(onToggle).toHaveBeenLastCalledWith(false);
+        fireEvent.click(entry());
+        expect(document.querySelectorAll('iframe')).toHaveLength(1);
+        expect(document.querySelector('iframe')).toBe(iframe);
+    });
 
-        fireEvent.keyDown(window, {
-            altKey: true,
-            key: 'd',
-            shiftKey: true
+    it('keeps the iframe mounted when configured', () => {
+        render(<DevtoolsOverlay keepMounted />);
+        expect(document.querySelector('iframe')).not.toBeNull();
+        expect(getFrameState().open).toBe(false);
+    });
+
+    it('persists the frame state and offers the separate window', () => {
+        render(<DevtoolsOverlay clientUrl="/client/" defaultOpen />);
+        expect(
+            JSON.parse(
+                window.localStorage.getItem('__react-devtools-frame-state__')!
+            ).open
+        ).toBe(true);
+        const link = screen.getByRole('link', {
+            name: 'Open React DevTools in separate window'
         });
-
-        expect(screen.getByTestId('react-devtools-overlay')).toHaveAttribute(
-            'data-open',
-            'true'
+        expect(link.getAttribute('href')).toContain(
+            '__devtools_session=broadcast-channel'
         );
+        expect(link.getAttribute('href')).toContain('__devtools_channel=');
+    });
 
-        fireEvent.click(
-            screen.getByRole('button', {
-                name: 'Minimize React DevTools panel'
-            })
-        );
+    it('toggles with the keyboard shortcut', () => {
+        render(<DevtoolsOverlay />);
+        fireEvent.keyDown(window, { altKey: true, key: 'D', shiftKey: true });
+        expect(getFrameState().open).toBe(true);
+        fireEvent.keyDown(window, { altKey: true, key: 'D', shiftKey: true });
+        expect(getFrameState().open).toBe(false);
+        fireEvent.keyDown(window, { key: 'D' });
+        expect(getFrameState().open).toBe(false);
+    });
 
-        expect(screen.getByTestId('react-devtools-overlay')).toHaveAttribute(
-            'data-minimized',
-            'false'
-        );
-
+    it('applies settings sent by the client iframe', () => {
+        render(<DevtoolsOverlay defaultOpen />);
+        const iframe = document.querySelector('iframe')!;
+        const message = {
+            state: {
+                interactionCloseOnOutsideClick: true,
+                minimizePanelInteractive: 0,
+                reduceMotion: true,
+                showPanel: false
+            },
+            type: 'react-devtools:client-state'
+        };
         act(() => {
-            jest.advanceTimersByTime(250);
+            window.dispatchEvent(
+                new MessageEvent('message', {
+                    data: message,
+                    source: window
+                })
+            );
         });
-
-        expect(screen.getByTestId('react-devtools-overlay')).toHaveAttribute(
-            'data-minimized',
-            'true'
+        expect(getFrameState().reduceMotion).toBe(false);
+        act(() => {
+            window.dispatchEvent(
+                new MessageEvent('message', {
+                    data: message,
+                    source: iframe.contentWindow
+                })
+            );
+        });
+        expect(getFrameState()).toMatchObject({
+            closeOnOutsideClick: true,
+            minimizePanelInactive: 0,
+            preferShowFloatingPanel: false,
+            reduceMotion: true
+        });
+        expect(screen.getByTestId('react-devtools-overlay')).toHaveClass(
+            'reduce-motion',
+            'react-devtools__anchor--hide'
+        );
+        expect(screen.getByTestId('react-devtools-overlay').style.display).toBe(
+            ''
+        );
+        fireEvent.click(entry());
+        expect(screen.getByTestId('react-devtools-overlay').style.display).toBe(
+            'none'
         );
     });
 
-    it('closes on outside click when configured without blocking closed app clicks', () => {
-        const appClick = jest.fn();
-        const target = document.createElement('button');
-        target.addEventListener('click', appClick);
-        document.body.appendChild(target);
-
-        render(<DevtoolsOverlay closeOnOutsideClick defaultOpen />);
-
-        fireEvent.pointerDown(target);
-
-        expect(screen.getByTestId('react-devtools-overlay')).toHaveAttribute(
-            'data-open',
-            'false'
-        );
-
-        fireEvent.click(target);
-        expect(appClick).toHaveBeenCalledTimes(1);
+    it('closes on an outside click only when the client asks for it', () => {
+        render(<DevtoolsOverlay defaultOpen />);
+        fireEvent.mouseDown(document.body);
+        expect(getFrameState().open).toBe(true);
+        act(() => {
+            window.dispatchEvent(
+                new MessageEvent('message', {
+                    data: {
+                        state: { interactionCloseOnOutsideClick: true },
+                        type: 'react-devtools:client-state'
+                    },
+                    source: document.querySelector('iframe')!.contentWindow
+                })
+            );
+        });
+        fireEvent.mouseDown(entry());
+        expect(getFrameState().open).toBe(true);
+        fireEvent.mouseDown(document.body);
+        expect(getFrameState().open).toBe(false);
     });
 
-    it('drags and resizes the floating panel', () => {
-        const storageKey = 'overlay-drag-resize';
-        render(
-            <DevtoolsOverlay
-                defaultBounds={{
-                    height: 400,
-                    left: 100,
-                    top: 100,
-                    width: 360
-                }}
-                defaultOpen
-                storageKey={storageKey}
-            />
-        );
-
-        fireEvent(
-            screen.getByText('React DevTools').closest('div') as Element,
-            createPointerMouseEvent('pointerdown', {
-                clientX: 100,
-                clientY: 100
-            })
-        );
+    it('docks to the side the panel is dragged to', () => {
+        Object.defineProperty(window, 'PointerEvent', {
+            configurable: true,
+            value: MouseEvent
+        });
+        render(<DevtoolsOverlay defaultOpen />);
+        const panel = document.querySelector('.react-devtools__panel')!;
+        panel.getBoundingClientRect = () =>
+            rect({ height: 30, left: 0, top: 0, width: 60 });
+        fireEvent.pointerDown(panel, { clientX: 30, clientY: 15 });
         fireEvent(
             window,
-            createPointerMouseEvent('pointermove', {
-                clientX: 130,
-                clientY: 140
-            })
+            new MouseEvent('pointermove', { clientX: 1020, clientY: 380 })
         );
-        fireEvent(window, createPointerMouseEvent('pointerup'));
-
-        expect(
-            JSON.parse(window.localStorage.getItem(storageKey) ?? '{}')
-        ).toMatchObject({
-            bounds: {
-                left: 130,
-                top: 140
-            }
-        });
-
-        fireEvent(
-            screen.getByRole('separator', {
-                name: 'Resize React DevTools panel'
-            }),
-            createPointerMouseEvent('pointerdown', {
-                clientX: 0,
-                clientY: 0
-            })
-        );
+        expect(getFrameState().position).toBe('right');
         fireEvent(
             window,
-            createPointerMouseEvent('pointermove', {
-                clientX: 50,
-                clientY: 60
-            })
+            new MouseEvent('pointermove', { clientX: 4, clientY: 380 })
         );
-        fireEvent(window, createPointerMouseEvent('pointerup'));
-
-        expect(
-            JSON.parse(window.localStorage.getItem(storageKey) ?? '{}')
-        ).toMatchObject({
-            bounds: {
-                height: 460,
-                width: 410
-            }
-        });
+        expect(getFrameState().position).toBe('left');
+        fireEvent(
+            window,
+            new MouseEvent('pointermove', { clientX: 500, clientY: 4 })
+        );
+        expect(getFrameState().position).toBe('top');
+        expect(getFrameState().left).toBe(50);
+        fireEvent(
+            window,
+            new MouseEvent('pointermove', { clientX: 500, clientY: 760 })
+        );
+        expect(getFrameState().position).toBe('bottom');
+        fireEvent(window, new MouseEvent('pointerup'));
+        fireEvent(
+            window,
+            new MouseEvent('pointermove', { clientX: 10, clientY: 10 })
+        );
+        expect(getFrameState().position).toBe('bottom');
+        expect(screen.getByTestId('react-devtools-overlay')).toHaveClass(
+            'react-devtools__anchor'
+        );
     });
 
-    it('keeps the overlay fixed to the viewport corner', () => {
-        const styles = readFileSync(
-            join(process.cwd(), 'src/style.css'),
-            'utf8'
+    it('lays out vertically on the side edges and hides when minimized', () => {
+        updateFrameState({ minimizePanelInactive: 0, position: 'right' });
+        render(<DevtoolsOverlay />);
+        const anchor = screen.getByTestId('react-devtools-overlay');
+        expect(anchor).toHaveClass(
+            'react-devtools__anchor--vertical',
+            'react-devtools__anchor--hide'
         );
+        const panel = document.querySelector<HTMLElement>(
+            '.react-devtools__panel'
+        )!;
+        expect(panel.style.transform).toContain('rotate(90deg)');
+        expect(panel.style.borderTopLeftRadius).toBe('0');
+        act(() => updateFrameState({ position: 'bottom' }));
+        expect(panel.style.borderBottomLeftRadius).toBe('0');
+        act(() => updateFrameState({ position: 'top', top: 10 }));
+        expect(panel.style.transform).toContain('translate(-50%');
+    });
 
-        expect(styles).toContain('position: fixed');
-        expect(styles).toContain('right: 20px');
-        expect(styles).toContain('bottom: 20px');
-        expect(styles).toContain('z-index: 2147483645');
+    it('resizes the frame from its handles', () => {
+        render(<DevtoolsOverlay defaultOpen />);
+        const iframe = document.querySelector('iframe')!;
+        iframe.getBoundingClientRect = () =>
+            rect({ bottom: 700, left: 100, right: 900, top: 300 });
+        const handle = (name: string) =>
+            document.querySelector<HTMLElement>(`[data-resize="${name}"]`)!;
+        expect(handle('bottom').style.display).toBe('none');
+        fireEvent.mouseDown(handle('top'));
+        fireEvent.mouseMove(window, { clientY: 400 });
+        expect(getFrameState().height).toBeCloseTo(
+            (300 / window.innerHeight) * 100
+        );
+        fireEvent.mouseUp(window);
+        fireEvent.mouseDown(handle('left-top'));
+        fireEvent.mouseMove(window, { clientX: 300, clientY: 100 });
+        expect(getFrameState().width).toBeCloseTo(
+            (600 / window.innerWidth) * 100
+        );
+        fireEvent.mouseLeave(window);
+        fireEvent.mouseDown(handle('right-top'));
+        fireEvent.mouseMove(window, { clientX: 700, clientY: 100 });
+        expect(getFrameState().width).toBeCloseTo(
+            (600 / window.innerWidth) * 100
+        );
+        fireEvent.mouseUp(window);
+        fireEvent.mouseDown(handle('bottom-left'));
+        fireEvent.mouseUp(window);
+        fireEvent.mouseMove(window, { clientX: 1, clientY: 1 });
+        fireEvent.mouseDown(handle('bottom-right'));
+        fireEvent.mouseMove(window, { clientX: 500, clientY: 500 });
+        expect(getFrameState().height).toBeCloseTo(
+            (200 / window.innerHeight) * 100
+        );
+        fireEvent.mouseUp(window);
+    });
+
+    it('hides the panel while the picker is active and restores it after', () => {
+        render(<DevtoolsOverlay defaultOpen onInspectTarget={jest.fn()} />);
+        expect(getFrameState().open).toBe(true);
+        fireEvent.click(inspector());
+        expect(getFrameState().open).toBe(false);
+        expect(inspector()).toHaveAttribute('aria-pressed', 'true');
+        fireEvent.click(entry());
+        expect(inspector()).toHaveAttribute('aria-pressed', 'false');
+        expect(getFrameState().open).toBe(true);
     });
 
     it('draws a hover overlay and selects an inspected target on click', () => {
         const onInspectTarget = jest.fn();
         const target = document.createElement('button');
-
         target.setAttribute('data-react-devtools-component-id', 'component:1');
         target.setAttribute('data-react-devtools-root-id', 'root:1');
         target.setAttribute('data-react-devtools-source', '/src/App.tsx:4:12');
-        target.getBoundingClientRect = jest.fn(() => ({
-            bottom: 70,
-            height: 40,
-            left: 10,
-            right: 110,
-            top: 30,
-            width: 100,
-            x: 10,
-            y: 30,
-            toJSON() {
-                return {};
-            }
-        }));
+        target.getBoundingClientRect = jest.fn(() => rect());
         document.body.appendChild(target);
-
         render(<DevtoolsOverlay onInspectTarget={onInspectTarget} />);
-
-        fireEvent.click(
-            screen.getByRole('button', { name: 'Toggle inspect mode' })
-        );
+        fireEvent.click(inspector());
         fireEvent.pointerMove(target);
-
         expect(screen.getByTestId('react-devtools-inspect-box')).toHaveStyle({
             height: '40px',
             left: '10px',
             top: '30px',
             width: '100px'
         });
-
         fireEvent.click(target);
-
         expect(onInspectTarget).toHaveBeenCalledWith(
             expect.objectContaining({
                 componentId: 'component:1',
@@ -412,9 +362,7 @@ describe('DevtoolsOverlay', () => {
         expect(
             screen.queryByTestId('react-devtools-inspect-box')
         ).not.toBeInTheDocument();
-        expect(
-            screen.getByRole('button', { name: 'Toggle inspect mode' })
-        ).toHaveAttribute('aria-pressed', 'false');
+        expect(inspector()).toHaveAttribute('aria-pressed', 'false');
     });
 
     it('exits inspect mode on Escape and does not swallow later app clicks', () => {
@@ -423,19 +371,11 @@ describe('DevtoolsOverlay', () => {
         target.setAttribute('data-react-devtools-component-id', 'component:1');
         target.addEventListener('click', appClick);
         document.body.appendChild(target);
-
-        render(<DevtoolsOverlay />);
-
-        const inspectButton = screen.getByRole('button', {
-            name: 'Toggle inspect mode'
-        });
-
-        fireEvent.click(inspectButton);
-        expect(inspectButton).toHaveAttribute('aria-pressed', 'true');
-
+        render(<DevtoolsOverlay onInspectTarget={jest.fn()} />);
+        fireEvent.click(inspector());
+        expect(inspector()).toHaveAttribute('aria-pressed', 'true');
         fireEvent.keyDown(window, { key: 'Escape' });
-        expect(inspectButton).toHaveAttribute('aria-pressed', 'false');
-
+        expect(inspector()).toHaveAttribute('aria-pressed', 'false');
         fireEvent.click(target);
         expect(appClick).toHaveBeenCalledTimes(1);
     });
@@ -446,34 +386,22 @@ describe('DevtoolsOverlay', () => {
         const target = document.createElement('button');
         target.addEventListener('click', appClick);
         document.body.appendChild(target);
-
         render(<DevtoolsOverlay onInspectTarget={onInspectTarget} />);
-
-        const inspectButton = screen.getByRole('button', {
-            name: 'Toggle inspect mode'
-        });
-
-        fireEvent.click(inspectButton);
-        fireEvent.pointerMove(inspectButton);
-        fireEvent.click(inspectButton);
+        fireEvent.click(inspector());
+        fireEvent.pointerMove(inspector());
+        fireEvent.click(inspector());
         fireEvent.click(target);
-
         expect(onInspectTarget).not.toHaveBeenCalled();
         expect(appClick).toHaveBeenCalledTimes(1);
     });
 
     it('clears inspect mode when the window loses focus', () => {
-        render(<DevtoolsOverlay defaultInspecting />);
-
-        const inspectButton = screen.getByRole('button', {
-            name: 'Toggle inspect mode'
-        });
-
-        expect(inspectButton).toHaveAttribute('aria-pressed', 'true');
-
+        render(
+            <DevtoolsOverlay defaultInspecting onInspectTarget={jest.fn()} />
+        );
+        expect(inspector()).toHaveAttribute('aria-pressed', 'true');
         fireEvent.blur(window);
-
-        expect(inspectButton).toHaveAttribute('aria-pressed', 'false');
+        expect(inspector()).toHaveAttribute('aria-pressed', 'false');
     });
 
     it('keeps inspecting when an element loses focus before selecting a page target', () => {
@@ -490,18 +418,15 @@ describe('DevtoolsOverlay', () => {
                 onInspectTarget={onInspectTarget}
             />
         );
-        const inspectButton = screen.getByRole('button', {
-            name: 'Toggle inspect mode'
-        });
-        fireEvent.blur(inspectButton);
-        expect(inspectButton).toHaveAttribute('aria-pressed', 'true');
+        fireEvent.blur(inspector());
+        expect(inspector()).toHaveAttribute('aria-pressed', 'true');
         fireEvent.click(target);
         expect(onInspectTarget).toHaveBeenCalledWith(
             expect.objectContaining({
                 componentId: 'component:blur-regression'
             })
         );
-        expect(inspectButton).toHaveAttribute('aria-pressed', 'false');
+        expect(inspector()).toHaveAttribute('aria-pressed', 'false');
     });
 
     it('resolves default inspect targets from component and source metadata', () => {
@@ -549,23 +474,12 @@ describe('DevtoolsOverlay', () => {
     });
 });
 
-function createPointerMouseEvent(
-    type: string,
-    options: MouseEventInit = {}
-): MouseEvent {
-    return new MouseEvent(type, {
-        bubbles: true,
-        cancelable: true,
-        ...options
-    });
-}
-
 it('connects the default toolbar to the page backend and removes its picker on disposal', async () => {
     const { unmount } = render(
         <DevtoolsOverlay defaultOpen clientUrl="/client/" />
     );
     await act(async () => fireEvent.load(document.querySelector('iframe')!));
-    const button = screen.getByRole('button', { name: 'Toggle inspect mode' });
+    const button = inspector();
     await act(async () => fireEvent.click(button));
     expect(
         document.querySelector('[data-react-devtools-picker]')
@@ -575,6 +489,7 @@ it('connects the default toolbar to the page backend and removes its picker on d
     expect(document.querySelector('[data-react-devtools-picker]')).toBeNull();
     await act(async () => fireEvent.click(button));
     fireEvent.keyDown(document, { key: 'Escape' });
+    fireEvent.keyUp(window, { key: 'Escape' });
     expect(button).toHaveAttribute('aria-pressed', 'false');
     await act(async () => fireEvent.click(button));
     unmount();

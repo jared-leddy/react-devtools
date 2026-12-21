@@ -25,7 +25,7 @@ describe('mountDevtoolsOverlay', () => {
         );
         expect(
             screen.getByRole('button', {
-                name: 'Toggle React DevTools panel'
+                name: 'Toggle devtools panel'
             })
         ).toBeInTheDocument();
 
