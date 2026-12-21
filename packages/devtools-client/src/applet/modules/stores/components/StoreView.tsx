@@ -11,6 +11,10 @@ import {
 } from '../../../components/TreeViewer';
 import { RootStateViewer } from '../../../components/state/RootStateViewer';
 import {
+    useCustomInspectorNodeState,
+    useCustomInspectorTree
+} from '../../../composables/custom-inspector-data';
+import {
     ExpandedProvider,
     useToggleExpanded
 } from '../../../composables/toggle-expanded';
@@ -57,9 +61,11 @@ function StoreViewContent({
     const { setExpanded: setExpandedTree } = useToggleExpanded();
     const { setExpanded: setExpandedState } =
         useToggleExpanded('pinia-store-state');
+    const remoteTree = useCustomInspectorTree(inspector);
+    const remoteState = useCustomInspectorNodeState(inspector, selected);
     const fullTree = useMemo(
-        () => toInspectorTreeNodes(inspector.tree ?? []),
-        [inspector.tree]
+        () => toInspectorTreeNodes(remoteTree),
+        [remoteTree]
     );
     const tree = useMemo(
         () => filterTreeNodes(fullTree, filterStoreKey),
@@ -77,8 +83,8 @@ function StoreViewContent({
         setExpandedTree(firstLevels(fullTree));
     }, [fullTree, ids, selected, setExpandedTree]);
     const groups = useMemo(
-        () => toInspectorStateGroups(inspector.state),
-        [inspector.state]
+        () => toInspectorStateGroups(remoteState),
+        [remoteState]
     );
     const groupCount = Object.keys(groups).length;
     useEffect(() => {

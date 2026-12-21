@@ -23,6 +23,8 @@ import type {
     ComponentsResponse,
     CustomInspectorRecord,
     CustomInspectorStateRequest,
+    CustomInspectorEditRequest,
+    CustomInspectorEditResponse,
     CustomInspectorStateResponse,
     CustomInspectorTreeRequest,
     CustomInspectorTreeResponse,
@@ -124,10 +126,13 @@ export interface DevToolsCoreServerFunctions {
     toggleInspectMode: () => DevToolsCoreState;
     sendInspectorState: (
         request: CustomInspectorStateRequest
-    ) => CustomInspectorStateResponse;
+    ) => CustomInspectorStateResponse | Promise<CustomInspectorStateResponse>;
     sendInspectorTree: (
         request: CustomInspectorTreeRequest
-    ) => CustomInspectorTreeResponse;
+    ) => CustomInspectorTreeResponse | Promise<CustomInspectorTreeResponse>;
+    editInspectorState: (
+        request: CustomInspectorEditRequest
+    ) => CustomInspectorEditResponse | Promise<CustomInspectorEditResponse>;
     updateRenderers: (renderers: RendererRecord[]) => DevToolsCoreState;
     updatePerformanceSettings: (
         settings: PerformanceModeSettingsPatch
@@ -401,6 +406,9 @@ export function createDevToolsCoreServerFunctions(
         },
         toggleInspectMode() {
             return store.setInspectMode(!store.getState().inspectMode.enabled);
+        },
+        editInspectorState() {
+            return { error: 'Inspector editing unavailable', ok: false };
         },
         sendInspectorState(request) {
             const inspector = getInspector(store, request.inspectorId);

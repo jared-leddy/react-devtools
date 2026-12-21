@@ -62,6 +62,7 @@ export interface DevToolsCoreStateStore {
     setSettings(settings: SettingsRecord): DevToolsCoreState;
     setTransportStatus(status: TransportStatus): DevToolsCoreState;
     subscribe(listener: DevToolsCoreStateListener): () => void;
+    touchInspectors(): DevToolsCoreState;
     update(patch: DevToolsCoreStatePatch): DevToolsCoreState;
 }
 
@@ -77,6 +78,7 @@ export function createInitialDevToolsCoreState(): DevToolsCoreState {
         graph: [],
         highlightedComponentId: null,
         inspectMode: createDefaultInspectModeState(),
+        inspectorRevision: 0,
         performance: createDefaultPerformanceModeState(),
         renderers: [],
         rootEvents: [],
@@ -280,6 +282,9 @@ export function createDevToolsCoreStateStore(
             state = cloneState(nextState);
 
             return notify(state);
+        },
+        touchInspectors() {
+            return update({ inspectorRevision: state.inspectorRevision + 1 });
         },
         selectComponent(componentId) {
             return update({ selectedComponentId: componentId });

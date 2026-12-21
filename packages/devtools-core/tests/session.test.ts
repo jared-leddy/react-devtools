@@ -7,6 +7,11 @@ import {
 } from '../src/index.js';
 import { DEVTOOLS_PROTOCOL_VERSION } from '../src/session.js';
 import { createRpcServer } from '@devtools/kit';
+import { createDevToolsUpdatePublisher } from '../src/updates.js';
+import type {
+    DevToolsCoreClientFunctions,
+    DevToolsCoreServerFunctions
+} from '../src/index.js';
 import { createDevToolsSessionRelay } from '../src/sessionRelay.js';
 
 function channels(): [RpcChannel, RpcChannel, Set<(data: unknown) => void>] {
@@ -256,6 +261,96 @@ describe('backend-confirmed sessions', () => {
         expect(listeners.size).toBe(0);
         expect(session.getSnapshot().status).toBe('disconnected');
         server.dispose();
+    });
+
+    it('serves inspector reads and edits only once the backend advertises stores', async () => {
+        const [client, backend] = channels();
+        const store = createDevToolsCoreStateStore();
+        const unavailable = createDevToolsSession({ channel: client });
+        const server = createDevToolsCoreServer({ channel: backend, store });
+
+        await unavailable.connect();
+        await expect(
+            unavailable.inspectCustomInspectorTree?.({ inspectorId: 'a' })
+        ).rejects.toThrow('Inspector unavailable');
+        unavailable.dispose();
+        server.dispose();
+
+        const [secondClient, secondBackend] = channels();
+        const updates = createDevToolsUpdatePublisher({
+            store,
+            publish: () => {}
+        });
+        const functions = createDevToolsCoreServerFunctions(
+            store,
+            'stores-backend',
+            updates
+        );
+        const stores = createRpcServer<
+            DevToolsCoreClientFunctions,
+            DevToolsCoreServerFunctions
+        >(
+            {
+                ...functions,
+                editInspectorState: (request) => ({
+                    inspectorId: request.inspectorId,
+                    nodeId: request.nodeId,
+                    ok: true
+                }),
+                handshake: (request) => {
+                    const response = functions.handshake(request);
+
+                    return {
+                        ...response,
+                        capabilities: {
+                            ...response.capabilities,
+                            stores: true
+                        }
+                    };
+                },
+                sendInspectorState: (request) => ({
+                    ...request,
+                    state: { state: [{ key: 'count', value: 1 }] }
+                }),
+                sendInspectorTree: (request) => ({
+                    inspectorId:
+                        request.inspectorId === 'liar'
+                            ? 'other'
+                            : request.inspectorId,
+                    rootNodes: [{ id: 'n', label: 'n' }]
+                })
+            },
+            { channel: secondBackend }
+        );
+        const session = createDevToolsSession({ channel: secondClient });
+
+        await session.connect();
+        await expect(
+            session.inspectCustomInspectorTree?.({ inspectorId: 'a' })
+        ).resolves.toEqual({
+            inspectorId: 'a',
+            rootNodes: [{ id: 'n', label: 'n' }]
+        });
+        await expect(
+            session.inspectCustomInspectorTree?.({ inspectorId: 'liar' })
+        ).rejects.toThrow();
+        await expect(
+            session.inspectCustomInspectorState?.({
+                inspectorId: 'a',
+                nodeId: 'n'
+            })
+        ).resolves.toMatchObject({ nodeId: 'n' });
+        await expect(
+            session.editCustomInspectorState?.({
+                inspectorId: 'a',
+                nodeId: 'n',
+                path: ['state', 0],
+                state: { value: 2 }
+            })
+        ).resolves.toEqual({ inspectorId: 'a', nodeId: 'n', ok: true });
+        session.dispose();
+        stores.dispose();
+        updates.dispose();
     });
 
     it.each(['mismatch', 'rejection', 'missing-capability'])(

@@ -12,6 +12,7 @@ import {
     createInitialDevToolsCoreState,
     type DevToolsCoreStateStore
 } from './state.js';
+import { createInspectorDispatch } from './inspectorDispatch.js';
 import { connectPagePlugins } from './pluginBridge.js';
 import { createDevToolsUpdatePublisher } from './updates.js';
 import { createFiberRootRegistry } from './fiber/record.js';
@@ -268,6 +269,7 @@ function createUserAppServerFunctions(
 
     return {
         ...coreFunctions,
+        ...createInspectorDispatch(store),
         handshake(request) {
             const response = coreFunctions.handshake(request);
             return {
@@ -277,7 +279,8 @@ function createUserAppServerFunctions(
                     components: true,
                     componentState: true,
                     highlight: true,
-                    inspect: true
+                    inspect: true,
+                    stores: true
                 },
                 state: createSessionState(store)
             };
@@ -342,6 +345,7 @@ function createSessionState(store: DevToolsCoreStateStore) {
         roots: state.roots,
         components: state.components.map(projectComponent),
         inspectMode: state.inspectMode,
+        inspectorRevision: state.inspectorRevision,
         highlightedComponentId: state.highlightedComponentId,
         selectedComponentId: state.selectedComponentId,
         selectedRootId: state.selectedRootId,

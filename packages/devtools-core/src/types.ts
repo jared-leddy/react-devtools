@@ -297,6 +297,7 @@ export interface DevToolsCoreState {
     graph: ModuleGraphNode[];
     highlightedComponentId: null | string;
     inspectMode: InspectModeState;
+    inspectorRevision: number;
     performance: PerformanceModeState;
     renderers: RendererRecord[];
     rootEvents: FiberRootEventRecord[];
@@ -423,6 +424,18 @@ export interface CustomInspectorStateResponse {
     nodeId: string;
     state: InspectorState;
 }
+
+export interface CustomInspectorEditRequest {
+    inspectorId: string;
+    nodeId: string;
+    path: Array<number | string>;
+    state: { newKey?: string | null; remove?: boolean; value?: unknown };
+    type?: string;
+}
+
+export type CustomInspectorEditResponse =
+    | { error: string; ok: false }
+    | { inspectorId: string; nodeId: string; ok: true };
 
 export interface AssetsRequest {
     type?: AssetInfo['type'];

@@ -9,6 +9,12 @@ import type {
     ComponentSourceLocation,
     ComponentStateRequest,
     ComponentStateResponse,
+    CustomInspectorEditRequest,
+    CustomInspectorEditResponse,
+    CustomInspectorStateRequest,
+    CustomInspectorStateResponse,
+    CustomInspectorTreeRequest,
+    CustomInspectorTreeResponse,
     DevToolsSessionCapabilities,
     DevToolsSessionStateSnapshot,
     DevToolsSessionUpdate
@@ -35,7 +41,16 @@ export interface DevToolsSession {
     inspectComponent?(
         request: ComponentStateRequest
     ): Promise<ComponentStateResponse | undefined>;
+    editCustomInspectorState?(
+        request: CustomInspectorEditRequest
+    ): Promise<CustomInspectorEditResponse>;
     highlightComponent?(request: HighlightRequest): Promise<void>;
+    inspectCustomInspectorState?(
+        request: CustomInspectorStateRequest
+    ): Promise<CustomInspectorStateResponse | undefined>;
+    inspectCustomInspectorTree?(
+        request: CustomInspectorTreeRequest
+    ): Promise<CustomInspectorTreeResponse | undefined>;
     clearHighlight?(): Promise<void>;
     setInspectMode?(enabled: boolean): Promise<void>;
     scrollToComponent?(request: HighlightRequest): Promise<boolean>;
@@ -333,6 +348,35 @@ export function createDevToolsSession(
         });
     let client = makeClient();
 
+    /**
+     * Runs a page call and drops the answer when the stream changed while it
+     * was in flight, so a stale inspector response never reaches the panel.
+     */
+    const callCurrentStream = async <Result>(
+        call: () => Promise<Result>
+    ): Promise<Result | undefined> => {
+        if (
+            disposed ||
+            snapshot.status !== 'connected' ||
+            !snapshot.capabilities?.stores
+        )
+            throw new Error('Inspector unavailable');
+        const streamId = snapshot.streamId;
+        const callGeneration = generation;
+        const isCurrent = () =>
+            !disposed &&
+            generation === callGeneration &&
+            snapshot.status === 'connected' &&
+            snapshot.streamId === streamId;
+        try {
+            const result = await call();
+
+            return isCurrent() ? result : undefined;
+        } catch (error) {
+            if (!isCurrent()) return undefined;
+            throw error;
+        }
+    };
     const requireAction = (capability: 'inspect' | 'highlight') => {
         if (
             disposed ||
@@ -358,6 +402,41 @@ export function createDevToolsSession(
         async scrollToComponent(request) {
             requireAction('highlight');
             return client.scrollToComponent(request);
+        },
+        async editCustomInspectorState(request) {
+            const result = await callCurrentStream(() =>
+                client.editInspectorState(request)
+            );
+
+            return (
+                result ?? {
+                    error: 'Session changed during the edit',
+                    ok: false
+                }
+            );
+        },
+        inspectCustomInspectorState(request) {
+            return callCurrentStream(async () => {
+                const response = await client.sendInspectorState(request);
+
+                if (
+                    response.inspectorId !== request.inspectorId ||
+                    response.nodeId !== request.nodeId
+                )
+                    throw new Error('Invalid inspector state response');
+
+                return response;
+            });
+        },
+        inspectCustomInspectorTree(request) {
+            return callCurrentStream(async () => {
+                const response = await client.sendInspectorTree(request);
+
+                if (response.inspectorId !== request.inspectorId)
+                    throw new Error('Invalid inspector tree response');
+
+                return response;
+            });
         },
         async inspectComponent(request) {
             if (

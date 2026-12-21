@@ -274,9 +274,17 @@ export class DevToolsPluginAPI {
     async editInspectorState(
         payload: EditInspectorStateRequest
     ): Promise<void> {
-        await this.editInspectorStateHandlers.get(payload.inspectorId)?.(
-            payload
+        const handler = this.editInspectorStateHandlers.get(
+            payload.inspectorId
         );
+
+        if (!handler) {
+            throw new Error(
+                `Inspector ${payload.inspectorId} does not accept edits`
+            );
+        }
+
+        await handler(payload);
         emitContextHook(
             this.context,
             ReactDevToolsContextHookKeys.EDIT_STATE_REQUEST,
@@ -492,7 +500,13 @@ export async function editCustomInspectorState(
         return;
     }
 
-    await getParentDevToolsPluginBridge()?.editCustomInspectorState(payload);
+    const parentBridge = getParentDevToolsPluginBridge();
+
+    if (!parentBridge) {
+        throw new Error(`Unknown inspector ${payload.inspectorId}`);
+    }
+
+    await parentBridge.editCustomInspectorState(payload);
 }
 
 export function registerDevToolsPluginContext(

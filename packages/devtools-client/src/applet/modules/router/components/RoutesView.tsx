@@ -9,6 +9,10 @@ import {
     TreeViewer,
     type ComponentTreeNode
 } from '../../../components/TreeViewer';
+import {
+    useCustomInspectorNodeState,
+    useCustomInspectorTree
+} from '../../../composables/custom-inspector-data';
 import { RootStateViewer } from '../../../components/state/RootStateViewer';
 import {
     ExpandedProvider,
@@ -54,9 +58,11 @@ function RoutesViewContent({
     const [debounced, setDebounced] = useState('');
     const { setExpanded: setExpandedTree } = useToggleExpanded();
     const { setExpanded: setExpandedState } = useToggleExpanded('routes-state');
+    const remoteTree = useCustomInspectorTree(inspector);
+    const remoteState = useCustomInspectorNodeState(inspector, selected);
     const fullTree = useMemo(
-        () => toInspectorTreeNodes(inspector.tree ?? []),
-        [inspector.tree]
+        () => toInspectorTreeNodes(remoteTree),
+        [remoteTree]
     );
     const tree = useMemo(
         () => filterTreeNodes(fullTree, debounced.trim().toLowerCase()),
@@ -78,8 +84,8 @@ function RoutesViewContent({
         setExpandedTree(firstLevels(fullTree));
     }, [fullTree, ids, selected, setExpandedTree]);
     const groups = useMemo(
-        () => toInspectorStateGroups(inspector.state),
-        [inspector.state]
+        () => toInspectorStateGroups(remoteState),
+        [remoteState]
     );
     const groupCount = Object.keys(groups).length;
     useEffect(() => {
