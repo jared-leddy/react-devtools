@@ -1,5 +1,6 @@
 import type * as Kit from '@devtools/kit';
 import type { createPageActions as CreatePageActions } from '../src/pageActions.js';
+import { createDevToolsCoreStateStore } from '../src/state.js';
 
 function setup() {
     let loaded:
@@ -15,7 +16,7 @@ function setup() {
                 .requireActual<{ createPageActions: typeof CreatePageActions }>(
                     '../src/pageActions.js'
                 )
-                .createPageActions(),
+                .createPageActions(createDevToolsCoreStateStore()),
             kit
         };
     });

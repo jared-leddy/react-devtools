@@ -435,6 +435,101 @@ describe('shared page backend', () => {
         expect(off).toHaveBeenCalledTimes(8);
         result.dispose?.();
     });
+    describe('timeline recording', () => {
+        async function setup() {
+            jest.useFakeTimers();
+            const target = createMockUserAppWindow();
+            const hook = createMockReactHook();
+            target.__REACT_DEVTOOLS_GLOBAL_HOOK__ = hook;
+            const { createRpcServer } = jest.requireMock('@devtools/kit') as {
+                createRpcServer: jest.Mock;
+            };
+            const result = createPageBackend(
+                target,
+                createExtensionServerChannel()
+            );
+            const functions = createRpcServer.mock.calls.at(-1)![0];
+            const initial = functions.handshake({ clientId: 'panel' });
+            const root = [
+                ...hook.getFiberRoots(1)
+            ][0] as import('../src/index.js').ReactFiberRoot;
+            const state = () => functions.getSessionSnapshot(initial).state;
+
+            return { functions, hook, initial, result, root, state };
+        }
+
+        it('records one event per commit, attributed to its root, and not the post-commit callback', async () => {
+            const { hook, result, root, state } = await setup();
+
+            hook.emit('commit-fiber-root', { rendererID: 1, root });
+            hook.emit('post-commit-fiber-root', { rendererID: 1, root });
+            hook.emit('commit-fiber-root', { rendererID: 1, root });
+            hook.emit('post-commit-fiber-root', { rendererID: 1, root });
+            jest.advanceTimersByTime(100);
+
+            const events = state().timelineEvents;
+            expect(events).toHaveLength(2);
+            expect(events[0]).toMatchObject({
+                layerId: 'react-commits',
+                subtitle: 'react-root:1',
+                title: 'Commit'
+            });
+            expect(events[0].data).toMatchObject({
+                rendererId: 1,
+                rootId: 'react-root:1'
+            });
+            expect(state().timelineLayers).toContainEqual(
+                expect.objectContaining({ id: 'react-commits' })
+            );
+            result.dispose?.();
+        });
+
+        it('reports a render duration only when React measured one', async () => {
+            const { hook, result, root, state } = await setup();
+
+            hook.emit('commit-fiber-root', { rendererID: 1, root });
+            (root.current as { actualDuration?: number }).actualDuration = 0;
+            hook.emit('commit-fiber-root', { rendererID: 1, root });
+            (root.current as { actualDuration?: number }).actualDuration =
+                1.2345;
+            hook.emit('commit-fiber-root', { rendererID: 1, root });
+            jest.advanceTimersByTime(100);
+
+            const data = state().timelineEvents.map(
+                (event: { data: Record<string, unknown> }) => event.data
+            );
+            expect(data[0]).not.toHaveProperty('renderDurationMs');
+            expect(data[1]).not.toHaveProperty('renderDurationMs');
+            expect(data[2].renderDurationMs).toBe(1.23);
+            result.dispose?.();
+        });
+
+        it('pauses, resumes and clears through the panel API, and refuses bad input', async () => {
+            const { functions, hook, result, root, state } = await setup();
+
+            hook.emit('commit-fiber-root', { rendererID: 1, root });
+            expect(await functions.setTimelineRecording(false)).toEqual({
+                ok: true
+            });
+            hook.emit('commit-fiber-root', { rendererID: 1, root });
+            jest.advanceTimersByTime(100);
+            expect(state().timelineRecording).toBe(false);
+            expect(state().timelineEvents).toHaveLength(1);
+
+            await functions.setTimelineRecording(true);
+            hook.emit('commit-fiber-root', { rendererID: 1, root });
+            jest.advanceTimersByTime(100);
+            expect(state().timelineEvents).toHaveLength(2);
+
+            expect(await functions.clearTimeline()).toEqual({ ok: true });
+            expect(state().timelineEvents).toEqual([]);
+            expect(await functions.setTimelineRecording('yes')).toMatchObject({
+                ok: false
+            });
+            result.dispose?.();
+        });
+    });
+
     it('keeps a root when a child unmounts and removes it only for an actual root unmount', async () => {
         jest.useFakeTimers();
         const target = createMockUserAppWindow();

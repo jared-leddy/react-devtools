@@ -49,6 +49,8 @@ export interface DevToolsSession {
     highlightComponent?(request: HighlightRequest): Promise<void>;
     navigateApp?(request: NavigateAppRequest): Promise<PageActionResponse>;
     runCommand?(commandId: string): Promise<PageActionResponse>;
+    clearTimeline?(): Promise<PageActionResponse>;
+    setTimelineRecording?(enabled: boolean): Promise<PageActionResponse>;
     inspectCustomInspectorState?(
         request: CustomInspectorStateRequest
     ): Promise<CustomInspectorStateResponse | undefined>;
@@ -434,6 +436,9 @@ export function createDevToolsSession(
             callPageAction(() => client.navigateApp(request)),
         runCommand: (commandId) =>
             callPageAction(() => client.runCommand(commandId)),
+        clearTimeline: () => callPageAction(() => client.clearTimeline()),
+        setTimelineRecording: (enabled) =>
+            callPageAction(() => client.setTimelineRecording(enabled)),
         async editCustomInspectorState(request) {
             const result = await callCurrentStream(() =>
                 client.editInspectorState(request)

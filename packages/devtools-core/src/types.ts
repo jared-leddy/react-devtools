@@ -306,8 +306,12 @@ export interface DevToolsCoreState {
     selectedComponentId: null | string;
     selectedRootId: null | string;
     settings: SettingsRecord;
+    /** Events discarded to keep the timeline within its retention limit. */
+    timelineDropped: number;
     timelineEvents: TimelineEventRecord[];
     timelineLayers: TimelineLayerRecord[];
+    /** While false, new timeline events are not kept. */
+    timelineRecording: boolean;
     transportStatus: TransportStatus;
 }
 

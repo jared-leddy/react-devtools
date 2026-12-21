@@ -29,9 +29,14 @@ export type DevToolsCoreStateListener = (
     patch: DevToolsCoreStatePatch
 ) => void;
 
+/** How many timeline events are kept; older ones are dropped and counted. */
+export const TIMELINE_EVENT_LIMIT = 2000;
+
 export interface DevToolsCoreStateStore {
     addTimelineEvent(event: TimelineEventRecord): DevToolsCoreState;
     addTimelineLayer(layer: TimelineLayerRecord): DevToolsCoreState;
+    clearTimeline(): DevToolsCoreState;
+    setTimelineRecording(enabled: boolean): DevToolsCoreState;
     getState(): DevToolsCoreState;
     recordFiberRootEvent(rootEvent: FiberRootEventRecord): DevToolsCoreState;
     recordInspectHover(target: InspectTargetRecord | null): DevToolsCoreState;
@@ -88,8 +93,10 @@ export function createInitialDevToolsCoreState(): DevToolsCoreState {
         selectedComponentId: null,
         selectedRootId: null,
         settings: {},
+        timelineDropped: 0,
         timelineEvents: [],
         timelineLayers: [],
+        timelineRecording: true,
         transportStatus: 'disconnected'
     };
 }
@@ -115,7 +122,20 @@ export function createDevToolsCoreStateStore(
 
     return {
         addTimelineEvent(event) {
-            return update({ timelineEvents: [...state.timelineEvents, event] });
+            if (!state.timelineRecording) return state;
+            const kept = [...state.timelineEvents, event];
+            const overflow = Math.max(0, kept.length - TIMELINE_EVENT_LIMIT);
+
+            return update({
+                timelineDropped: state.timelineDropped + overflow,
+                timelineEvents: overflow ? kept.slice(overflow) : kept
+            });
+        },
+        clearTimeline() {
+            return update({ timelineDropped: 0, timelineEvents: [] });
+        },
+        setTimelineRecording(enabled) {
+            return update({ timelineRecording: enabled });
         },
         addTimelineLayer(layer) {
             return update({

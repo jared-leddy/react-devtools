@@ -1,12 +1,13 @@
 import { navigateRegisteredRouter, runCustomCommand } from '@devtools/kit';
 import type { DevToolsCoreServerFunctions } from './rpc.js';
+import type { DevToolsCoreStateStore } from './state.js';
 import type { PageActionResponse } from './types.js';
 
 const MAX_COMMAND_ID_LENGTH = 512;
 
 type PageActions = Pick<
     DevToolsCoreServerFunctions,
-    'navigateApp' | 'runCommand'
+    'clearTimeline' | 'navigateApp' | 'runCommand' | 'setTimelineRecording'
 >;
 
 /**
@@ -14,8 +15,18 @@ type PageActions = Pick<
  * or a navigation through a registered router adapter. Nothing else is
  * reachable, and each call answers with `{ ok }` or the reason it was refused.
  */
-export function createPageActions(): PageActions {
+export function createPageActions(store: DevToolsCoreStateStore): PageActions {
     return {
+        clearTimeline: () =>
+            respond(() => {
+                store.clearTimeline();
+            }),
+        setTimelineRecording: (enabled) =>
+            respond(() => {
+                if (typeof enabled !== 'boolean')
+                    throw new Error('Invalid recording flag');
+                store.setTimelineRecording(enabled);
+            }),
         navigateApp: (request) =>
             respond(() =>
                 navigateRegisteredRouter({

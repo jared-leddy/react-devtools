@@ -364,6 +364,16 @@ describe('backend-confirmed sessions', () => {
             error: 'Page actions unavailable',
             ok: false
         });
+        await expect(unavailable.clearTimeline?.()).resolves.toEqual({
+            error: 'Page actions unavailable',
+            ok: false
+        });
+        await expect(
+            unavailable.setTimelineRecording?.(false)
+        ).resolves.toEqual({
+            error: 'Page actions unavailable',
+            ok: false
+        });
         unavailable.dispose();
         server.dispose();
 
@@ -394,6 +404,8 @@ describe('backend-confirmed sessions', () => {
                         }
                     };
                 },
+                clearTimeline: () => ({ ok: true }),
+                setTimelineRecording: () => ({ ok: true }),
                 navigateApp: (request) =>
                     request.to.startsWith('/')
                         ? { ok: true }
@@ -416,6 +428,10 @@ describe('backend-confirmed sessions', () => {
         });
         await expect(session.runCommand?.('c')).resolves.toMatchObject({
             ok: false
+        });
+        await expect(session.clearTimeline?.()).resolves.toEqual({ ok: true });
+        await expect(session.setTimelineRecording?.(false)).resolves.toEqual({
+            ok: true
         });
         session.dispose();
         actions.dispose();

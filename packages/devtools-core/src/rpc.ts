@@ -138,6 +138,10 @@ export interface DevToolsCoreServerFunctions {
     runCommand: (
         commandId: string
     ) => PageActionResponse | Promise<PageActionResponse>;
+    clearTimeline: () => PageActionResponse | Promise<PageActionResponse>;
+    setTimelineRecording: (
+        enabled: boolean
+    ) => PageActionResponse | Promise<PageActionResponse>;
     editInspectorState: (
         request: CustomInspectorEditRequest
     ) => CustomInspectorEditResponse | Promise<CustomInspectorEditResponse>;
@@ -424,6 +428,12 @@ export function createDevToolsCoreServerFunctions(
         },
         runCommand() {
             return { error: 'Commands unavailable', ok: false };
+        },
+        clearTimeline() {
+            return { error: 'Timeline unavailable', ok: false };
+        },
+        setTimelineRecording() {
+            return { error: 'Timeline unavailable', ok: false };
         },
         sendInspectorState(request) {
             const inspector = getInspector(store, request.inspectorId);

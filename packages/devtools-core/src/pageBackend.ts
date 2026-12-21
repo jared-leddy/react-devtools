@@ -107,6 +107,11 @@ export function createPageBackend(
     }
 
     const store = createDevToolsCoreStateStore();
+    store.addTimelineLayer({
+        color: '#58c4dc',
+        id: REACT_COMMITS_LAYER_ID,
+        label: 'React commits'
+    });
     const disconnectPlugins = connectPagePlugins(store);
     const registry = createFiberRootRegistry({
         createRootId: (_root, index) => `react-root:${index.toString(36)}`
@@ -271,7 +276,7 @@ function createUserAppServerFunctions(
     return {
         ...coreFunctions,
         ...createInspectorDispatch(store),
-        ...createPageActions(),
+        ...createPageActions(store),
         handshake(request) {
             const response = coreFunctions.handshake(request);
             return {
@@ -347,6 +352,7 @@ function createUserAppServerFunctions(
  */
 export const PAGE_RPC_ALLOWLIST = [
     'clearHighlight',
+    'clearTimeline',
     'disconnectSession',
     'editInspectorState',
     'getComponentState',
@@ -363,6 +369,7 @@ export const PAGE_RPC_ALLOWLIST = [
     'sendInspectorState',
     'sendInspectorTree',
     'setInspectMode',
+    'setTimelineRecording',
     'toggleInspectMode'
 ] as const satisfies ReadonlyArray<keyof DevToolsCoreServerFunctions>;
 
@@ -395,8 +402,10 @@ function createSessionState(store: DevToolsCoreStateStore) {
         customInspectors: state.customInspectors,
         customTabs: state.customTabs,
         routes: state.routes,
+        timelineDropped: state.timelineDropped,
         timelineEvents: state.timelineEvents.slice(-200),
         timelineLayers: state.timelineLayers,
+        timelineRecording: state.timelineRecording,
         diagnostics: state.diagnostics
             .slice(-100)
             .map(({ details: _details, ...diagnostic }) => diagnostic),
@@ -607,6 +616,13 @@ function recordCommittedRoot({
         const existing = registry.getRecord(validation.value);
         if (existing) {
             registry.recordUnmount(validation.value);
+            store.addTimelineEvent({
+                data: { rendererId, rootId: existing.id },
+                layerId: REACT_COMMITS_LAYER_ID,
+                subtitle: existing.id,
+                time: Date.now(),
+                title: 'Root unmounted'
+            });
             store.recordFiberRootEvent(
                 createRootEvent({
                     lifecycle: 'unmounted',
@@ -635,6 +651,18 @@ function recordCommittedRoot({
     }
     const record = registry.recordCommit(validation.value);
     scheduleRefresh();
+    // One event per commit. The post-commit callback for the same commit
+    // ('updated') is not recorded again, and neither is the initial sync.
+    if (lifecycle === 'committed')
+        store.addTimelineEvent(
+            createCommitEvent({
+                didError,
+                priorityLevel,
+                rendererId,
+                root: validation.value,
+                rootId: record.id
+            })
+        );
     store.recordFiberRootEvent(
         createRootEvent({
             didError,
@@ -645,6 +673,50 @@ function recordCommittedRoot({
             source
         })
     );
+}
+
+/** The timeline layer that holds the app's own React commits. */
+export const REACT_COMMITS_LAYER_ID = 'react-commits';
+
+/**
+ * A commit event. `renderDurationMs` is only present when React measured it
+ * (profiling-capable builds set `actualDuration` on the root fiber); the event
+ * time is when the panel's page saw the commit, not a duration.
+ */
+function createCommitEvent({
+    didError,
+    priorityLevel,
+    rendererId,
+    root,
+    rootId
+}: {
+    didError?: boolean;
+    priorityLevel?: unknown;
+    rendererId: number;
+    root: { current: { actualDuration?: unknown } };
+    rootId: string;
+}) {
+    const measured = root.current.actualDuration;
+    const renderDurationMs =
+        typeof measured === 'number' &&
+        Number.isFinite(measured) &&
+        measured > 0
+            ? Math.round(measured * 100) / 100
+            : undefined;
+
+    return {
+        data: {
+            ...(didError ? { didError: true } : {}),
+            ...(typeof priorityLevel === 'number' ? { priorityLevel } : {}),
+            rendererId,
+            ...(renderDurationMs === undefined ? {} : { renderDurationMs }),
+            rootId
+        },
+        layerId: REACT_COMMITS_LAYER_ID,
+        subtitle: rootId,
+        time: Date.now(),
+        title: 'Commit'
+    };
 }
 
 function refreshRootsAndComponents({

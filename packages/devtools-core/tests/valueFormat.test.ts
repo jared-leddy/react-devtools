@@ -288,10 +288,16 @@ describe('displayable value formatter', () => {
             const huge: Record<string, number> = {};
             for (let index = 0; index < 200_000; index++)
                 huge[`k${index}`] = index;
-            const started = Date.now();
-            const result = formatDisplayableValue(huge, { maxEntries: 10 });
+            let reads = 0;
+            const watched = new Proxy(huge, {
+                get(target, key) {
+                    reads += 1;
+                    return Reflect.get(target, key);
+                }
+            });
+            const result = formatDisplayableValue(watched, { maxEntries: 10 });
 
-            expect(Date.now() - started).toBeLessThan(500);
+            expect(reads).toBeLessThan(100);
             expect(result).toMatchObject({
                 _custom: { truncated: true, type: 'object' }
             });
