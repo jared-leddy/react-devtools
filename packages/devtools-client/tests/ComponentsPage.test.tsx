@@ -41,7 +41,13 @@ const components: ComponentNode[] = [
         id: 'c1',
         rootId: 'r1'
     },
-    { displayName: 'Header', id: 'c2', key: 'top', rootId: 'r1' },
+    {
+        displayName: 'Header',
+        id: 'c2',
+        key: 'top',
+        rootId: 'r1',
+        source: { columnNumber: 1, fileName: '/src/Header.tsx', lineNumber: 4 }
+    },
     { displayName: 'Footer', id: 'c3', rootId: 'r1' }
 ];
 
@@ -252,6 +258,28 @@ describe('ComponentsPage', () => {
         expect(spy.mock.calls.length).toBeLessThan(300);
         spy.mockRestore();
     }, 60000);
+
+    it('offers Open in Editor only when the host can open sources', async () => {
+        const toolbarIcons = async (session: DevToolsSession) => {
+            const { container, unmount } = renderPage(session);
+            fireEvent.click(await screen.findByText('Header'));
+            await waitFor(() =>
+                expect(session.inspectComponent).toHaveBeenCalledWith({
+                    componentId: 'c2',
+                    rootId: 'r1'
+                })
+            );
+            const count = container.querySelectorAll('i.cursor-pointer').length;
+            unmount();
+            return count;
+        };
+        const without = await toolbarIcons(makeSession());
+        const withEditor = await toolbarIcons(
+            makeSession({ openSource: jest.fn(async () => {}) })
+        );
+
+        expect(withEditor).toBe(without + 1);
+    });
 
     it('moves the selection with the arrow keys', async () => {
         const session = makeSession();

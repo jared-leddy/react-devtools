@@ -7,6 +7,7 @@ import {
     useDevtoolsClientState,
     useDevToolsState,
     useHostEnv,
+    useCanOpenInEditor,
     useOpenInEditor
 } from '../../../composables';
 import { useDevToolsSession } from '../../../session';
@@ -77,6 +78,7 @@ function ComponentsPanelContent({
     const { state } = useDevToolsState();
     const host = useHostEnv();
     const openInEditor = useOpenInEditor();
+    const canOpenInEditor = useCanOpenInEditor();
     const splitRef = useRef<HTMLDivElement>(null);
     const treeContainer = useRef<HTMLDivElement>(null);
     const scrollOnSelect = useRef(false);
@@ -395,7 +397,8 @@ function ComponentsPanelContent({
                                             <IconSvg name="i-material-symbols-light:eye-tracking-outline" />
                                         </i>
                                     </Tooltip>
-                                    {activeSource ? (
+                                    {activeSource &&
+                                    (onOpenInEditor || canOpenInEditor) ? (
                                         <Tooltip
                                             placement="bottom"
                                             popper="Open in Editor"

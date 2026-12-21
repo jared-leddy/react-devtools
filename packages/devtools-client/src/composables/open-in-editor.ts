@@ -15,3 +15,12 @@ export function useOpenInEditor() {
         [session]
     );
 }
+
+/**
+ * Whether the host gave this session a way to open sources. Only the browser
+ * extension panels do; without one the control is not offered at all rather
+ * than shown and doing nothing.
+ */
+export function useCanOpenInEditor(): boolean {
+    return typeof useDevToolsSession()?.openSource === 'function';
+}
