@@ -1,0 +1,44 @@
+# R27: dependency and payload rebaseline
+
+Budgets (`scripts/bundle-budgets.json`) cap JavaScript plus CSS per delivery target, raw and gzip level 9. Sizes below come from `node scripts/check-bundles.mjs` (`artifacts/bundle-report.json`) on the R26 tree.
+
+## Before and after
+
+"Before" is the reviewed budget from the original guard (`ec81cd1`, #245). The pre-port actual sizes were not rebuilt for this report, so the before column is a limit, not a measurement.
+
+| Target            | Before limit raw / gzip | Actual raw / gzip | New limit raw / gzip | Headroom (raw) |
+| ----------------- | ----------------------- | ----------------- | -------------------- | -------------- |
+| client-library    | 190,000 / 42,000        | 247,224 / 53,105  | 248,000 / 53,500     | 0.3%           |
+| client-standalone | 430,000 / 130,000       | 537,099 / 165,890 | 540,000 / 166,000    | 0.5%           |
+| overlay           | 230,000 / 75,000        | 481,106 / 144,259 | 485,000 / 145,000    | 0.8%           |
+| chrome-extension  | 500,000 / 160,000       | 831,175 / 253,076 | 850,000 / 256,000    | 2.3%           |
+| firefox-extension | 500,000 / 160,000       | 831,769 / 253,542 | 850,000 / 256,000    | 2.2%           |
+
+The extension limits were 870,000 / 258,000 and are tightened here; the other four are unchanged from R25 and R26.
+
+## Where the growth comes from
+
+- **client-library (182 KB JS + 65 KB CSS):** only first-party source. React is external and nothing third-party is bundled. The growth is the ported Vue UI (applet modules, UI components, common components, pages) and the Tailwind stylesheet (65 KB, 11.5 KB gzip).
+- **client-standalone:** the same UI plus React and three local woff2 fonts (DM Sans, DM Mono, Roboto Mono). No remote font or icon source.
+- **overlay (305 KB + 172 KB + 3 KB CSS):** `devtools-overlay.js` holds React DOM (about 180 KB minified), the overlay shell, and the page backend that moved in with R03 to R26 (`pageBackend`, fiber walker and registry, state store, picker, value formatter, RPC). Third-party code in it: react, react-dom, scheduler, superjson, birpc, hookable and copy-anything. `prepare.js` (172 KB) is the vendored official hook bootstrap, not new code.
+- **chrome/firefox extension (14 and 15 files):** the panel (`devtoolsPanel.js` 268 KB, client chunk 185 KB, CSS 65 KB), the hook bootstrap (`prepare.js` 172 KB), the page backend (`user-app.js` 100 KB) and the relay (`proxy.js` 18 KB).
+
+## Boundaries (checked by `check-bundles.mjs`, passing)
+
+- The public API graph (8 packages) pulls in no Node builtins, Vite server modules, server-only packages or React application packages.
+- A write-free browser build of the API passes the strict import policy.
+- No unresolved runtime dependencies.
+- The external-request check passes on both extensions and both client builds.
+- Dependencies added since `ec81cd1`: `@tailwindcss/vite` and `tailwindcss` (build time only, nothing at runtime), `esbuild` and `@vitejs/plugin-react` (dev). No new runtime dependency reaches the API.
+
+## Justification for each increase
+
+- Client targets: the Vue-parity port (R16 to R25) replaced a 3,000-line single file with the full page and kit set, plus a compiled Tailwind stylesheet. Both are required by the approved plan.
+- Overlay and extensions: the page backend and its plain-JSON serializer, guards and throttle (R03 to R26) are product features that run in the page.
+- Headroom is small on purpose, so a later increase has to be argued in review. Do not refresh budgets automatically.
+
+## Not covered
+
+- Pre-port actual sizes (only limits are known).
+- Per-chunk budgets; the guard sums per target.
+- Tree-shaking was checked by reading source-map contributions for the client library and overlay. No unused third-party package was found in either. The extension panel chunks were not mapped.

@@ -20,13 +20,13 @@
     {
         "name": "chrome-extension",
         "directory": "packages/devtools-chrome-extension/dist",
-        "rawBytes": 870000,
-        "gzipBytes": 258000
+        "rawBytes": 850000,
+        "gzipBytes": 256000
     },
     {
         "name": "firefox-extension",
         "directory": "packages/devtools-firefox-extension/dist",
-        "rawBytes": 870000,
-        "gzipBytes": 258000
+        "rawBytes": 850000,
+        "gzipBytes": 256000
     }
 ]
