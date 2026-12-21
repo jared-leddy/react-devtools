@@ -90,6 +90,12 @@ const notStarted = new Set(['overlay/src/App.vue']);
 const composableNote =
     'refs become React state; provide/inject becomes a Provider component (.tsx)';
 const deviations = {
+    'client/src/pages/graph.vue':
+        'vis-network is not bundled (it would roughly double the standalone bundle): an SVG force layout (`utils/forceLayout.ts`) with wheel zoom and drag pan replaces it, with the same node size, shape and colour rules; modules come from the session (`state.graph`), no live `graphModuleUpdated` event; the project root is inferred from the module paths; no stabilizing overlay (layout is computed up front)',
+    'client/src/composables/graph.ts':
+        'split into `utils/graph.ts` (parse, filter, search, drawer data) and `utils/forceLayout.ts`; search is a substring match on the last three path segments as in Vue; module `virtual` is inferred from the id; style-module de-duplication is dropped (no Vue SFCs)',
+    'client/src/components/graph/GraphDrawer.vue':
+        'no editor RPC: a path in the lists selects that module in the graph, and the path under the title copies it',
     'client/src/pages/assets.vue':
         'assets come from the session (`state.assets`), not the Vite RPC; no live `assetsUpdated` event; search is a subsequence match instead of Fuse.js; `relativePath` is derived from `path`; the extension filter starts with every extension selected',
     'client/src/components/assets/AssetDetails.vue':

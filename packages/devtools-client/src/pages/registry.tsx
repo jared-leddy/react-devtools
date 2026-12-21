@@ -2,6 +2,7 @@ import type { ComponentType } from 'react';
 import { EmptyPane } from '../components/common/EmptyPane';
 import { AssetsPage } from './assets';
 import { ComponentsPage } from './components';
+import { GraphPage } from './graph';
 import { OverviewPage } from './overview';
 import { PagesPage } from './pages';
 import { StoresPage } from './stores';
@@ -15,6 +16,7 @@ import { TimelinePage } from './timeline';
 export const pageRegistry: Record<string, ComponentType> = {
     assets: AssetsPage,
     components: ComponentsPage,
+    graph: GraphPage,
     overview: OverviewPage,
     pages: PagesPage,
     stores: StoresPage,
