@@ -66,6 +66,11 @@ export const iconData: Record<string, IconData> = {
         height: 32,
         width: 32
     },
+    'i-carbon-chevron-right': {
+        body: '<path fill="currentColor" d="M22 16L12 26l-1.4-1.4l8.6-8.6l-8.6-8.6L12 6z"/>',
+        height: 32,
+        width: 32
+    },
     'i-carbon-close': {
         body: '<path fill="currentColor" d="M17.414 16L24 9.414L22.586 8L16 14.586L9.414 8L8 9.414L14.586 16L8 22.586L9.414 24L16 17.414L22.586 24L24 22.586z"/>',
         height: 32,

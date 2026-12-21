@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react';
 import { EmptyPane } from '../components/common/EmptyPane';
+import { AssetsPage } from './assets';
 import { ComponentsPage } from './components';
 import { OverviewPage } from './overview';
 import { PagesPage } from './pages';
@@ -12,6 +13,7 @@ import { TimelinePage } from './timeline';
  * renders `NotPortedPage`.
  */
 export const pageRegistry: Record<string, ComponentType> = {
+    assets: AssetsPage,
     components: ComponentsPage,
     overview: OverviewPage,
     pages: PagesPage,

@@ -43,6 +43,8 @@ function reactName(rel) {
 
 /** Vue files whose React counterpart lives under a different name. */
 const targetOverrides = {
+    'client/src/components/assets/AssetFontPreview.vue':
+        'packages/devtools-client/src/components/assets/AssetPreview.tsx',
     'client/src/pages/pinia.vue':
         'packages/devtools-client/src/pages/stores.tsx',
     'applet/src/modules/pinia/index.vue':
@@ -88,6 +90,18 @@ const notStarted = new Set(['overlay/src/App.vue']);
 const composableNote =
     'refs become React state; provide/inject becomes a Provider component (.tsx)';
 const deviations = {
+    'client/src/pages/assets.vue':
+        'assets come from the session (`state.assets`), not the Vite RPC; no live `assetsUpdated` event; search is a subsequence match instead of Fuse.js; `relativePath` is derived from `path`; the extension filter starts with every extension selected',
+    'client/src/components/assets/AssetDetails.vue':
+        'the session reports no file size, mtime, image metadata, text content or importer list: those rows and the text preview are dropped, the importer comes from `asset.importer`; no open-in-editor; the snippet is a plain `pre` (CodeBlock would bundle every Shiki grammar, about 1 MB of chunks)',
+    'client/src/components/assets/AssetFontPreview.vue':
+        'merged into AssetPreview.tsx; the @font-face style tag becomes a `FontFace` loaded at runtime',
+    'client/src/components/assets/AssetPreview.vue':
+        'session asset types are font/image/media/style/other, so there is no text, audio or wasm preview',
+    'client/src/components/assets/AssetListItem.vue':
+        'v-model becomes `selected`/`onSelect`; the tree is built from asset paths',
+    'client/src/components/assets/FilepathItem.vue':
+        'v-tooltip becomes the Tooltip component',
     'client/src/pages/pinia.vue':
         'Pinia becomes Stores: the page shows the registered stores inspector (id `stores` or `<plugin>-stores`, for example the Nekuta plugin). The tab only appears when one exists',
     'applet/src/modules/pinia/index.vue':
