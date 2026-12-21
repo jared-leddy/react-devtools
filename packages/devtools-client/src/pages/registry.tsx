@@ -5,6 +5,7 @@ import { ComponentsPage } from './components';
 import { GraphPage } from './graph';
 import { OverviewPage } from './overview';
 import { PagesPage } from './pages';
+import { SettingsPage } from './settings';
 import { StoresPage } from './stores';
 import { TimelinePage } from './timeline';
 
@@ -19,6 +20,7 @@ export const pageRegistry: Record<string, ComponentType> = {
     graph: GraphPage,
     overview: OverviewPage,
     pages: PagesPage,
+    settings: SettingsPage,
     stores: StoresPage,
     timeline: TimelinePage
 };

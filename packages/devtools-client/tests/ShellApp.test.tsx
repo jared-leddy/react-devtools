@@ -59,7 +59,7 @@ function sessionFor(
 
 function renderShell(
     session: DevToolsSession,
-    initialEntries: string[] = ['/settings']
+    initialEntries: string[] = ['/router']
 ) {
     return render(
         <DevToolsSessionProvider session={session}>
@@ -89,7 +89,7 @@ describe('ShellApp', () => {
     });
 
     it('renders the Vue rail instead of the old header, pill tabs and cards', () => {
-        updateDevtoolsClientState({ isFirstVisit: false, route: '/settings' });
+        updateDevtoolsClientState({ isFirstVisit: false, route: '/router' });
         const { container } = renderShell(sessionFor('connected'));
         const links = [...container.querySelectorAll('a')].map((a) =>
             a.getAttribute('href')
@@ -126,7 +126,7 @@ describe('ShellApp', () => {
     });
 
     it('restores the last route after the first visit', () => {
-        updateDevtoolsClientState({ isFirstVisit: false, route: '/settings' });
+        updateDevtoolsClientState({ isFirstVisit: false, route: '/router' });
         const { container } = renderShell(sessionFor('connected'), [
             '/overview'
         ]);
@@ -154,7 +154,7 @@ describe('ShellApp', () => {
     });
 
     it('opens the docking panel and toggles the sidebar and split screen', async () => {
-        updateDevtoolsClientState({ isFirstVisit: false, route: '/settings' });
+        updateDevtoolsClientState({ isFirstVisit: false, route: '/router' });
         const { container } = renderShell(sessionFor('connected'));
         const logo = container.querySelector(
             'button.rounded-xl'
@@ -183,7 +183,7 @@ describe('ShellApp', () => {
     });
 
     it('shows a chosen tab in the split pane', async () => {
-        updateDevtoolsClientState({ isFirstVisit: false, route: '/settings' });
+        updateDevtoolsClientState({ isFirstVisit: false, route: '/router' });
         updateDevtoolsClientState({
             splitScreen: { enabled: true, size: [50, 50], view: 'timeline' }
         });
@@ -194,7 +194,7 @@ describe('ShellApp', () => {
     });
 
     it('lets the user pick a tab for the split pane from the grid', async () => {
-        updateDevtoolsClientState({ isFirstVisit: false, route: '/settings' });
+        updateDevtoolsClientState({ isFirstVisit: false, route: '/router' });
         updateDevtoolsClientState({
             splitScreen: { enabled: true, size: [50, 50], view: '' }
         });
@@ -227,7 +227,7 @@ describe('ShellApp', () => {
     });
 
     it('resizes the split panes by dragging the splitter', () => {
-        updateDevtoolsClientState({ isFirstVisit: false, route: '/settings' });
+        updateDevtoolsClientState({ isFirstVisit: false, route: '/router' });
         updateDevtoolsClientState({
             splitScreen: { enabled: true, size: [50, 50], view: 'timeline' }
         });

@@ -90,6 +90,8 @@ const notStarted = new Set(['overlay/src/App.vue']);
 const composableNote =
     'refs become React state; provide/inject becomes a Provider component (.tsx)';
 const deviations = {
+    'client/src/pages/settings.vue':
+        'same sections and options; v-model becomes `value`/`onChange` writes to the client state; the pin buttons have titles; the Features card shows outside the Chrome panel as in Vue; Reset reloads the page',
     'client/src/pages/graph.vue':
         'vis-network is not bundled (it would roughly double the standalone bundle): an SVG force layout (`utils/forceLayout.ts`) with wheel zoom and drag pan replaces it, with the same node size, shape and colour rules; modules come from the session (`state.graph`), no live `graphModuleUpdated` event; the project root is inferred from the module paths; no stabilizing overlay (layout is computed up front)',
     'client/src/composables/graph.ts':

@@ -2,14 +2,14 @@
     {
         "name": "client-library",
         "directory": "packages/devtools-client/dist/library",
-        "rawBytes": 210000,
-        "gzipBytes": 46000
+        "rawBytes": 230000,
+        "gzipBytes": 48000
     },
     {
         "name": "client-standalone",
         "directory": "packages/devtools-client/dist/standalone",
-        "rawBytes": 520000,
-        "gzipBytes": 160000
+        "rawBytes": 540000,
+        "gzipBytes": 166000
     },
     {
         "name": "overlay",
@@ -20,13 +20,13 @@
     {
         "name": "chrome-extension",
         "directory": "packages/devtools-chrome-extension/dist",
-        "rawBytes": 850000,
-        "gzipBytes": 252000
+        "rawBytes": 870000,
+        "gzipBytes": 258000
     },
     {
         "name": "firefox-extension",
         "directory": "packages/devtools-firefox-extension/dist",
-        "rawBytes": 850000,
-        "gzipBytes": 252000
+        "rawBytes": 870000,
+        "gzipBytes": 258000
     }
 ]
