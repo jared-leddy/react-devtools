@@ -34,11 +34,11 @@ function createOfficialStyleHook() {
         inject(renderer) {
             const id = ++uid;
             renderers.set(id, renderer);
-            rendererInterfaces.set(id, {renderer});
-            this.emit('renderer', {id, renderer});
+            rendererInterfaces.set(id, { renderer });
+            this.emit('renderer', { id, renderer });
             this.emit('renderer-attached', {
                 id,
-                rendererInterface: rendererInterfaces.get(id),
+                rendererInterface: rendererInterfaces.get(id)
             });
             return id;
         },
@@ -61,23 +61,28 @@ function createOfficialStyleHook() {
             listeners.get(event).push(listener);
         },
         onCommitFiberRoot(rendererID, root, priorityLevel, didError) {
-            commits.push({didError, priorityLevel, rendererID, root});
+            commits.push({ didError, priorityLevel, rendererID, root });
         },
         onCommitFiberUnmount(rendererID, fiber) {
-            unmounts.push({fiber, rendererID});
+            unmounts.push({ fiber, rendererID });
         },
         onPostCommitFiberRoot() {},
         sub(event, listener) {
             this.on(event, listener);
             return () => this.off(event, listener);
-        },
+        }
     };
 
     return hook;
 }
 
 function installOfficialHook(target) {
-    if (Object.prototype.hasOwnProperty.call(target, '__REACT_DEVTOOLS_GLOBAL_HOOK__')) {
+    if (
+        Object.prototype.hasOwnProperty.call(
+            target,
+            '__REACT_DEVTOOLS_GLOBAL_HOOK__'
+        )
+    ) {
         return null;
     }
 
@@ -85,7 +90,7 @@ function installOfficialHook(target) {
     Object.defineProperty(target, '__REACT_DEVTOOLS_GLOBAL_HOOK__', {
         configurable: true,
         enumerable: false,
-        value: hook,
+        value: hook
     });
     return hook;
 }
@@ -96,7 +101,7 @@ function installOurObserver(target) {
         commits: [],
         injections: [],
         mode: existingHook ? 'wrapped' : 'installed',
-        unmounts: [],
+        unmounts: []
     };
 
     if (!existingHook) {
@@ -118,16 +123,19 @@ function installOurObserver(target) {
         Object.defineProperty(target, '__REACT_DEVTOOLS_GLOBAL_HOOK__', {
             configurable: true,
             enumerable: false,
-            value: hook,
+            value: hook
         });
 
         return observed;
     }
 
-    existingHook.on?.('renderer', (payload) => observed.injections.push(payload));
+    existingHook.on?.('renderer', (payload) =>
+        observed.injections.push(payload)
+    );
 
     const originalCommit = existingHook.onCommitFiberRoot?.bind(existingHook);
-    const originalUnmount = existingHook.onCommitFiberUnmount?.bind(existingHook);
+    const originalUnmount =
+        existingHook.onCommitFiberUnmount?.bind(existingHook);
 
     existingHook.onCommitFiberRoot = (...args) => {
         const result = originalCommit?.(...args);
@@ -149,9 +157,14 @@ function simulateReactRenderer(target) {
         return null;
     }
 
-    const rendererID = hook.inject({rendererPackageName: 'react-dom', version: '19.1.1'});
-    hook.onCommitFiberRoot(rendererID, {current: {memoizedState: {element: 'App'}}});
-    hook.onCommitFiberUnmount(rendererID, {tag: 'FunctionComponent'});
+    const rendererID = hook.inject({
+        rendererPackageName: 'react-dom',
+        version: '19.1.1'
+    });
+    hook.onCommitFiberRoot(rendererID, {
+        current: { memoizedState: { element: 'App' } }
+    });
+    hook.onCommitFiberUnmount(rendererID, { tag: 'FunctionComponent' });
 
     return rendererID;
 }
@@ -169,12 +182,21 @@ function runWrappedScenario() {
     const rendererID = simulateReactRenderer(target);
 
     assert(observed.mode === 'wrapped', 'expected wrapper mode');
-    assert(target.__REACT_DEVTOOLS_GLOBAL_HOOK__ === officialHook, 'wrapper replaced the hook');
+    assert(
+        target.__REACT_DEVTOOLS_GLOBAL_HOOK__ === officialHook,
+        'wrapper replaced the hook'
+    );
     assert(rendererID === 1, 'official hook did not allocate the renderer id');
-    assert(officialHook.renderers.size === 1, 'official hook missed renderer injection');
+    assert(
+        officialHook.renderers.size === 1,
+        'official hook missed renderer injection'
+    );
     assert(officialHook.commits.length === 1, 'official hook missed commit');
     assert(officialHook.unmounts.length === 1, 'official hook missed unmount');
-    assert(observed.injections.length === 1, 'observer missed renderer injection');
+    assert(
+        observed.injections.length === 1,
+        'observer missed renderer injection'
+    );
     assert(observed.commits.length === 1, 'observer missed commit');
     assert(observed.unmounts.length === 1, 'observer missed unmount');
 }
@@ -186,13 +208,19 @@ function runReplacementScenario() {
     Object.defineProperty(target, '__REACT_DEVTOOLS_GLOBAL_HOOK__', {
         configurable: true,
         enumerable: false,
-        value: createOfficialStyleHook(),
+        value: createOfficialStyleHook()
     });
 
     simulateReactRenderer(target);
 
-    assert(officialHook.renderers.size === 0, 'official hook unexpectedly saw replacement injection');
-    assert(target.__REACT_DEVTOOLS_GLOBAL_HOOK__ !== officialHook, 'replacement did not change identity');
+    assert(
+        officialHook.renderers.size === 0,
+        'official hook unexpectedly saw replacement injection'
+    );
+    assert(
+        target.__REACT_DEVTOOLS_GLOBAL_HOOK__ !== officialHook,
+        'replacement did not change identity'
+    );
 }
 
 function runInstalledScenario() {
@@ -202,7 +230,10 @@ function runInstalledScenario() {
 
     assert(observed.mode === 'installed', 'expected install mode');
     assert(rendererID === 1, 'minimal hook did not allocate renderer id');
-    assert(observed.injections.length === 1, 'minimal hook missed renderer injection');
+    assert(
+        observed.injections.length === 1,
+        'minimal hook missed renderer injection'
+    );
     assert(observed.commits.length === 1, 'minimal hook missed commit');
     assert(observed.unmounts.length === 1, 'minimal hook missed unmount');
 }
@@ -211,4 +242,6 @@ runWrappedScenario();
 runReplacementScenario();
 runInstalledScenario();
 
-console.log('Historical simulated-hook experiment passed; no official renderer was tested.');
+console.log(
+    'Historical simulated-hook experiment passed; no official renderer was tested.'
+);

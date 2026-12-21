@@ -68,6 +68,14 @@ const notStarted = new Set(['overlay/src/App.vue']);
 const composableNote =
     'refs become React state; provide/inject becomes a Provider component (.tsx)';
 const deviations = {
+    'client/src/pages/pages.vue':
+        'the session has no current route, router or navigation: the input tests which registered routes a path matches (matched locally, shown as "next") and route buttons fill it. No route meta pane. Routes stay empty until a router plugin reports them',
+    'client/src/components/pages/RoutePathItem.vue':
+        '"Navigate" fills the route input instead of navigating the page',
+    'client/src/components/pages/RoutesTable.vue':
+        'no active badge, route meta column or open-in-editor: React routes carry only id, path and component',
+    'client/src/components/pages/RouteMetaDetail.vue':
+        'not ported: no route meta exists in the session',
     'client/src/pages/overview.vue':
         'fed by the session snapshot, not RPC: React version from the first renderer, pages from routes, components counted from the tree; GitHub links point at this repo; version comes from a build-time define',
     'applet/src/composables/hover.ts':

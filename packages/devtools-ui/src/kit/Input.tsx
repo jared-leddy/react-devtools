@@ -15,6 +15,8 @@ export interface InputProps {
     className?: string;
     disabled?: boolean;
     leftIcon?: string;
+    /** Extra classes for the left icon (Vue passes them inside the icon token). */
+    leftIconClassName?: string;
     loading?: boolean;
     onChange: (value: string) => void;
     onFocusedChange?: (focused: boolean) => void;
@@ -36,6 +38,7 @@ export function Input({
     className,
     disabled: disabledProp = false,
     leftIcon,
+    leftIconClassName,
     loading = false,
     onChange,
     onFocusedChange,
@@ -83,7 +86,7 @@ export function Input({
         >
             {leftIcon ? (
                 <div className={iconClasses}>
-                    <Icon icon={leftIcon} />
+                    <Icon className={leftIconClassName} icon={leftIcon} />
                 </div>
             ) : null}
             <input

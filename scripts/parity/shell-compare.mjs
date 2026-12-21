@@ -7,7 +7,7 @@ import { viewport } from './pages.mjs';
 import { openClient } from './targets.mjs';
 
 /**
- * Usage: node scripts/parity/shell-compare.mjs <out-dir> <vue-url> <react-url> [shell|components|overview]
+ * Usage: node scripts/parity/shell-compare.mjs <out-dir> <vue-url> <react-url> [shell|components|overview|pages]
  * Drives both shells through the same states (rail, docking panel, expanded
  * sidebar, command palette, split screen), then runs compare.mjs on them.
  * Both fixtures must already be running.
@@ -97,13 +97,25 @@ const overviewStates = [
         }
     ]
 ];
+const pagesStates = [
+    ['pages-default', async () => {}],
+    [
+        'pages-typed',
+        async (client) => {
+            await client.locator('input').first().fill('/hello');
+            await client.waitForTimeout(900);
+        }
+    ]
+];
 const statesBySet = {
+    pages: pagesStates,
     components: componentStates,
     overview: overviewStates,
     shell: shellStates
 };
 const states = statesBySet[set];
-const startPath = set === 'overview' ? '/overview' : '/components';
+const startPath =
+    { overview: '/overview', pages: '/pages' }[set] ?? '/components';
 
 async function capture(target, url, dir) {
     fs.mkdirSync(dir, { recursive: true });
