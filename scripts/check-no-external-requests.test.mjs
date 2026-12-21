@@ -1,3 +1,8 @@
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import process from 'node:process';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { findExternalRequests } from './check-no-external-requests.mjs';
@@ -45,4 +50,27 @@ test('allows namespaces, links and local assets', () => {
         findExternalRequests('a.html', '<script src="./a.js"></script>'),
         []
     );
+});
+
+test('the command line fails on a remote request and names it', (context) => {
+    const directory = mkdtempSync(path.join(os.tmpdir(), 'external-'));
+    context.after(() => rmSync(directory, { recursive: true }));
+    mkdirSync(path.join(directory, 'assets'));
+    const file = path.join(directory, 'assets', 'a.js');
+    const run = (...args) =>
+        spawnSync(
+            process.execPath,
+            ['scripts/check-no-external-requests.mjs', ...args],
+            { encoding: 'utf8' }
+        );
+
+    writeFileSync(file, 'fetch("./local.json")');
+    assert.equal(run(directory).status, 0);
+
+    writeFileSync(file, 'fetch("https://x.test/a.json")');
+    const failed = run(directory);
+    assert.equal(failed.status, 1);
+    assert.match(failed.stderr, /fetch of a remote URL/);
+
+    assert.notEqual(run().status, 0);
 });

@@ -46,26 +46,33 @@ Do this in each browser, with both extensions enabled, before a release:
 
 ## Visual
 
-Chrome only: Playwright's pinned Chromium, one device pixel per CSS pixel, a
-forced colour scheme and fixture data. Twelve captures: Components (dark and
-light), the picker (panel and page), Overview, Settings, Timeline, the shell
-menu, Stores and the three popups. Clock times, durations and version numbers
-are replaced before capture, and animations are stopped.
+Chrome only: the Chromium that Playwright pins, in the Linux image CI uses, one
+device pixel per CSS pixel, a forced colour scheme and fixture data. Twelve
+captures: Components (dark and light), the picker (panel and page), Overview,
+Settings, Timeline, the shell menu, Stores and the three popups. Clock times,
+durations and version numbers are replaced before capture, and animations are
+stopped.
 
 A capture fails when more than 0.005% of its pixels differ from the baseline.
 Every capture is compared even after one fails, and each failure writes
 `-actual.png` and `-diff.png`.
 
-Baselines are in `scripts/extension-e2e/baselines/chromium-darwin/`. They hold
-for macOS only; another platform needs its own set.
+Baselines are in `scripts/extension-e2e/baselines/chromium-linux/`. On another
+system, run the suite in the image (needs Docker):
+
+```sh
+scripts/extension-e2e/linux.sh test:extension-visual
+```
+
+Results are copied to `artifacts/linux/`.
 
 ### Approving a baseline
 
 **The committed baselines are candidates. Nobody has approved them.** The suite
 passes against them and prints which ones await review.
 
-1. `npm run test:extension-visual -- --update` writes only the captures that
-   changed, and clears their approval.
+1. `scripts/extension-e2e/linux.sh "test:extension-visual -- --update"` writes
+   only the captures that changed, and clears their approval.
 2. Open each changed PNG. Compare it with the Vue reference for that page in
    [`docs/port/p5-parity`](../port/p5-parity).
 3. If it is right, put your name in `approvedBy` in `approval.json` and commit
@@ -76,13 +83,13 @@ a failure go away without looking at the diff.
 
 ### Checked
 
-Five consecutive runs differed in no pixel. A copy of the build with the primary
-blue changed to green failed all nine panel and page captures; the popups do not
-use that colour and passed.
+Repeat runs in the image differ in no pixel. See
+[RELEASE_GATES](RELEASE_GATES.md) for the deliberate breakage.
 
 ## Recorded run
 
-[results](r31-results.json), on macOS.
+[results](r31-results.json), on macOS. CI runs these suites on Linux; see
+[RELEASE_GATES](RELEASE_GATES.md).
 
 ## Fixed because of it
 
@@ -96,7 +103,5 @@ After a component left the page, the state viewer kept showing its last values.
 
 ## Not covered
 
-- The Linux CI run of lifecycle and coexistence, which has not happened.
-- Visual regressions in CI (needs Linux baselines; R32).
 - Firefox screenshots.
 - Coexistence with the real official extension (checklist above).

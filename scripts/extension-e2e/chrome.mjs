@@ -10,12 +10,14 @@
  * REACT_DEVTOOLS_EXTENSION_DIR and CHROME_EXECUTABLE_PATH override what is
  * loaded and where it is loaded.
  */
+import { writeFileSync } from 'node:fs';
 import process from 'node:process';
 import { main } from './cli.mjs';
 import { launchWithExtension } from './devtools.mjs';
 
 let session;
 const pageErrors = [];
+const panels = [];
 
 function wrapPage(page) {
     page.on('pageerror', (error) => pageErrors.push(error.message));
@@ -40,6 +42,7 @@ function wrapPage(page) {
 
 async function openPanel() {
     const panel = await session.openPanel();
+    panels.push(panel);
 
     return {
         ...panel,
@@ -60,11 +63,31 @@ const driver = {
         await session?.close();
         session = undefined;
         pageErrors.length = 0;
+        panels.length = 0;
     },
     errors: async (panels) => [
         ...pageErrors,
         ...panels.flatMap((panel) => panel.errors)
     ],
+    /** A trace of the pages, what each window showed, and what was thrown. */
+    async evidence(output) {
+        if (!session) return;
+        await session.context.tracing.stop({ path: `${output}/trace.zip` });
+        for (const [index, page] of session.context.pages().entries())
+            await page.screenshot({
+                path: `${output}/failure-page-${index}.png`
+            });
+        const panel = panels.at(-1);
+        if (panel)
+            writeFileSync(
+                `${output}/failure-devtools.png`,
+                await panel.screenshot()
+            );
+        writeFileSync(
+            `${output}/failure-errors.json`,
+            JSON.stringify(await driver.errors(panels), null, 4)
+        );
+    },
     async firstPage(url) {
         const page = await session.context.newPage();
         for (const initial of session.context.pages())
@@ -95,6 +118,10 @@ const driver = {
             process.env.REACT_DEVTOOLS_EXTENSION_DIR,
             options
         );
+        await session.context.tracing.start({
+            screenshots: true,
+            snapshots: true
+        });
 
         return { browser: session.browser.product };
     }

@@ -51,6 +51,8 @@ promise that rejected while the new document was not ready.
 
 ## CI
 
+See [RELEASE_GATES](RELEASE_GATES.md).
+
 The workflow runs it under `xvfb-run` in place of the model, identity, values
 and picker smokes. Those drove the pre-port panel and can no longer pass: their
 selectors name controls that no longer exist. Their scripts remain, unused. The
@@ -64,7 +66,6 @@ old lifecycle smoke is replaced by the suites in
 - Editing component props or state: the Components tab is read-only, so the
   two-way edit is the store's.
 - The toolbar popup, which DevTools automation cannot open.
-- The Linux CI run, which has not happened yet.
 
 ## Observed, not changed
 

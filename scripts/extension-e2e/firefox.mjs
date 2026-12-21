@@ -10,6 +10,7 @@
  * REACT_DEVTOOLS_EXTENSION_DIR and FIREFOX_EXECUTABLE_PATH override what is
  * loaded and where it is loaded.
  */
+import { writeFileSync } from 'node:fs';
 import process from 'node:process';
 import { main } from './cli.mjs';
 import { launchFirefox } from './marionette.mjs';
@@ -22,6 +23,18 @@ const driver = {
         firefox = undefined;
     },
     errors: (panels) => firefox.errors(panels),
+    /** The whole window, toolbox included, and what was thrown. */
+    async evidence(output) {
+        if (!firefox) return;
+        writeFileSync(
+            `${output}/failure-window.png`,
+            await firefox.screenshot()
+        );
+        writeFileSync(
+            `${output}/failure-errors.json`,
+            JSON.stringify(await firefox.errors([]), null, 4)
+        );
+    },
     firstPage: (url) => firefox.firstPage(url),
     newPage: (url) => firefox.newPage(url),
     openPanel: (page) => firefox.openPanel(page),

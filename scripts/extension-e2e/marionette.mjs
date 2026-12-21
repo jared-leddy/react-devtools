@@ -407,6 +407,8 @@ export async function launchFirefox(
 
         return {
             restartBackground,
+            /** The whole window. */
+            screenshot: () => screenshot('chrome'),
             browser: `Firefox/${capabilities.browserVersion}`,
             close,
             errors: errorsFor,

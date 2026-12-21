@@ -9,6 +9,7 @@ import {
     listZipEntries,
     packageExtensions,
     parseCli,
+    runCli,
     updateExtensionVersions,
     validateVersion
 } from './extension-release.mjs';
@@ -328,4 +329,31 @@ test('fails firefox packaging when required build outputs are missing', () => {
             }),
         /missing required files: background\.js/
     );
+});
+
+test('each command runs from its command line', () => {
+    const lines = [];
+    const stdout = (line) => lines.push(line);
+
+    runCli(['help'], { stdout });
+    assert.match(lines.join('\n'), /Extension release helper/);
+
+    for (const command of ['version', 'package', 'prepare']) {
+        lines.length = 0;
+        runCli(
+            [
+                command,
+                '--version=9.9.9',
+                '--target',
+                'chrome',
+                '--skip-build',
+                '--dry-run'
+            ],
+            { stdout }
+        );
+        assert(lines.length > 0, `${command} reported nothing`);
+    }
+
+    assert.throws(() => runCli(['publish'], { stdout }), /unknown command/);
+    assert.throws(() => runCli(['help', '--force']), /unknown argument/);
 });

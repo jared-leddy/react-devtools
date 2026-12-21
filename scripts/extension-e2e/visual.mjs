@@ -13,7 +13,7 @@ import { panelDriver, startPicker } from './panel.mjs';
 import { delay, until } from './wait.mjs';
 
 const baselineDirectory = fileURLToPath(
-    new URL(`baselines/chromium-${process.platform}`, import.meta.url)
+    new URL('baselines/chromium-linux', import.meta.url)
 );
 
 /** Takes captures until two in a row are identical, so motion has finished. */
@@ -62,6 +62,11 @@ export const visualSuite = {
     startsItself: true,
     async run({ check, driver, origin, output, start }) {
         assert.equal(driver.family, 'chrome', 'Baselines are taken in Chrome');
+        assert.equal(
+            process.platform,
+            'linux',
+            'Baselines are for Linux. Run scripts/extension-e2e/linux.sh test:extension-visual'
+        );
         await start({
             args: ['--force-device-scale-factor=1'],
             executablePath: chromium.executablePath()

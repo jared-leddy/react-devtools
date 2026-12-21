@@ -63,6 +63,9 @@ jobs:
 
             - name: Unit tests and coverage gates
               run: npm run test:unit -- --concurrency=2
+
+            - name: Port tool tests and coverage
+              run: npm run test:port-tools
             - name: Compiled session transport integration
               run: npm run test:session-integration
 
@@ -80,8 +83,11 @@ jobs:
             - name: Build
               run: npm run build
 
-            - name: Production model guards
+            - name: No fixtures or invented data in what ships
               run: npm run test:model-guards
+
+            - name: No external requests in what ships
+              run: npm run check:external-requests
 
             - name: Bundle guard tests and coverage
               run: npm run test:bundle-checks
@@ -107,14 +113,8 @@ jobs:
             - name: Product smoke tests
               run: npm run test:product-smoke
 
-            - name: Chrome extension panel end to end
-              run: xvfb-run --auto-servernum npm run test:extension-e2e
-
-            - name: Chrome extension lifecycle
-              run: xvfb-run --auto-servernum npm run test:extension-lifecycle
-
-            - name: Chrome extension coexistence
-              run: xvfb-run --auto-servernum npm run test:extension-coexistence
+            - name: Real application fixture matrix
+              run: npm run test:fixtures:built
 
             - name: Upload product smoke diagnostics
               if: ${{ !cancelled() }}
@@ -124,8 +124,128 @@ jobs:
                   path: |
                       apps/vite-playground/playwright-report
                       apps/vite-playground/test-results
-                      artifacts/extension-e2e-chrome
-                      artifacts/extension-lifecycle-chrome
-                      artifacts/extension-coexistence-chrome
                   if-no-files-found: ignore
                   retention-days: 7
+
+    chrome-extension:
+        name: Chrome extension
+        runs-on: ubuntu-latest
+        timeout-minutes: 30
+        # The image scripts/extension-e2e/linux.sh runs, so a failure here
+        # reproduces locally and the screenshot baselines match.
+        container:
+            image: mcr.microsoft.com/playwright:v1.63.0-noble
+            options: --ipc=host
+        env:
+            CI: 'true'
+            HOME: /root
+            NEXT_TELEMETRY_DISABLED: '1'
+            TURBO_TELEMETRY_DISABLED: '1'
+        steps:
+            - name: Check out source
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+
+            - name: Use the repository npm version
+              run: npm install --global "$(node -p "require('./package.json').packageManager")"
+
+            - name: Install dependencies
+              run: npm install --no-audit --no-fund
+
+            - name: Build
+              run: npm run build
+
+            - name: Panel end to end
+              if: ${{ !cancelled() }}
+              run: xvfb-run --auto-servernum npm run test:extension-e2e
+
+            - name: Lifecycle
+              if: ${{ !cancelled() }}
+              run: xvfb-run --auto-servernum npm run test:extension-lifecycle
+
+            - name: Coexistence
+              if: ${{ !cancelled() }}
+              run: xvfb-run --auto-servernum npm run test:extension-coexistence
+
+            - name: Screenshot baselines
+              if: ${{ !cancelled() }}
+              run: xvfb-run --auto-servernum npm run test:extension-visual
+
+            - name: Upload results, traces and screenshots
+              if: ${{ !cancelled() }}
+              uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+              with:
+                  name: chrome-extension-results
+                  path: artifacts/extension-*
+                  if-no-files-found: error
+                  retention-days: 14
+
+    firefox-extension:
+        name: Firefox extension
+        runs-on: ubuntu-latest
+        timeout-minutes: 30
+        # The image scripts/extension-e2e/linux.sh runs, so a failure here
+        # reproduces locally and the screenshot baselines match.
+        container:
+            image: mcr.microsoft.com/playwright:v1.63.0-noble
+            options: --ipc=host
+        env:
+            CI: 'true'
+            HOME: /root
+            NEXT_TELEMETRY_DISABLED: '1'
+            TURBO_TELEMETRY_DISABLED: '1'
+            FIREFOX_EXECUTABLE_PATH: /opt/firefox/firefox
+        steps:
+            - name: Check out source
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+
+            - name: Use the repository npm version
+              run: npm install --global "$(node -p "require('./package.json').packageManager")"
+
+            - name: Install dependencies
+              run: npm install --no-audit --no-fund
+
+            - name: Build
+              run: npm run build
+
+            - name: Install the pinned Firefox
+              run: bash scripts/extension-e2e/install-firefox.sh
+
+            - name: Panel end to end
+              if: ${{ !cancelled() }}
+              run: xvfb-run --auto-servernum npm run test:extension-e2e:firefox
+
+            - name: Lifecycle
+              if: ${{ !cancelled() }}
+              run: xvfb-run --auto-servernum npm run test:extension-lifecycle:firefox
+
+            - name: Coexistence
+              if: ${{ !cancelled() }}
+              run: xvfb-run --auto-servernum npm run test:extension-coexistence:firefox
+
+            - name: Upload results, traces and screenshots
+              if: ${{ !cancelled() }}
+              uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+              with:
+                  name: firefox-extension-results
+                  path: artifacts/extension-*
+                  if-no-files-found: error
+                  retention-days: 14
+
+    release-gate:
+        name: Release gate
+        # The one check for branch protection to require.
+        needs: [checks, chrome-extension, firefox-extension]
+        if: ${{ always() }}
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        steps:
+            - name: Require every job to have passed
+              env:
+                  NEEDS: ${{ toJSON(needs) }}
+              run: |
+                  echo "$NEEDS"
+                  echo "$NEEDS" | jq -e 'all(.[]; .result == "success")'

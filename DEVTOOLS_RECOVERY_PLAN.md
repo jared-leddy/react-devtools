@@ -442,6 +442,29 @@ is discovered; do not turn each implementation detail into another phase.
       Acceptance: deliberately break the RPC link and a key visual rule; the relevant
       CI gates fail. Update obsolete tests, not merely their expected placeholder text.
 
+### Found During R29-R32
+
+Not yet ordered against R33-R38, and without GitHub issues.
+
+- [ ] **R39 - Show component search matches as Vue does.**
+      A match stays hidden inside its collapsed parents. Vue DevTools lists matches
+      at the top level. Acceptance: searching a nested component shows its row
+      without opening anything, and the product smoke test stops opening parents.
+- [ ] **R40 - Fit the Graph page to a narrow panel.**
+      At 360 px the graph opens partly outside the view and its toolbar is cut off.
+      Acceptance: the graph is fitted on open, the toolbar stays usable, and the
+      panel layout test selects a module at 360 and 420 px.
+- [ ] **R41 - Replace the outdated popup picture.**
+      The enabled popup shows `devtools-screenshot.png`, taken before the port.
+      Acceptance: it shows the current panel and the popup baseline is reviewed.
+- [ ] **R42 - Reconcile the Overview component count with the tree.**
+      Overview counted 13 components where the tree listed 7 rows. Acceptance: the
+      two agree with each other, or the difference is explained where it is shown.
+- [ ] **R43 - Remove the pre-port test scripts.**
+      The model, identity, values, picker and lifecycle smokes and the `native-*`
+      and `firefox-*` harnesses drive controls that no longer exist. Acceptance:
+      they and their entries in `package.json` are gone and the gates still pass.
+
 ### G. Public Browser Distribution
 
 - [ ] **R33 - Separate development/test and store manifests.**

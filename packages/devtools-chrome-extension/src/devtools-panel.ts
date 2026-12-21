@@ -3,6 +3,7 @@ import {
     setClientRouteEnvironment
 } from '@devtools/client';
 import '@devtools/client/style.css';
+import '@devtools/ui/fonts.css';
 import { createDevToolsSession } from '@devtools/core/browser';
 
 interface ChromeDevToolsPanelLike {

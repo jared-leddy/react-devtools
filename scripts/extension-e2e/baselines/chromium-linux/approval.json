@@ -1,0 +1,50 @@
+{
+    "components-dark": {
+        "approvedBy": null,
+        "sha256": "a1fb4b5dfcc100bd8eabc6ee2f16182299df82964e0922b9c0be948376d146ad"
+    },
+    "components-light": {
+        "approvedBy": null,
+        "sha256": "67ef4d7187a6a820adebc10391db01c32bcd01a89d1b613d7de836a4791044da"
+    },
+    "picker-panel": {
+        "approvedBy": null,
+        "sha256": "1f758091131c015eefdc7bdca0acb5567ded419fbd50671e231d1cd0c4474a70"
+    },
+    "picker-page": {
+        "approvedBy": null,
+        "sha256": "2c843911f967f8f5416793eae6bb5f9f83992efe4e74027d32616ecd927088c6"
+    },
+    "overview": {
+        "approvedBy": null,
+        "sha256": "8680e2d8dadc98b5d15f62a4b915787e5ad9bc2bd525778dfc9f9453acdd1fc2"
+    },
+    "settings": {
+        "approvedBy": null,
+        "sha256": "f05f9b9d9f8882f4ef29324454f2d65b81055f338a2dbb97225069b77a9e18df"
+    },
+    "timeline": {
+        "approvedBy": null,
+        "sha256": "4ca3be0b7485c15903668184dda1f0b43b3336d280dfe6d235a087327f8390f9"
+    },
+    "shell-menu": {
+        "approvedBy": null,
+        "sha256": "9ba9ea5dce87bdf02c9d05cccd69437636e164b4861f2e276846c60697c2e694"
+    },
+    "stores": {
+        "approvedBy": null,
+        "sha256": "011758ae5169f9d6824d7f71e57460477b14a1d8586ed6604d3e6ff6da8d93b6"
+    },
+    "popup-enabled": {
+        "approvedBy": null,
+        "sha256": "840866dde51e4371f3fa21780c29cf6de880348df45b11acba35b04f0e33ce8c"
+    },
+    "popup-disabled": {
+        "approvedBy": null,
+        "sha256": "b8a57e26ee4cd60f6235df21790ddc9e96b73462b49ee1aae49c02be20d72c65"
+    },
+    "popup-not-found": {
+        "approvedBy": null,
+        "sha256": "d64230cfb24ac2642c0982caa6c805bd7eeeaef5bd4043b54fbe0838ef72fc5a"
+    }
+}

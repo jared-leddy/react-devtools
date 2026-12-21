@@ -1,12 +1,22 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import {
+    chmodSync,
+    mkdirSync,
+    mkdtempSync,
+    rmSync,
+    writeFileSync
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import process from 'node:process';
 import { test } from 'node:test';
 import {
     createFirefoxUatInstructions,
+    launchFirefoxUat,
     parseCli,
     resolveFirefoxExecutablePath,
+    runCli,
     verifyFirefoxDist
 } from './firefox-temporary-addon-uat.mjs';
 
@@ -85,4 +95,76 @@ test('prints the Firefox UAT evidence checklist', () => {
     assert.match(instructions, /Load Temporary Add-on/);
     assert.match(instructions, /state viewer updates/);
     assert.match(instructions, /panel reconnects/);
+});
+
+test('accepts each flag in both of its forms', () => {
+    assert.deepEqual(
+        parseCli([
+            '--firefox',
+            '/a',
+            '--manifest=b.json',
+            '--playground-url',
+            'http://c'
+        ]),
+        {
+            firefox: '/a',
+            launch: true,
+            manifest: 'b.json',
+            playgroundUrl: 'http://c'
+        }
+    );
+});
+
+test('launches Firefox detached on the debugging and playground pages', () => {
+    const calls = [];
+    let released = false;
+    launchFirefoxUat({
+        firefoxExecutablePath: '/firefox',
+        playgroundUrl: 'http://play',
+        spawnProcess: (...args) => {
+            calls.push(args);
+
+            return { unref: () => (released = true) };
+        }
+    });
+
+    assert.equal(calls[0][0], '/firefox');
+    assert.equal(calls[0][1].at(-1), 'http://play');
+    assert.equal(released, true);
+});
+
+test('the command line checks the build and prints the steps', (context) => {
+    const root = mkdtempSync(join(tmpdir(), 'firefox-uat-'));
+    context.after(() => rmSync(root, { recursive: true }));
+    const browser = join(root, 'firefox');
+    writeFileSync(browser, '#!/bin/sh\necho "Mozilla Firefox 1.0"\n');
+    chmodSync(browser, 0o755);
+    const args = [`--firefox=${browser}`, '--manifest=dist/manifest.json'];
+    const lines = [];
+    const options = { cwd: root, stdout: (line) => lines.push(line) };
+
+    assert.throws(
+        () => runCli([...args, '--no-launch'], options),
+        /missing required files/
+    );
+
+    mkdirSync(join(root, 'dist'));
+    for (const file of verifyFirefoxDist({
+        cwd: root,
+        manifest: 'dist/manifest.json'
+    }).missing)
+        writeFileSync(join(root, 'dist', file), file);
+
+    runCli([...args, '--no-launch'], options);
+    assert.match(lines.join('\n'), /Mozilla Firefox 1\.0/);
+    runCli(args, options);
+    assert.equal(lines.at(-1), 'Firefox UAT surfaces launched.');
+
+    const bad = spawnSync(
+        process.execPath,
+        ['scripts/firefox-temporary-addon-uat.mjs', '--wat'],
+        { encoding: 'utf8' }
+    );
+    assert.equal(bad.status, 1);
+    assert.match(bad.stderr, /unknown argument/);
 });

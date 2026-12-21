@@ -105,6 +105,12 @@ export async function runSuite(suite, driver, output) {
             ok: false
         });
         console.error(`FAIL ${current ?? 'setup'}: ${error.stack}`);
+        // Keep what the browser showed; failing to must not hide the failure.
+        await driver
+            .evidence(output)
+            .catch((problem) =>
+                console.error(`No evidence kept: ${problem.message}`)
+            );
     } finally {
         await driver.close();
         for (const server of running) server.kill();
