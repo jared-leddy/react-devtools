@@ -12,6 +12,8 @@ export type ButtonVariant =
     | 'warning';
 
 export interface ButtonProps {
+    /** Accessible name for icon-only buttons. */
+    'aria-label'?: string;
     /** Render as another element, for example a router link (Vue `router-link`). */
     as?: ElementType;
     children?: ReactNode;

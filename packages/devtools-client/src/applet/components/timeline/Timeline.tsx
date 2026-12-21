@@ -1,6 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import type { TimelineEventRecord } from '@devtools/core/browser';
 import { Pane, Splitpanes } from '../../../components/common/Splitpanes';
+import { useElementWidth } from '../../../composables/element-width';
 import { ExpandedProvider } from '../../composables/toggle-expanded';
 import type { InspectorStateField } from '../../utils/state';
 import { Input } from '@devtools/ui/kit';
@@ -32,6 +33,8 @@ export function Timeline({
     header?: ReactNode;
 }) {
     const [selected, setSelected] = useState(0);
+    const { ref, width } = useElementWidth<HTMLDivElement>();
+    const stacked = width > 0 && width < 520;
     const [filter, setFilter] = useState('');
     const events = useMemo(() => {
         const needle = filter.trim().toLowerCase();
@@ -62,7 +65,7 @@ export function Timeline({
         return result;
     }, [events, info]);
     return (
-        <div className="relative flex h-full flex-col">
+        <div className="relative flex h-full flex-col" ref={ref}>
             {header}
             {allEvents.length ? (
                 <div className="flex px-3 pt-1 pb-2">
@@ -77,7 +80,7 @@ export function Timeline({
             {events.length ? (
                 <div className="flex-1 overflow-hidden">
                     <ExpandedProvider id="timeline-state" initial={['0', '1']}>
-                        <Splitpanes className="h-full">
+                        <Splitpanes className="h-full" horizontal={stacked}>
                             <Pane className="h-full" size={40}>
                                 <div className="no-scrollbar h-full overflow-scroll select-none">
                                     <EventList

@@ -201,6 +201,30 @@
         transition: none !important;
         animation: none !important;
     }
+    @media (prefers-reduced-motion: reduce) {
+        html,
+        html * {
+            transition: none !important;
+            animation: none !important;
+        }
+    }
+    a:focus-visible,
+    button:focus-visible,
+    summary:focus-visible,
+    [role='button']:focus-visible,
+    [role='separator']:focus-visible,
+    [tabindex]:focus-visible {
+        outline: 2px solid var(--color-primary-700);
+        outline-offset: 1px;
+    }
+    html.dark a:focus-visible,
+    html.dark button:focus-visible,
+    html.dark summary:focus-visible,
+    html.dark [role='button']:focus-visible,
+    html.dark [role='separator']:focus-visible,
+    html.dark [tabindex]:focus-visible {
+        outline-color: var(--color-primary-500);
+    }
     html.dark {
         color-scheme: dark;
     }

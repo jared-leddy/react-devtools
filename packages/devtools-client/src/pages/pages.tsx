@@ -30,6 +30,7 @@ export function PagesPage() {
                         <span className="opacity-50">Route to test</span>
                     </div>
                     <Input
+                        aria-label="Route to test"
                         className={cx(
                             routeInput &&
                                 (matched.length

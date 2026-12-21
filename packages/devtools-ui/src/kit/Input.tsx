@@ -10,6 +10,8 @@ import { Icon } from './Icon';
 import { LoadingIndicator } from './LoadingIndicator';
 
 export interface InputProps {
+    /** Accessible name when there is no visible label or placeholder. */
+    'aria-label'?: string;
     autoFocus?: boolean;
     /** Classes for the root element (the Vue `class` attribute). */
     className?: string;
@@ -34,6 +36,7 @@ const iconClasses =
 
 /** Port of ui/src/components/Input.vue (v-model becomes value/onChange). */
 export function Input({
+    'aria-label': ariaLabel,
     autoFocus = false,
     className,
     disabled: disabledProp = false,
@@ -79,7 +82,9 @@ export function Input({
                 focused && 'focused',
                 variant === 'warning'
                     ? 'border-warning-500 dark:border-warning-300'
-                    : 'border-primary-100 dark:border-gray-700',
+                    : focused && !noFocusAnimation
+                      ? 'border-primary-700 dark:border-primary-500'
+                      : 'border-primary-100 dark:border-gray-700',
                 className
             )}
             onClick={() => setFocused(true)}
@@ -90,9 +95,11 @@ export function Input({
                 </div>
             ) : null}
             <input
+                aria-label={ariaLabel}
                 className="ui-base w-full bg-transparent text-inherit outline-none placeholder:text-gray-500 dark:placeholder:text-gray-300"
                 disabled={disabled || readonly}
                 onBlur={() => setFocused(false)}
+                onFocus={() => setFocused(true)}
                 onChange={(event: ChangeEvent<HTMLInputElement>) =>
                     onChange(event.target.value)
                 }

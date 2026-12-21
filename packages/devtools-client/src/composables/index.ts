@@ -3,6 +3,7 @@ export * from './collapse';
 export * from './custom-inspector-tabs';
 export * from './devtools-state';
 export * from './editor';
+export * from './element-width';
 export * from './host';
 export * from './hover';
 export * from './inspector';

@@ -212,6 +212,26 @@ describe('form controls', () => {
         expect(container.firstChild).toHaveClass('cursor-not-allowed');
     });
 
+    it('Input shows its focus state for keyboard focus and takes an accessible name', () => {
+        const { container } = render(
+            <Input aria-label="Route" onChange={jest.fn()} value="" />
+        );
+        const input = screen.getByLabelText('Route');
+        expect(container.firstChild).not.toHaveClass('focused');
+        fireEvent.focus(input);
+        expect(container.firstChild).toHaveClass('focused');
+        expect(container.firstChild).toHaveClass('border-primary-700');
+        fireEvent.blur(input);
+        expect(container.firstChild).not.toHaveClass('focused');
+    });
+
+    it('Button passes an accessible name to icon-only buttons', () => {
+        render(<kit.Button aria-label="More actions" icon={<i />} />);
+        expect(
+            screen.getByRole('button', { name: 'More actions' })
+        ).toBeInTheDocument();
+    });
+
     it('Input forwards Tab key presses', () => {
         const onKeyTab = jest.fn();
         render(

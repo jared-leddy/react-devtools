@@ -26,7 +26,11 @@ export function StateFieldEditor({
             <div className={cx(!hovering && !popupVisible && 'opacity-0')}>
                 <Dropdown
                     buttonIcon={<IconSvg name="i-material-symbols:more-vert" />}
-                    buttonProps={{ flat: true, size: 'mini' }}
+                    buttonProps={{
+                        'aria-label': 'More actions',
+                        flat: true,
+                        size: 'mini'
+                    }}
                     disabled={!supported && !onEdit}
                     onVisibleChange={setPopupVisible}
                     popper={() => (
