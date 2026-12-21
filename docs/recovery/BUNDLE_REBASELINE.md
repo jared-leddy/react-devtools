@@ -46,3 +46,7 @@ The extension limits were 870,000 / 258,000 and are tightened here; the other fo
 ## Update after the session data feeds
 
 The feed (kit registry, page-backend sync, asset detail rows) added about 1.6 KB raw to the client library and 2 KB to the overlay. The table shows the sizes and limits after it: `client-library` is now 250,000 / 54,000 and `client-standalone` gzip 167,000. The table's actual sizes were remeasured; the "Where the growth comes from" figures above are from R26.
+
+## Update after the Components tag colors
+
+`client-library` raised to 251,000 raw / 54,500 gzip (measured 250,204 / 54,086) for the tag colour table. `overlay` gzip is at 144,951 of 145,000.

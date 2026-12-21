@@ -27,7 +27,7 @@ export function SelectiveList({
                 >
                     {item.label}
                     {item.tags?.map((tag, index) => (
-                        <NodeTag key={index} tag={tag.label} />
+                        <NodeTag key={index} tag={tag} />
                     ))}
                 </li>
             ))}

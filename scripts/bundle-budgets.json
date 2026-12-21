@@ -2,8 +2,8 @@
     {
         "name": "client-library",
         "directory": "packages/devtools-client/dist/library",
-        "rawBytes": 250000,
-        "gzipBytes": 54000
+        "rawBytes": 251000,
+        "gzipBytes": 54500
     },
     {
         "name": "client-standalone",

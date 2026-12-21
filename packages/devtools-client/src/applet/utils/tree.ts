@@ -1,4 +1,5 @@
 import type { ComponentNode } from '@devtools/core/browser';
+import { componentTreeTags } from '../components/NodeTag';
 import type { ComponentTreeNode } from '../components/TreeViewer';
 
 /**
@@ -20,7 +21,7 @@ export function toTreeNodes(components: ComponentNode[]): ComponentTreeNode[] {
         id: node.id,
         name: node.displayName,
         renderKey: node.key,
-        tags: node.tags
+        tags: componentTreeTags(node.tags)
     });
     return components.filter((node) => !childIds.has(node.id)).map(convert);
 }

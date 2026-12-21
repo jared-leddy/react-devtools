@@ -41,8 +41,11 @@ select and Debug button, and the empty states.
 | Accent     | green in Vue, blue in React                                                                | intended: the React logo blue                                                                                            |
 
 No structural difference was found that is not explained by missing session
-data. The unexplained-by-data items to look at next are the Timeline header
-(recording controls) and the Components tag colors.
+data. The unexplained-by-data items were the Timeline header (recording controls,
+fixed in R25) and the Components tag colors, fixed in P6: a tree row now shows
+only the tags that set a component apart (class, memo, forward-ref, lazy,
+suspense, offscreen, portal, context provider and consumer, error boundary), in
+colour, as Vue does, and custom inspector tags keep the plugin's colours.
 
 ## Found by the computed-style probes
 
