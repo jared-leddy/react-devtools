@@ -247,4 +247,116 @@ describe('displayable value formatter', () => {
             }
         });
     });
+    describe('hostile values', () => {
+        it('never invokes getters, setters or toString/toJSON', () => {
+            const calls = jest.fn();
+            const value = {
+                get exploding() {
+                    calls();
+                    throw new Error('getter ran');
+                },
+                toJSON: calls,
+                toString: calls
+            };
+
+            expect(() => formatDisplayableValue(value)).not.toThrow();
+            expect(calls).not.toHaveBeenCalled();
+        });
+
+        it('survives proxies whose traps throw', () => {
+            const trap = () => {
+                throw new Error('trap');
+            };
+            const hostile = new Proxy(
+                {},
+                {
+                    get: trap,
+                    getOwnPropertyDescriptor: trap,
+                    getPrototypeOf: trap,
+                    has: trap,
+                    ownKeys: trap
+                }
+            );
+
+            expect(() => formatDisplayableValue(hostile)).not.toThrow();
+            expect(() =>
+                formatDisplayableValue({ nested: hostile })
+            ).not.toThrow();
+        });
+
+        it('reads only a bounded number of keys from a huge object', () => {
+            const huge: Record<string, number> = {};
+            for (let index = 0; index < 200_000; index++)
+                huge[`k${index}`] = index;
+            const started = Date.now();
+            const result = formatDisplayableValue(huge, { maxEntries: 10 });
+
+            expect(Date.now() - started).toBeLessThan(500);
+            expect(result).toMatchObject({
+                _custom: { truncated: true, type: 'object' }
+            });
+            expect(
+                Object.keys(
+                    (result as { _custom: { value: object } })._custom.value
+                )
+            ).toHaveLength(10);
+        });
+
+        it('bounds huge arrays, maps and sets', () => {
+            const started = Date.now();
+            const array = new Array(5_000_000).fill(0);
+            const map = new Map(
+                Array.from({ length: 100_000 }, (_, index) => [index, index])
+            );
+            const set = new Set(
+                Array.from({ length: 100_000 }, (_, index) => index)
+            );
+
+            for (const value of [array, map, set])
+                expect(
+                    formatDisplayableValue(value, { maxEntries: 10 })
+                ).toMatchObject({ _custom: { truncated: true } });
+            expect(Date.now() - started).toBeLessThan(2000);
+        });
+
+        it('handles deep nesting, cycles, BigInt and symbols', () => {
+            let deep: unknown = 'leaf';
+            for (let index = 0; index < 10_000; index++) deep = { deep };
+            const cyclic: Record<string, unknown> = { n: 1n, s: Symbol('s') };
+            cyclic.self = cyclic;
+
+            expect(() => formatDisplayableValue(deep)).not.toThrow();
+            expect(() => formatDisplayableValue(cyclic)).not.toThrow();
+            expect(JSON.stringify(formatDisplayableValue(cyclic))).toContain(
+                'self'
+            );
+        });
+
+        it('clips unbounded names and keys', () => {
+            const long = 'x'.repeat(100_000);
+            const fn = Object.defineProperty(() => 0, 'name', { value: long });
+            const result = JSON.stringify(
+                formatDisplayableValue({ [long]: fn, re: new RegExp(long) })
+            );
+
+            expect(result.length).toBeLessThan(5_000);
+        });
+
+        it('does not evaluate DOM-like accessors', () => {
+            const read = jest.fn();
+            const node = Object.defineProperties(
+                {},
+                {
+                    nodeName: { enumerable: true, value: 'DIV' },
+                    nodeType: { enumerable: true, value: 1 },
+                    tagName: { enumerable: true, value: 'DIV' },
+                    innerHTML: { enumerable: true, get: read },
+                    ownerDocument: { enumerable: true, get: read }
+                }
+            );
+
+            expect(() => formatDisplayableValue(node)).not.toThrow();
+            expect(read).not.toHaveBeenCalled();
+        });
+    });
 });

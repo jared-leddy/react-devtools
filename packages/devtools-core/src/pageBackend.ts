@@ -194,7 +194,7 @@ export function createPageBackend(
     const server = createRpcServer<
         import('@devtools/core').DevToolsCoreClientFunctions,
         DevToolsCoreServerFunctions
-    >(serverFunctions, {
+    >(exposePanelFunctions(serverFunctions), {
         channel,
         options: { timeout: 5000 },
         onDisconnect: () => updates.suspend()
@@ -337,6 +337,44 @@ function createUserAppServerFunctions(
             return coreFunctions.highlightComponent(request);
         }
     };
+}
+
+/**
+ * The only methods a remote peer may invoke on the page. Everything else on
+ * the server object (store mutators, plugin registration, state replacement)
+ * is for in-process use and is never reachable over the wire, because page
+ * messaging cannot prove its sender is the extension.
+ */
+export const PAGE_RPC_ALLOWLIST = [
+    'clearHighlight',
+    'disconnectSession',
+    'editInspectorState',
+    'getComponentState',
+    'getComponents',
+    'getSessionRevision',
+    'getSessionSnapshot',
+    'handshake',
+    'highlightComponent',
+    'navigateApp',
+    'runCommand',
+    'scrollToComponent',
+    'selectComponent',
+    'selectRoot',
+    'sendInspectorState',
+    'sendInspectorTree',
+    'setInspectMode',
+    'toggleInspectMode'
+] as const satisfies ReadonlyArray<keyof DevToolsCoreServerFunctions>;
+
+function exposePanelFunctions(
+    functions: DevToolsCoreServerFunctions
+): DevToolsCoreServerFunctions {
+    // A null prototype keeps names such as `constructor` from resolving.
+    const exposed = Object.create(null) as Record<string, unknown>;
+
+    for (const name of PAGE_RPC_ALLOWLIST) exposed[name] = functions[name];
+
+    return exposed as unknown as DevToolsCoreServerFunctions;
 }
 
 function createSessionState(store: DevToolsCoreStateStore) {

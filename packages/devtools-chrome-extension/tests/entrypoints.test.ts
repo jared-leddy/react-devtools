@@ -101,6 +101,60 @@ describe('extension entrypoints', () => {
         });
     });
 
+    it('relays only bounded RPC payloads and ignores spoofed ports', async () => {
+        const chrome = createMockBackgroundChrome();
+        (globalThis as typeof globalThis & { chrome?: unknown }).chrome =
+            chrome.api;
+        await import('../src/background');
+        const panel = createMockBackgroundPort('101');
+        const page = createMockBackgroundPort('content-script', 101);
+        chrome.connect(panel);
+        chrome.connect(page);
+
+        const deep: Record<string, unknown> = {};
+        let cursor = deep;
+        for (let index = 0; index < 200; index++) {
+            cursor.next = {};
+            cursor = cursor.next as Record<string, unknown>;
+        }
+        const hostile = JSON.parse('{"json":{"__proto__":{"polluted":true}}}');
+        for (const payload of [
+            'text',
+            42,
+            null,
+            [1, 2],
+            { event: '__react-devtools-extension-disconnect__' },
+            { json: 1, extra: true },
+            { json: () => undefined },
+            { json: deep },
+            hostile
+        ]) {
+            page.emitMessage(payload);
+            panel.emitMessage(payload);
+        }
+        expect(panel.sentMessages).toEqual([]);
+        expect(page.sentMessages).toEqual([]);
+
+        page.emitMessage({ json: { t: 's' }, meta: { values: [] } });
+        expect(panel.sentMessages).toHaveLength(1);
+
+        const webPagePanel = createMockBackgroundPort('202');
+        webPagePanel.sender = { tab: { id: 202 } };
+        const pagePort202 = createMockBackgroundPort('content-script', 202);
+        chrome.connect(webPagePanel);
+        chrome.connect(pagePort202);
+        webPagePanel.emitMessage({ json: 'from-a-web-page' });
+        expect(pagePort202.sentMessages).toEqual([]);
+
+        const foreign = createMockBackgroundPort('content-script', 303);
+        foreign.sender = { id: 'another-extension', tab: { id: 303 } };
+        const foreignPanel = createMockBackgroundPort('303');
+        chrome.connect(foreign);
+        chrome.connect(foreignPanel);
+        foreignPanel.emitMessage({ json: 'x' });
+        expect(foreign.sentMessages).toEqual([]);
+    });
+
     it('relays background ports only within the same tab', async () => {
         const chrome = createMockBackgroundChrome();
         (globalThis as typeof globalThis & { chrome?: unknown }).chrome =
@@ -119,15 +173,23 @@ describe('extension entrypoints', () => {
         chrome.connect(tabTwoPagePort);
         chrome.updateTab(101, { status: 'loading' });
 
-        tabOnePanelPort.emitMessage({ from: 'panel-101' });
-        tabOnePagePort.emitMessage({ from: 'page-101' });
-        tabTwoPanelPort.emitMessage({ from: 'panel-202' });
-        tabTwoPagePort.emitMessage({ from: 'page-202' });
+        tabOnePanelPort.emitMessage({ json: { from: 'panel-101' } });
+        tabOnePagePort.emitMessage({ json: { from: 'page-101' } });
+        tabTwoPanelPort.emitMessage({ json: { from: 'panel-202' } });
+        tabTwoPagePort.emitMessage({ json: { from: 'page-202' } });
 
-        expect(tabOnePagePort.sentMessages).toEqual([{ from: 'panel-101' }]);
-        expect(tabOnePanelPort.sentMessages).toEqual([{ from: 'page-101' }]);
-        expect(tabTwoPagePort.sentMessages).toEqual([{ from: 'panel-202' }]);
-        expect(tabTwoPanelPort.sentMessages).toEqual([{ from: 'page-202' }]);
+        expect(tabOnePagePort.sentMessages).toEqual([
+            { json: { from: 'panel-101' } }
+        ]);
+        expect(tabOnePanelPort.sentMessages).toEqual([
+            { json: { from: 'page-101' } }
+        ]);
+        expect(tabTwoPagePort.sentMessages).toEqual([
+            { json: { from: 'panel-202' } }
+        ]);
+        expect(tabTwoPanelPort.sentMessages).toEqual([
+            { json: { from: 'page-202' } }
+        ]);
     });
 
     it('isolates frames and retired documents and rejects a second live panel', async () => {
@@ -142,23 +204,27 @@ describe('extension entrypoints', () => {
         const frame = createMockBackgroundPort('content-script', 101);
         frame.sender = { tab: { id: 101 }, frameId: 3 };
         chrome.connect(frame);
-        frame.emitMessage('foreign-frame');
-        panel.emitMessage('top-only');
-        expect(page.sentMessages).toEqual(['top-only']);
+        frame.emitMessage({ json: 'foreign-frame' });
+        panel.emitMessage({ json: 'top-only' });
+        expect(page.sentMessages).toEqual([{ json: 'top-only' }]);
         expect(frame.sentMessages).toEqual([]);
         const next = createMockBackgroundPort('content-script', 101);
         chrome.connect(next);
-        page.emitMessage('retired-document');
-        next.emitMessage('new-document');
-        expect(panel.sentMessages).toContain('new-document');
-        expect(panel.sentMessages).not.toContain('retired-document');
+        page.emitMessage({ json: 'retired-document' });
+        next.emitMessage({ json: 'new-document' });
+        expect(panel.sentMessages).toContainEqual({ json: 'new-document' });
+        expect(panel.sentMessages).not.toContainEqual({
+            json: 'retired-document'
+        });
         const duplicate = createMockBackgroundPort('101');
         chrome.connect(duplicate);
-        duplicate.emitMessage('duplicate-panel');
-        expect(next.sentMessages).not.toContain('duplicate-panel');
+        duplicate.emitMessage({ json: 'duplicate-panel' });
+        expect(next.sentMessages).not.toContainEqual({
+            json: 'duplicate-panel'
+        });
         chrome.removeTab(101);
-        next.emitMessage('closed-tab');
-        expect(panel.sentMessages).not.toContain('closed-tab');
+        next.emitMessage({ json: 'closed-tab' });
+        expect(panel.sentMessages).not.toContainEqual({ json: 'closed-tab' });
     });
 
     it('cleans background tab state on disconnect, close, and navigation', async () => {
@@ -550,7 +616,7 @@ describe('extension entrypoints', () => {
                 source: window,
                 data: {
                     event: EXTENSION_RPC_EVENT_KEY,
-                    payload: { from: 'page' },
+                    payload: { json: { from: 'page' } },
                     source: EXTENSION_RPC_MESSAGE_SOURCE.SERVER_TO_PROXY
                 }
             })
@@ -560,14 +626,14 @@ describe('extension entrypoints', () => {
                 source: window,
                 data: {
                     event: EXTENSION_RPC_EVENT_KEY,
-                    payload: { ignored: true },
+                    payload: { json: { ignored: true } },
                     source: EXTENSION_RPC_MESSAGE_SOURCE.PROXY_TO_SERVER
                 }
             })
         );
-        proxyPort.emitMessage({ from: 'background' });
+        proxyPort.emitMessage({ json: { from: 'background' } });
         proxyPort.disconnect();
-        proxyPort.emitMessage({ ignored: 'after-disconnect' });
+        proxyPort.emitMessage({ json: { ignored: 'after-disconnect' } });
 
         expect(onReady).toHaveBeenCalledWith(
             expect.objectContaining({
@@ -577,10 +643,10 @@ describe('extension entrypoints', () => {
                 }
             })
         );
-        expect(proxyPort.sentMessages).toEqual([{ from: 'page' }]);
+        expect(proxyPort.sentMessages).toEqual([{ json: { from: 'page' } }]);
         expect(postedMessages).toContainEqual({
             event: EXTENSION_RPC_EVENT_KEY,
-            payload: { from: 'background' },
+            payload: { json: { from: 'background' } },
             source: EXTENSION_RPC_MESSAGE_SOURCE.PROXY_TO_SERVER
         });
         expect(sentMessages).toEqual([
@@ -1204,6 +1270,7 @@ function createMockBackgroundChrome() {
         api: {
             action,
             runtime: {
+                id: 'react-devtools',
                 onConnect: {
                     addListener(listener: (port: MockBackgroundPort) => void) {
                         connectListeners.push(listener);

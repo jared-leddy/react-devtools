@@ -195,9 +195,14 @@ describe('messaging RPC core', () => {
             ids: new Set(['x']),
             values: new Map([['answer', 42]])
         };
-        const serialized = rpcSerializer.serialize(payload);
-        const deserialized =
-            rpcSerializer.deserialize<typeof payload>(serialized);
+        const serialized = rpcSerializer.serialize({
+            i: 'x',
+            r: payload,
+            t: 's'
+        });
+        const deserialized = rpcSerializer.deserialize<{
+            r: typeof payload;
+        }>(serialized).r;
 
         expect(deserialized.ids).toBeInstanceOf(Set);
         expect(deserialized.values).toBeInstanceOf(Map);

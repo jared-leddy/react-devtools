@@ -1,4 +1,4 @@
-import { createPageBackend } from '../src/pageBackend.js';
+import { createPageBackend, PAGE_RPC_ALLOWLIST } from '../src/pageBackend.js';
 import { createExtensionServerChannel } from '@devtools/kit';
 jest.mock('@devtools/kit', () => ({
     ...jest.requireActual('@devtools/kit'),
@@ -40,6 +40,43 @@ describe('shared page backend', () => {
         } finally {
             warning.mockRestore();
         }
+    });
+    it('exposes only the panel allowlist over RPC', () => {
+        const target = createMockUserAppWindow();
+        const { createRpcServer } = jest.requireMock('@devtools/kit') as {
+            createRpcServer: jest.Mock;
+        };
+        const backend = createPageBackend(
+            target,
+            createExtensionServerChannel()
+        );
+        const exposed = createRpcServer.mock.calls.at(-1)![0] as Record<
+            string,
+            unknown
+        >;
+
+        expect(Object.keys(exposed).sort()).toEqual(
+            [...PAGE_RPC_ALLOWLIST].sort()
+        );
+        for (const name of [
+            'updateState',
+            'updateRoots',
+            'updateRenderers',
+            'registerCustomInspector',
+            'registerCustomCommand',
+            'registerCustomTab',
+            'removeCustomCommand',
+            'recordFiberRootEvent',
+            'addTimelineEvent',
+            'addTimelineLayer',
+            'getState',
+            'constructor',
+            'hasOwnProperty',
+            '__proto__'
+        ])
+            expect(exposed[name]).toBeUndefined();
+        expect(Object.getPrototypeOf(exposed)).toBeNull();
+        backend.dispose?.();
     });
     it('keeps separately owned channels independent in the same document', () => {
         const target = createMockUserAppWindow();

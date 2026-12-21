@@ -8,6 +8,7 @@ interface ChromeRuntimeLike {
         setTitle?: (details: { tabId?: number; title: string }) => void;
     };
     runtime?: {
+        id?: string;
         onConnect?: {
             addListener?: (listener: (port: ExtensionPortLike) => void) => void;
         };
@@ -81,6 +82,7 @@ chromeApi?.runtime?.onMessage?.addListener?.((message, sender) => {
 });
 
 chromeApi?.runtime?.onConnect?.addListener?.((port) => {
+    if (!isOwnExtensionSender(chromeApi, port.sender)) return;
     const tabId = getPortTabId(port);
 
     if (tabId === undefined) {
@@ -193,6 +195,7 @@ function getTabPorts(tabId: number): TabPorts {
 
 function attachPortRelay(tabId: number, port: ExtensionPortLike) {
     const relayMessage = (message: unknown) => {
+        if (!isRelayablePayload(message)) return;
         const counterpart = getCounterpartPort(tabId, port);
 
         try {
@@ -257,6 +260,60 @@ function getCounterpartPort(
     return undefined;
 }
 
+const MAX_RELAY_NODES = 250_000;
+const MAX_RELAY_DEPTH = 64;
+
+/**
+ * The relay only forwards SuperJSON-wrapped RPC payloads (`{ json, meta? }`)
+ * of bounded size. Anything else a port sends is dropped, so neither a
+ * compromised content script nor a stray page script can push control
+ * messages (such as the disconnect event) or oversized data to the other end.
+ */
+function isRelayablePayload(value: unknown): boolean {
+    if (!isRecord(value) || Array.isArray(value)) return false;
+    let keys: string[];
+    try {
+        keys = Object.keys(value);
+    } catch {
+        return false;
+    }
+    if (
+        !keys.includes('json') ||
+        !keys.every((key) => key === 'json' || key === 'meta')
+    )
+        return false;
+
+    let nodes = 0;
+    const stack: Array<[unknown, number]> = [[value, 0]];
+    try {
+        while (stack.length > 0) {
+            const [current, depth] = stack.pop()!;
+            nodes += 1;
+            if (nodes > MAX_RELAY_NODES || depth > MAX_RELAY_DEPTH)
+                return false;
+            if (typeof current === 'function' || typeof current === 'symbol')
+                return false;
+            if (!isRecord(current)) continue;
+            for (const key of Object.keys(current)) {
+                if (key === '__proto__') return false;
+                stack.push([current[key], depth + 1]);
+            }
+        }
+    } catch {
+        return false;
+    }
+    return true;
+}
+
+function isOwnExtensionSender(
+    api: { runtime?: { id?: string } } | undefined,
+    sender: unknown
+) {
+    const own = api?.runtime?.id;
+    if (!own || !isRecord(sender) || sender.id === undefined) return true;
+    return sender.id === own;
+}
+
 function getPortTabId(port: ExtensionPortLike): number | undefined {
     if (port.name === CONTENT_SCRIPT_PORT_NAME) {
         if (
@@ -269,6 +326,9 @@ function getPortTabId(port: ExtensionPortLike): number | undefined {
     }
 
     if (!port.name || !/^\d+$/.test(port.name)) return undefined;
+    // Panel pages are extension pages: a port carrying a tab is a web page.
+    if (isRecord(port.sender) && port.sender.tab !== undefined)
+        return undefined;
     const tabId = Number(port.name);
 
     return Number.isInteger(tabId) && tabId >= 0 ? tabId : undefined;
