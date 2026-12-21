@@ -83,6 +83,33 @@ describe('ShellApp', () => {
         expect(screen.queryByText('Overview')).not.toBeInTheDocument();
     });
 
+    it('starts on the page named by ?route= and ignores unsafe values', () => {
+        updateDevtoolsClientState({ isFirstVisit: false });
+        window.history.pushState({}, '', '/?route=/router');
+        const first = render(
+            <DevToolsSessionProvider session={sessionFor('connected')}>
+                <ShellApp />
+            </DevToolsSessionProvider>
+        );
+        expect(
+            screen.getByText('No router inspector registered.')
+        ).toBeInTheDocument();
+        first.unmount();
+        resetDevtoolsClientState();
+        updateDevtoolsClientState({ isFirstVisit: false });
+
+        window.history.pushState({}, '', '/?route=//evil.test');
+        render(
+            <DevToolsSessionProvider session={sessionFor('connected')}>
+                <ShellApp />
+            </DevToolsSessionProvider>
+        );
+        expect(
+            screen.queryByText('No router inspector registered.')
+        ).not.toBeInTheDocument();
+        window.history.pushState({}, '', '/');
+    });
+
     it('shows a session error under the connecting screen', () => {
         renderShell(sessionFor('error', {}, 'Protocol mismatch'));
         expect(screen.getByText('Protocol mismatch')).toBeInTheDocument();

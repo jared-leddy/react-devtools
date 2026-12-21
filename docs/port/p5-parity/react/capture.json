@@ -1,0 +1,15 @@
+{
+    "captured": [
+        "overview",
+        "components",
+        "routes",
+        "timeline",
+        "assets",
+        "graph",
+        "stores",
+        "settings"
+    ],
+    "missing": [],
+    "target": "react",
+    "url": "http://localhost:9020/"
+}

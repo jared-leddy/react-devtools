@@ -8,10 +8,10 @@ export const viewport = { height: 828, width: 1920 };
 export const pages = [
     { id: 'overview', react: '/overview', vue: '/overview' },
     { id: 'components', react: '/components', vue: '/components' },
-    { id: 'routes', react: '/pages-routes', vue: '/pages' },
+    { id: 'routes', react: '/pages', vue: '/pages' },
     { id: 'timeline', react: '/timeline', vue: '/timeline' },
     { id: 'assets', react: '/assets', vue: '/assets' },
     { id: 'graph', react: '/graph', vue: '/graph' },
-    { id: 'stores', react: null, vue: '/pinia' },
+    { id: 'stores', react: '/stores', vue: '/pinia' },
     { id: 'settings', react: '/settings', vue: '/settings' }
 ];

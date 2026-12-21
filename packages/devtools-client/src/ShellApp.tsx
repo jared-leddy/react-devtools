@@ -85,7 +85,7 @@ function Shell() {
         );
     }, [reduceMotion]);
     useEffect(() => {
-        if (connected)
+        if (connected && !routeFromLocation())
             void navigate(isFirstVisit ? '/components' : route, {
                 replace: true
             });
@@ -193,6 +193,16 @@ function Shell() {
     );
 }
 
+/**
+ * Opening the client at `?route=/assets` starts on that page. Tabs the session
+ * has no data for are absent from the rail, so this is the only way to reach
+ * them directly (used by the parity harness).
+ */
+function routeFromLocation(): string[] | undefined {
+    const route = new URLSearchParams(window.location.search).get('route');
+    return route && /^\/(?!\/)/.test(route) ? [route] : undefined;
+}
+
 export interface ShellAppProps {
     initialEntries?: MemoryRouterProps['initialEntries'];
 }
@@ -203,7 +213,7 @@ export interface ShellAppProps {
  */
 export function ShellApp({ initialEntries }: ShellAppProps) {
     return (
-        <MemoryRouter initialEntries={initialEntries}>
+        <MemoryRouter initialEntries={initialEntries ?? routeFromLocation()}>
             <CommandRegistryProvider>
                 <Shell />
             </CommandRegistryProvider>

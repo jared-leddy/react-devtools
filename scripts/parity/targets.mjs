@@ -9,9 +9,7 @@ export const targets = {
     react: {
         routeKey: 'react',
         async clientUrl(page) {
-            const toggle = page.locator(
-                '[aria-label="Toggle React DevTools panel"]'
-            );
+            const toggle = page.locator('[aria-label="Toggle devtools panel"]');
             await toggle.waitFor({ state: 'attached', timeout: 30000 });
             const link = page.locator(
                 '[aria-label="Open React DevTools in separate window"]'
@@ -42,8 +40,20 @@ export async function openClient(context, fixturePage, targetName) {
     return client;
 }
 
+/**
+ * Opens an in-panel route. Tabs the session has no data for (Assets, Graph,
+ * Stores, Router on a fixture without them) are absent from the rail, so those
+ * fall back to reopening the client at `?route=` and render their empty state.
+ */
 export async function gotoPage(client, pagePath) {
     const link = client.locator(`a[href="${pagePath}"]`).first();
-    await link.click({ timeout: 10000 });
+    if (await link.isVisible().catch(() => false)) {
+        await link.click({ timeout: 10000 });
+    } else {
+        const url = new URL(client.url());
+        url.searchParams.set('route', pagePath);
+        await client.goto(url.href, { waitUntil: 'load' });
+        await client.waitForTimeout(1500);
+    }
     await client.waitForTimeout(600);
 }
