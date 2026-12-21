@@ -12,7 +12,7 @@ import {
 import { RootStateViewer } from '../../../components/state/RootStateViewer';
 import {
     useCanEditCustomInspector,
-    useCustomInspectorNodeState,
+    useCustomInspectorNodeStateResult,
     useCustomInspectorTree,
     useEditCustomInspectorState
 } from '../../../composables/custom-inspector-data';
@@ -26,6 +26,12 @@ import {
 } from '../../../utils/inspector';
 import { filterInspectorState } from '../../../utils/state';
 import { filterTreeNodes, flattenTreeNodes } from '../../../utils/tree';
+
+/** Sections the page computes or runs itself: shown, but not editable from the panel. */
+const STORE_SECTION_NOTICES: Record<string, string> = {
+    actions: 'Actions run inside the app. They cannot be called from here.',
+    getters: 'Computed from state, so read-only.'
+};
 
 export interface StoreViewProps {
     docLink: string;
@@ -70,7 +76,11 @@ function StoreViewContent({
     } = useCustomInspectorTree(inspector);
     const canEdit = useCanEditCustomInspector();
     const editState = useEditCustomInspectorState(inspector);
-    const remoteState = useCustomInspectorNodeState(inspector, selected);
+    const {
+        error: stateError,
+        state: remoteState,
+        status: stateStatus
+    } = useCustomInspectorNodeStateResult(inspector, selected);
     const fullTree = useMemo(
         () => toInspectorTreeNodes(remoteTree),
         [remoteTree]
@@ -153,7 +163,17 @@ function StoreViewContent({
                                 value={filterStateKey}
                             />
                         </div>
-                        {selected && groupCount ? (
+                        {stateStatus === 'error' ? (
+                            <div
+                                className="px-2 py-1 text-[0.75rem] text-rose-500"
+                                role="alert"
+                            >
+                                Could not read this state: {stateError}
+                            </div>
+                        ) : null}
+                        {selected && stateStatus === 'loading' ? (
+                            <Empty>Reading from the page...</Empty>
+                        ) : selected && groupCount ? (
                             <RootStateViewer
                                 className="no-scrollbar flex-1 overflow-scroll"
                                 data={displayState}
@@ -161,6 +181,7 @@ function StoreViewContent({
                                 expandedStateId="pinia-store-state"
                                 inspectorId={inspector.id}
                                 nodeId={selected}
+                                notices={STORE_SECTION_NOTICES}
                                 onEdit={({ path, value }) =>
                                     editState({
                                         nodeId: selected,

@@ -90,20 +90,28 @@ export function useCustomInspectorTree(
     return { status: 'ready', tree: loaded.tree ?? [] };
 }
 
-/** The state of one node of a custom inspector, fetched like the tree. */
-export function useCustomInspectorNodeState(
+export interface CustomInspectorNodeStateResult {
+    error?: string;
+    state: InspectorState | undefined;
+    /** Same meanings as the tree statuses; `loading` and `error` never show another node's state. */
+    status: CustomInspectorTreeStatus;
+}
+
+/** The state of one node of a custom inspector, with the lifecycle of the request. */
+export function useCustomInspectorNodeStateResult(
     inspector: CustomInspectorRecord,
     nodeId: string
-): InspectorState | undefined {
+): CustomInspectorNodeStateResult {
     const session = useDevToolsSession();
     const snapshot = useDevToolsSessionSnapshot();
     const revision = snapshot?.state?.inspectorRevision;
     const remote =
         snapshot?.status === 'connected' && snapshot.capabilities?.stores;
     const [loaded, setLoaded] = useState<{
+        error?: string;
         id: string;
         nodeId: string;
-        state: InspectorState;
+        state?: InspectorState;
     }>();
     const inspectCustomInspectorState = session?.inspectCustomInspectorState;
 
@@ -122,7 +130,22 @@ export function useCustomInspectorNodeState(
                         state: response.state
                     });
             })
-            .catch(() => {});
+            .catch((error: unknown) => {
+                if (current)
+                    setLoaded((previous) => ({
+                        error:
+                            error instanceof Error
+                                ? error.message
+                                : 'Could not read the state',
+                        id: inspector.id,
+                        nodeId,
+                        state:
+                            previous?.id === inspector.id &&
+                            previous.nodeId === nodeId
+                                ? previous.state
+                                : undefined
+                    }));
+            });
 
         return () => {
             current = false;
@@ -136,9 +159,26 @@ export function useCustomInspectorNodeState(
         session
     ]);
 
-    return remote && loaded?.id === inspector.id && loaded.nodeId === nodeId
-        ? loaded.state
-        : inspector.state;
+    if (!remote || !inspectCustomInspectorState || !nodeId)
+        return { state: inspector.state, status: 'static' };
+    if (loaded?.id !== inspector.id || loaded.nodeId !== nodeId)
+        return { state: undefined, status: 'loading' };
+    if (loaded.error)
+        return { error: loaded.error, state: loaded.state, status: 'error' };
+    return { state: loaded.state, status: 'ready' };
+}
+
+/** The state of one node of a custom inspector, fetched like the tree. */
+export function useCustomInspectorNodeState(
+    inspector: CustomInspectorRecord,
+    nodeId: string
+): InspectorState | undefined {
+    const { state, status } = useCustomInspectorNodeStateResult(
+        inspector,
+        nodeId
+    );
+
+    return status === 'loading' ? inspector.state : state;
 }
 
 /**

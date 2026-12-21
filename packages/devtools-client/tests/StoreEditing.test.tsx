@@ -36,12 +36,25 @@ function renderStores({
             ok: true
         })
     ),
+    nodeState = async () => ({
+        inspectorId: 'nekuta-stores',
+        nodeId: 'cart',
+        state: {
+            getters: [{ editable: false, key: 'total', value: 6 }],
+            state: [
+                { editable: true, key: 'items', value: 3 },
+                { editable: true, key: 'owner', value: 'ann' },
+                { editable: true, key: 'open', value: true }
+            ]
+        }
+    }),
     tree = async () => ({
         inspectorId: 'nekuta-stores',
         rootNodes: [{ id: 'cart', label: 'cart' }]
     })
 }: {
     edit?: jest.Mock;
+    nodeState?: () => Promise<unknown>;
     tree?: () => Promise<unknown>;
 } = {}) {
     const snapshot: DevToolsSessionSnapshot = {
@@ -67,18 +80,7 @@ function renderStores({
         dispose: () => {},
         editCustomInspectorState: edit,
         getSnapshot: () => snapshot,
-        inspectCustomInspectorState: async () => ({
-            inspectorId: 'nekuta-stores',
-            nodeId: 'cart',
-            state: {
-                getters: [{ editable: false, key: 'total', value: 6 }],
-                state: [
-                    { editable: true, key: 'items', value: 3 },
-                    { editable: true, key: 'owner', value: 'ann' },
-                    { editable: true, key: 'open', value: true }
-                ]
-            }
-        }),
+        inspectCustomInspectorState: nodeState,
         inspectCustomInspectorTree: tree,
         subscribe: () => () => {}
     } as unknown as DevToolsSession;
@@ -162,6 +164,50 @@ describe('Stores editing and lifecycle', () => {
         expect(await screen.findByRole('alert')).toHaveTextContent(
             'Could not read the page: page gone'
         );
+    });
+
+    it("says it is reading while a store state is on its way, never another store's", async () => {
+        renderStores({ nodeState: () => new Promise(() => {}) });
+
+        expect(
+            await screen.findByText('Reading from the page...')
+        ).toBeInTheDocument();
+        expect(screen.queryByText('items')).not.toBeInTheDocument();
+    });
+
+    it('says the state could not be read when the page refuses it', async () => {
+        renderStores({
+            nodeState: async () => {
+                throw new Error('store disposed');
+            }
+        });
+
+        expect(await screen.findByRole('alert')).toHaveTextContent(
+            'Could not read this state: store disposed'
+        );
+    });
+
+    it('explains that getters and actions are read-only', async () => {
+        renderStores({
+            nodeState: async () => ({
+                inspectorId: 'nekuta-stores',
+                nodeId: 'cart',
+                state: {
+                    actions: [{ editable: false, key: 'add', value: 'ƒ' }],
+                    getters: [{ editable: false, key: 'total', value: 6 }],
+                    state: [{ editable: true, key: 'items', value: 3 }]
+                }
+            })
+        });
+
+        expect(
+            await screen.findByText('Computed from state, so read-only.')
+        ).toBeInTheDocument();
+        expect(
+            screen.getByText(
+                'Actions run inside the app. They cannot be called from here.'
+            )
+        ).toBeInTheDocument();
     });
 
     it('edits a number in place and sends the plugin path to the page', async () => {
