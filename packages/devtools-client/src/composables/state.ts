@@ -13,6 +13,8 @@ export interface TabSettings {
 }
 
 export interface DevtoolsClientState {
+    /** Width of the Components tree pane, as a percentage. */
+    componentsSplit: number;
     expandSidebar: boolean;
     graphSettings: GraphSettings;
     interactionCloseOnOutsideClick: boolean;
@@ -37,6 +39,7 @@ export const clientStateMessage = 'react-devtools:client-state';
 /** Port of `clientStateFactory()`. */
 export function clientStateFactory(): DevtoolsClientState {
     return {
+        componentsSplit: 50,
         expandSidebar: false,
         graphSettings: { lib: false, node_modules: false, virtual: false },
         interactionCloseOnOutsideClick: false,

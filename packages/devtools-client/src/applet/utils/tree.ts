@@ -34,10 +34,15 @@ export function filterTreeNodes(
 export function flattenTreeNodes(
     nodes: ComponentTreeNode[]
 ): ComponentTreeNode[] {
-    return nodes.flatMap((node) => [
-        node,
-        ...flattenTreeNodes(node.children ?? [])
-    ]);
+    const flat: ComponentTreeNode[] = [];
+    const visit = (list: ComponentTreeNode[]) => {
+        for (const node of list) {
+            flat.push(node);
+            if (node.children) visit(node.children);
+        }
+    };
+    visit(nodes);
+    return flat;
 }
 
 /** Ids from the root down to `target`, excluding `target`. */
@@ -62,10 +67,14 @@ export function getVisibleIds(
     nodes: ComponentTreeNode[],
     expanded: string[]
 ): string[] {
-    return nodes.flatMap((node) => [
-        node.id,
-        ...(expanded.includes(node.id)
-            ? getVisibleIds(node.children ?? [], expanded)
-            : [])
-    ]);
+    const open = new Set(expanded);
+    const ids: string[] = [];
+    const visit = (list: ComponentTreeNode[]) => {
+        for (const node of list) {
+            ids.push(node.id);
+            if (node.children && open.has(node.id)) visit(node.children);
+        }
+    };
+    visit(nodes);
+    return ids;
 }

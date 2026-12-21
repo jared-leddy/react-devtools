@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { Tooltip } from '@devtools/ui/kit';
 import { useToggleExpanded } from '../composables/toggle-expanded';
 import { cx } from '../../utils/cx';
@@ -25,8 +26,48 @@ export interface TreeViewerProps {
     withTag?: boolean;
 }
 
+const subtreeIds = new WeakMap<ComponentTreeNode[], Set<string>>();
+
+/** Every id in a subtree, cached per array so selection changes cost one lookup. */
+function getSubtreeIds(data: ComponentTreeNode[]): Set<string> {
+    let ids = subtreeIds.get(data);
+    if (!ids) {
+        ids = new Set();
+        const stack = [...data];
+        while (stack.length) {
+            const node = stack.pop()!;
+            ids.add(node.id);
+            if (node.children) stack.push(...node.children);
+        }
+        subtreeIds.set(data, ids);
+    }
+    return ids;
+}
+
+/**
+ * A subtree only needs to render again when its data or callbacks change, or
+ * when the selection moves into, out of, or within it. Without this every
+ * selection change re-rendered all rows, which does not scale to thousands.
+ */
+function sameTree(prev: TreeViewerProps, next: TreeViewerProps): boolean {
+    if (
+        prev.data !== next.data ||
+        prev.depth !== next.depth ||
+        prev.onHover !== next.onHover ||
+        prev.onLeave !== next.onLeave ||
+        prev.onSelect !== next.onSelect ||
+        prev.withTag !== next.withTag
+    )
+        return false;
+    if (prev.selectedNodeId === next.selectedNodeId) return true;
+    const ids = getSubtreeIds(next.data);
+    return !ids.has(prev.selectedNodeId) && !ids.has(next.selectedNodeId);
+}
+
 /** Port of applet components/tree/TreeViewer.vue. */
-export function TreeViewer({
+export const TreeViewer = memo(TreeViewerInner, sameTree);
+
+function TreeViewerInner({
     data,
     depth = 0,
     onHover,

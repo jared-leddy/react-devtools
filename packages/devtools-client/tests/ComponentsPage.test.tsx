@@ -44,7 +44,10 @@ const components: ComponentNode[] = [
     { displayName: 'Footer', id: 'c3', rootId: 'r1' }
 ];
 
-function makeSession(overrides: Partial<DevToolsSession> = {}) {
+function makeSession(
+    overrides: Partial<DevToolsSession> = {},
+    sessionComponents: ComponentNode[] = components
+) {
     const state = {
         ...createInitialDevToolsCoreState(),
         componentState: {
@@ -78,7 +81,7 @@ function makeSession(overrides: Partial<DevToolsSession> = {}) {
                 ]
             }
         },
-        components
+        components: sessionComponents
     };
     const snapshot = { sessionId: 's', state, status: 'connected' as const };
     const session: DevToolsSession = {
@@ -152,6 +155,94 @@ describe('ComponentsPage', () => {
         });
         expect(screen.queryByText('title')).not.toBeInTheDocument();
         expect(screen.getByText('count')).toBeInTheDocument();
+    });
+
+    it('resizes the tree pane by dragging the splitter and keeps the size', async () => {
+        const session = makeSession();
+        const { container, unmount } = renderPage(session);
+        await screen.findByText('Header');
+        const splitter = container.querySelector(
+            '.cursor-col-resize, .cursor-row-resize'
+        ) as HTMLElement;
+        splitter.setPointerCapture = jest.fn();
+        const rect = jest
+            .spyOn(Element.prototype, 'getBoundingClientRect')
+            .mockReturnValue({
+                height: 1000,
+                left: 0,
+                top: 0,
+                width: 1000
+            } as DOMRect);
+        const horizontal = splitter.className.includes('cursor-row-resize');
+        fireEvent.pointerDown(splitter, { pointerId: 1 });
+        window.dispatchEvent(
+            new MouseEvent('pointermove', { clientX: 300, clientY: 300 })
+        );
+        window.dispatchEvent(new MouseEvent('pointerup'));
+        rect.mockRestore();
+
+        expect(horizontal || true).toBe(true);
+        expect(
+            JSON.parse(
+                localStorage.getItem('__REACT_DEVTOOLS_CLIENT_STATE__') ?? '{}'
+            ).componentsSplit
+        ).toBe(30);
+        unmount();
+        const again = renderPage(session);
+        await screen.findByText('Header');
+        expect(
+            (again.container.querySelector('.cursor-col-resize') as HTMLElement)
+                ?.parentElement?.style.flex ??
+                (
+                    again.container.querySelector(
+                        '.cursor-row-resize'
+                    ) as HTMLElement
+                )?.parentElement?.style.flex
+        ).toBe('0 0 30%');
+    });
+
+    it('stays responsive with thousands of components', async () => {
+        const leaf = (group: number, item: number): ComponentNode => ({
+            displayName: `Item${group}_${item}`,
+            id: `i${group}_${item}`,
+            rootId: 'r1'
+        });
+        const root: ComponentNode = {
+            children: Array.from({ length: 30 }, (_, group) => ({
+                children: Array.from({ length: 100 }, (_, item) =>
+                    leaf(group, item)
+                ),
+                displayName: `Group${group}`,
+                id: `g${group}`,
+                rootId: 'r1'
+            })),
+            displayName: 'BigApp',
+            id: 'big',
+            rootId: 'r1'
+        };
+        // The session sends every node flat as well as nested.
+        const flat = (node: ComponentNode): ComponentNode[] => [
+            node,
+            ...(node.children ?? []).flatMap(flat)
+        ];
+        const session = makeSession({}, flat(root));
+        const started = Date.now();
+        renderPage(session);
+        await screen.findByText('Group29');
+        expect(Date.now() - started).toBeLessThan(3000);
+
+        const keyStart = Date.now();
+        for (let index = 0; index < 20; index++)
+            fireEvent.keyDown(window, { key: 'ArrowDown' });
+        await waitFor(
+            () =>
+                expect(session.inspectComponent).toHaveBeenLastCalledWith({
+                    componentId: 'i0_18',
+                    rootId: 'r1'
+                }),
+            { timeout: 3000 }
+        );
+        expect(Date.now() - keyStart).toBeLessThan(3000);
     });
 
     it('moves the selection with the arrow keys', async () => {

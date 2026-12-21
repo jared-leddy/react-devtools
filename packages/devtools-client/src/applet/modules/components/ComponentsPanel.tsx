@@ -3,6 +3,8 @@ import type { ComponentSourceLocation } from '@devtools/core/browser';
 import { Button, Dialog, IconSvg, Input, Tooltip } from '@devtools/ui/kit';
 import { Pane, Splitpanes } from '../../../components/common/Splitpanes';
 import {
+    updateDevtoolsClientState,
+    useDevtoolsClientState,
     useDevToolsState,
     useHostEnv,
     useOpenInEditor
@@ -108,6 +110,11 @@ function ComponentsPanelContent({
     const activeSource = activeComponent?.source;
     const activeName = activeComponent?.displayName;
 
+    const [{ componentsSplit }] = useDevtoolsClientState();
+    const onResizeSplit = useCallback(([first]: number[]) => {
+        if (first !== undefined)
+            updateDevtoolsClientState({ componentsSplit: first });
+    }, []);
     const horizontal = width > 0 && width < 700;
     useEffect(() => {
         const node = splitRef.current;
@@ -147,9 +154,11 @@ function ComponentsPanelContent({
     useEffect(() => {
         const ancestors = getAncestorIds(fullTree, activeComponentId);
         if (ancestors?.length)
-            setExpandedTree((current) => [
-                ...new Set([...current, ...ancestors])
-            ]);
+            setExpandedTree((current) =>
+                ancestors.every((id) => current.includes(id))
+                    ? current
+                    : [...new Set([...current, ...ancestors])]
+            );
         if (!scrollOnSelect.current) return undefined;
         scrollOnSelect.current = false;
         const timer = setTimeout(() => {
@@ -172,7 +181,15 @@ function ComponentsPanelContent({
     );
     const groupCount = Object.keys(groups).length;
     useEffect(() => {
-        setExpandedState(Array.from({ length: groupCount }, (_, i) => `${i}`));
+        const groups = Array.from({ length: groupCount }, (_, i) => `${i}`);
+        // Keep the same array when nothing changed: a new one re-renders every
+        // consumer of the expanded context, including all tree rows.
+        setExpandedState((current) =>
+            current.length === groups.length &&
+            current.every((id, index) => id === groups[index])
+                ? current
+                : groups
+        );
     }, [activeComponentId, groupCount, setExpandedState]);
     const displayState = useMemo(
         () =>
@@ -265,8 +282,13 @@ function ComponentsPanelContent({
                 <Splitpanes
                     className="flex-1 overflow-auto"
                     horizontal={horizontal}
+                    onResize={onResizeSplit}
                 >
-                    <Pane className="h-full">
+                    <Pane
+                        className="h-full"
+                        minSize={15}
+                        size={componentsSplit}
+                    >
                         {state ? (
                             <div className="flex h-full flex-col p-2">
                                 <div className="flex py-2">
@@ -323,7 +345,10 @@ function ComponentsPanelContent({
                             </div>
                         ) : null}
                     </Pane>
-                    <Pane className="relative h-full">
+                    <Pane
+                        className="relative h-full"
+                        size={100 - componentsSplit}
+                    >
                         <div className="flex h-full flex-col p-2">
                             <div className="flex py-2">
                                 {activeName ? (
