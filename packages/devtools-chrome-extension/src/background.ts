@@ -260,7 +260,7 @@ function getCounterpartPort(
     return undefined;
 }
 
-const MAX_RELAY_NODES = 250_000;
+const MAX_RELAY_NODES = 600_000;
 const MAX_RELAY_DEPTH = 64;
 
 /**

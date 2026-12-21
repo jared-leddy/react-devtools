@@ -33,14 +33,15 @@
         "test:picker-smoke": "node scripts/picker-smoke.mjs",
         "test:official-hook": "node --test --experimental-test-coverage --test-coverage-include=scripts/official-hook.mjs --test-coverage-lines=80 --test-coverage-branches=80 --test-coverage-functions=80 scripts/official-hook.test.mjs",
         "test:coexistence": "node scripts/coexistence-matrix.mjs",
-        "test:port-tools": "node --test scripts/uno-to-tailwind.test.mjs scripts/check-no-external-requests.test.mjs",
+        "test:port-tools": "node --test scripts/uno-to-tailwind.test.mjs scripts/check-no-external-requests.test.mjs scripts/perf/check-budgets.test.mjs",
         "port:manifest": "node scripts/generate-port-manifest.mjs",
         "port:icons": "node scripts/generate-icons.mjs",
         "parity:capture": "node scripts/parity/capture.mjs",
         "parity:compare": "node scripts/parity/compare.mjs",
         "parity:classes": "node scripts/parity/class-parity.mjs docs/port/p5-parity/CLASS_PARITY.md && prettier --write docs/port/p5-parity/CLASS_PARITY.md",
         "parity:styles": "node scripts/parity/style-probe.mjs",
-        "check:external-requests": "node scripts/check-no-external-requests.mjs packages/devtools-chrome-extension/dist packages/devtools-firefox-extension/dist"
+        "check:external-requests": "node scripts/check-no-external-requests.mjs packages/devtools-chrome-extension/dist packages/devtools-firefox-extension/dist",
+        "perf": "node scripts/perf/run.mjs"
     },
     "devDependencies": {
         "esbuild": "^0.28.2",

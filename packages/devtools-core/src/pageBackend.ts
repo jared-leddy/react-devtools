@@ -8,6 +8,7 @@ import {
     type DevToolsCoreServerFunctions
 } from './rpc.js';
 import {
+    capComponents,
     createDevToolsCoreStateStore,
     createInitialDevToolsCoreState,
     type DevToolsCoreStateStore
@@ -16,7 +17,10 @@ import { createInspectorDispatch } from './inspectorDispatch.js';
 import { createPageActions } from './pageActions.js';
 import { connectPagePlugins } from './pluginBridge.js';
 import { createDevToolsUpdatePublisher } from './updates.js';
-import { createFiberRootRegistry } from './fiber/record.js';
+import {
+    createFiberRootRegistry,
+    resolveCurrentFiber
+} from './fiber/record.js';
 import { createFiberWalker } from './fiberWalker.js';
 import { getComponentStateSections } from './fiber/state.js';
 import {
@@ -120,13 +124,29 @@ export function createPageBackend(
     const highlightOwner = {};
     let stopHooks: (() => void) | undefined;
     let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+    let lastRefreshAt = Number.NEGATIVE_INFINITY;
+    let lastRefreshCostMs = 0;
     const flushRefresh = () => {
         clearTimeout(refreshTimer);
         refreshTimer = undefined;
+        const started = clockMs();
         refreshRootsAndComponents({ registry, store, walker, highlightOwner });
+        lastRefreshAt = clockMs();
+        lastRefreshCostMs = lastRefreshAt - started;
     };
+    // The first refresh after a quiet period runs at once. Commits that follow
+    // share one later refresh, spaced so that walking the tree stays a small
+    // share of the page's time however large the tree is.
     const scheduleRefresh = () => {
-        refreshTimer ??= setTimeout(flushRefresh, 0);
+        if (refreshTimer !== undefined) return;
+        refreshTimer = setTimeout(
+            flushRefresh,
+            nextRefreshDelayMs({
+                lastRefreshAt,
+                lastRefreshCostMs,
+                now: clockMs()
+            })
+        );
     };
     const picker = createPagePicker({
         owner: highlightOwner,
@@ -267,10 +287,17 @@ function createUserAppServerFunctions(
     );
 
     const getFiber = (request: import('./types.js').HighlightRequest) => {
+        const record = registry.records.find(
+            (candidate) => candidate.id === request.rootId
+        );
+        // The panel asks for values after every update. A fiber it already
+        // knows is looked up as it is now without walking the tree, so these
+        // requests cannot force the throttled refresh to run early.
+        const known = record?.peekInstance(request.componentId);
+        const current = known && resolveCurrentFiber(known, record!.root);
+        if (current) return current;
         if (hasPendingRefresh()) flushRefresh();
-        return registry.records
-            .find((record) => record.id === request.rootId)
-            ?.instanceMap.get(request.componentId);
+        return record?.instanceMap.get(request.componentId);
     };
 
     return {
@@ -384,6 +411,25 @@ function exposePanelFunctions(
     return exposed as unknown as DevToolsCoreServerFunctions;
 }
 
+/**
+ * The wire form of the tree is cached per source array, so a state change that
+ * leaves the components alone does not rebuild it.
+ */
+const projectedTrees = new WeakMap<ComponentNode[], ComponentNode[]>();
+
+export function projectComponents(
+    components: ComponentNode[]
+): ComponentNode[] {
+    let projected = projectedTrees.get(components);
+
+    if (!projected) {
+        projected = components.map(projectComponent);
+        projectedTrees.set(components, projected);
+    }
+
+    return projected;
+}
+
 function createSessionState(store: DevToolsCoreStateStore) {
     const state = store.getState();
     // Raw Fiber values need the inspection serializer before crossing a port.
@@ -391,7 +437,8 @@ function createSessionState(store: DevToolsCoreStateStore) {
         ...createInitialDevToolsCoreState(),
         renderers: state.renderers,
         roots: state.roots,
-        components: state.components.map(projectComponent),
+        components: projectComponents(state.components),
+        componentsRevision: state.componentsRevision,
         inspectMode: state.inspectMode,
         inspectorRevision: state.inspectorRevision,
         highlightedComponentId: state.highlightedComponentId,
@@ -414,17 +461,33 @@ function createSessionState(store: DevToolsCoreStateStore) {
     };
 }
 
+/**
+ * One flat entry per component. `children` keeps only references: copying each
+ * subtree into every ancestor made the snapshot grow with tree size times
+ * depth, which is what stopped large apps from connecting.
+ */
 function projectComponent(node: ComponentNode): ComponentNode {
-    return {
-        ...node,
-        children: node.children?.map(projectComponent),
-        contexts: node.contexts?.map(
+    const { children, contexts, diagnostics, key, ...rest } = node;
+    const projected: ComponentNode = { ...rest };
+
+    // Empty and null fields are left out: every value is paid for on the wire.
+    if (key !== null && key !== undefined) projected.key = key;
+    if (children?.length)
+        projected.children = children.map(({ displayName, id, rootId }) => ({
+            displayName,
+            id,
+            rootId
+        }));
+    if (contexts?.length)
+        projected.contexts = contexts.map(
             ({ value: _value, ...context }) => context
-        ),
-        diagnostics: node.diagnostics?.map(
+        );
+    if (diagnostics?.length)
+        projected.diagnostics = diagnostics.map(
             ({ capturedError: _error, ...diagnostic }) => diagnostic
-        )
-    };
+        );
+
+    return projected;
 }
 
 function syncHookSnapshot({
@@ -675,6 +738,38 @@ function recordCommittedRoot({
     );
 }
 
+/** Fewest milliseconds between two walks of the Fiber tree. */
+export const REFRESH_MIN_INTERVAL_MS = 100;
+/** Most milliseconds a refresh is put off, however slow the last walk was. */
+export const REFRESH_MAX_INTERVAL_MS = 2000;
+/** A walk that took X is followed by at least 4X of other work (about 20% duty). */
+export const REFRESH_COST_MULTIPLIER = 4;
+
+function clockMs(): number {
+    return globalThis.performance?.now() ?? Date.now();
+}
+
+/** How long to wait before the next walk of the tree. */
+export function nextRefreshDelayMs({
+    lastRefreshAt,
+    lastRefreshCostMs,
+    now
+}: {
+    lastRefreshAt: number;
+    lastRefreshCostMs: number;
+    now: number;
+}): number {
+    const interval = Math.min(
+        REFRESH_MAX_INTERVAL_MS,
+        Math.max(
+            REFRESH_MIN_INTERVAL_MS,
+            lastRefreshCostMs * REFRESH_COST_MULTIPLIER
+        )
+    );
+
+    return Math.max(0, lastRefreshAt + interval - now);
+}
+
 /** The timeline layer that holds the app's own React commits. */
 export const REACT_COMMITS_LAYER_ID = 'react-commits';
 
@@ -747,8 +842,12 @@ function refreshRootsAndComponents({
     );
 
     store.setRoots(roots);
-    const flatComponents = flattenComponents(components);
-    store.setComponents(flatComponents);
+    const capped = capComponents(flattenComponents(components));
+    const flatComponents = capped.components;
+    if (capped.diagnostic) store.reportDiagnostic(capped.diagnostic);
+    if (sameComponentTree(store.getState().components, flatComponents))
+        store.markComponentsRefreshed();
+    else store.setComponents(flatComponents);
     const activeIds = new Set(flatComponents.map((component) => component.id));
     const selected = store.getState().selectedComponentId;
     if (selected && !activeIds.has(selected))
@@ -760,6 +859,51 @@ function refreshRootsAndComponents({
     }
 
     for (const record of registry.records) record.refresh();
+}
+
+function sameList<T>(
+    a: readonly T[] | undefined,
+    b: readonly T[] | undefined,
+    same: (left: T, right: T) => boolean
+): boolean {
+    if (a === b) return true;
+    if ((a?.length ?? 0) !== (b?.length ?? 0)) return false;
+
+    return (a ?? []).every((item, index) => same(item, b![index]!));
+}
+
+/** True when both flat lists describe the same tree, so nothing needs resending. */
+function sameComponentTree(
+    current: ComponentNode[],
+    next: ComponentNode[]
+): boolean {
+    return sameList(current, next, (left, right) => {
+        const leftSource = left.source;
+        const rightSource = right.source;
+
+        return (
+            left.id === right.id &&
+            left.displayName === right.displayName &&
+            left.key === right.key &&
+            left.rootId === right.rootId &&
+            left.type === right.type &&
+            leftSource?.fileName === rightSource?.fileName &&
+            leftSource?.lineNumber === rightSource?.lineNumber &&
+            leftSource?.columnNumber === rightSource?.columnNumber &&
+            sameList(left.tags, right.tags, Object.is) &&
+            sameList(left.children, right.children, (a, b) => a.id === b.id) &&
+            sameList(
+                left.contexts,
+                right.contexts,
+                (a, b) => JSON.stringify(a) === JSON.stringify(b)
+            ) &&
+            sameList(
+                left.diagnostics,
+                right.diagnostics,
+                (a, b) => JSON.stringify(a) === JSON.stringify(b)
+            )
+        );
+    });
 }
 
 function metadataOnly(nodes: ComponentNode[]): ComponentNode[] {

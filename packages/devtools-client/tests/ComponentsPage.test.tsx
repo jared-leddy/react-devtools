@@ -53,10 +53,12 @@ const components: ComponentNode[] = [
 
 function makeSession(
     overrides: Partial<DevToolsSession> = {},
-    sessionComponents: ComponentNode[] = components
+    sessionComponents: ComponentNode[] = components,
+    stateExtras: Partial<ReturnType<typeof createInitialDevToolsCoreState>> = {}
 ) {
     const state = {
         ...createInitialDevToolsCoreState(),
+        ...stateExtras,
         componentState: {
             c1: {
                 componentId: 'c1',
@@ -118,7 +120,76 @@ function renderPage(session: DevToolsSession) {
     );
 }
 
+describe('flat components with child references', () => {
+    it('rebuilds the nested tree from one flat entry per component', () => {
+        const flat: ComponentNode[] = [
+            {
+                children: [{ displayName: 'B', id: 'b', rootId: 'r' }],
+                displayName: 'A',
+                id: 'a',
+                rootId: 'r'
+            },
+            {
+                children: [{ displayName: 'C', id: 'c', rootId: 'r' }],
+                displayName: 'B',
+                id: 'b',
+                rootId: 'r',
+                tags: ['memo']
+            },
+            { displayName: 'C', id: 'c', rootId: 'r', key: 'k' }
+        ];
+        const tree = toTreeNodes(flat);
+        expect(tree).toHaveLength(1);
+        expect(tree[0]?.name).toBe('A');
+        expect(tree[0]?.children?.[0]?.name).toBe('B');
+        expect(tree[0]?.children?.[0]?.tags).toEqual(['memo']);
+        expect(tree[0]?.children?.[0]?.children?.[0]).toMatchObject({
+            id: 'c',
+            name: 'C',
+            renderKey: 'k'
+        });
+    });
+
+    it('keeps a child that has no flat entry as a leaf', () => {
+        const tree = toTreeNodes([
+            {
+                children: [{ displayName: 'Cut', id: 'x', rootId: 'r' }],
+                displayName: 'A',
+                id: 'a',
+                rootId: 'r'
+            }
+        ]);
+        expect(tree[0]?.children?.[0]?.name).toBe('Cut');
+    });
+});
+
 describe('ComponentsPage', () => {
+    it('says when the tree was cut to its limit', async () => {
+        const session = makeSession({}, components, {
+            diagnostics: [
+                {
+                    code: 'tree-node-limit-truncated',
+                    id: 'limit',
+                    message: 'Showing the first 12000 of 15000 components.',
+                    severity: 'warning',
+                    timestamp: 1
+                }
+            ]
+        });
+        renderPage(session);
+        expect(
+            await screen.findByText(
+                'Showing the first 12000 of 15000 components.'
+            )
+        ).toBeInTheDocument();
+    });
+
+    it('does not show a notice for a complete tree', async () => {
+        renderPage(makeSession());
+        await screen.findAllByText('App');
+        expect(screen.queryByText(/Showing the first/)).not.toBeInTheDocument();
+    });
+
     it('shows the root, expands it, and loads its state', async () => {
         const session = makeSession();
         renderPage(session);

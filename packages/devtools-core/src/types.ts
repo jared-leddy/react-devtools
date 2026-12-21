@@ -298,6 +298,11 @@ export interface DevToolsCoreState {
     highlightedComponentId: null | string;
     inspectMode: InspectModeState;
     inspectorRevision: number;
+    /**
+     * Counts refreshes that found the same component tree. The panel drops its
+     * cached component values when this changes, without the tree being resent.
+     */
+    componentsRevision: number;
     performance: PerformanceModeState;
     renderers: RendererRecord[];
     rootEvents: FiberRootEventRecord[];

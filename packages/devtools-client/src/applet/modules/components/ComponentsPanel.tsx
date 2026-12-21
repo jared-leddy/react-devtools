@@ -95,6 +95,9 @@ function ComponentsPanelContent({
         useToggleExpanded('component-state');
 
     const components = state?.components;
+    const truncation = state?.diagnostics.find(
+        (diagnostic) => diagnostic.code === 'tree-node-limit-truncated'
+    );
     const fullTree = useMemo(() => toTreeNodes(components ?? []), [components]);
     const debouncedFilter = useDebounced(filterComponentName, 300);
     const tree = useMemo(
@@ -331,6 +334,14 @@ function ComponentsPanelContent({
                                         </Tooltip>
                                     ) : null}
                                 </div>
+                                {truncation ? (
+                                    <p
+                                        className="pb-1 text-xs opacity-60"
+                                        role="status"
+                                    >
+                                        {truncation.message}
+                                    </p>
+                                ) : null}
                                 <div
                                     className="no-scrollbar flex-1 overflow-scroll select-none"
                                     ref={treeContainer}

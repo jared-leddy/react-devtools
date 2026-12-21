@@ -14,8 +14,13 @@ export const targets = {
             const link = page.locator(
                 '[aria-label="Open React DevTools in separate window"]'
             );
-            if (!(await link.isVisible().catch(() => false))) {
+            // After a few idle seconds the dock minimizes and the first click
+            // only restores it, so click again until the panel is open.
+            for (let attempt = 0; attempt < 4; attempt++) {
+                if (await link.isVisible().catch(() => false)) break;
+                if ((await link.count()) > 0) break;
                 await toggle.click();
+                await page.waitForTimeout(800);
             }
             await link.waitFor({ state: 'attached', timeout: 30000 });
             const url = new URL(await link.getAttribute('href'), page.url());

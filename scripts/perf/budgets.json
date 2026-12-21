@@ -1,0 +1,32 @@
+{
+    "note": "p95 ceilings in milliseconds (heap in MB), about 2.5x what the documented machine measured, so a real regression fails and ordinary noise does not. See docs/recovery/PERFORMANCE.md.",
+    "budgets": {
+        "300": {
+            "open.panelReadyMs": 1000,
+            "open.pageTaskMs": 1000,
+            "search.ms": 800,
+            "select.ms": 400,
+            "burst.pageTaskMs": 4000,
+            "burst.panelTaskMs": 1800,
+            "burst.pageHeapGrowthMb": 20
+        },
+        "1000": {
+            "open.panelReadyMs": 1000,
+            "open.pageTaskMs": 1000,
+            "search.ms": 800,
+            "select.ms": 400,
+            "burst.pageTaskMs": 4000,
+            "burst.panelTaskMs": 1800,
+            "burst.pageHeapGrowthMb": 20
+        },
+        "10000": {
+            "open.panelReadyMs": 1500,
+            "open.pageTaskMs": 2500,
+            "search.ms": 800,
+            "select.ms": 400,
+            "burst.pageTaskMs": 6000,
+            "burst.panelTaskMs": 1800,
+            "burst.pageHeapGrowthMb": 25
+        }
+    }
+}

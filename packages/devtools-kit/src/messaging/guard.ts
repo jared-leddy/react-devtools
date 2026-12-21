@@ -10,7 +10,7 @@ export const RPC_PAYLOAD_LIMITS = {
     maxArguments: 8,
     maxDepth: 64,
     maxMethodLength: 128,
-    maxNodes: 250_000,
+    maxNodes: 600_000,
     maxStringLength: 4_000_000,
     maxTotalStringLength: 16_000_000
 } as const;
@@ -134,4 +134,67 @@ export function isValidRpcMessage(message: unknown): boolean {
         return typeof record.i === 'string' && record.i.length <= 64;
 
     return false;
+}
+
+const SUPERJSON_FORBIDDEN_KEYS = new Set([
+    '__proto__',
+    'constructor',
+    'prototype'
+]);
+
+/**
+ * True when SuperJSON would pass the value through unchanged: strings,
+ * booleans, null, ordinary finite numbers, and plain objects and arrays of
+ * those, without cycles. Walking such data through SuperJSON only rebuilds it
+ * (it copies a path array for every value), which costs seconds for a large
+ * component tree. Anything else, including `undefined`, Dates, Maps, NaN,
+ * `-0` and sparse arrays, takes the SuperJSON route.
+ */
+export function isPlainJsonData(
+    payload: unknown,
+    limits: { maxDepth: number; maxNodes: number } = {
+        maxDepth: 48,
+        maxNodes: 2_000_000
+    }
+): boolean {
+    let nodes = 0;
+    const stack: Array<{ depth: number; value: unknown }> = [
+        { depth: 0, value: payload }
+    ];
+
+    while (stack.length > 0) {
+        const { depth, value } = stack.pop()!;
+        nodes += 1;
+        if (nodes > limits.maxNodes || depth > limits.maxDepth) return false;
+
+        if (value === null) continue;
+        const kind = typeof value;
+        if (kind === 'string' || kind === 'boolean') continue;
+        if (kind === 'number') {
+            if (!Number.isFinite(value) || Object.is(value, -0)) return false;
+            continue;
+        }
+        if (kind !== 'object') return false;
+
+        if (Array.isArray(value)) {
+            if (Object.getPrototypeOf(value) !== Array.prototype) return false;
+            for (let index = 0; index < value.length; index++) {
+                if (!(index in value)) return false;
+                stack.push({ depth: depth + 1, value: value[index] });
+            }
+            continue;
+        }
+
+        const prototype = Object.getPrototypeOf(value);
+        if (prototype !== Object.prototype && prototype !== null) return false;
+        for (const key of Object.keys(value as object)) {
+            if (SUPERJSON_FORBIDDEN_KEYS.has(key)) return false;
+            stack.push({
+                depth: depth + 1,
+                value: (value as Record<string, unknown>)[key]
+            });
+        }
+    }
+
+    return true;
 }

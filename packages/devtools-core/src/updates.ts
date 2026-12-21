@@ -28,6 +28,9 @@ export function createDevToolsUpdatePublisher(
     const sessions = new Map<string, number>();
     let streamId = globalThis.crypto.randomUUID();
     let revision = 0;
+    // The newest revision every connected panel has been told about. Changes
+    // still waiting in the batching delay are not reported as missed updates.
+    let publishedRevision = 0;
     let disposed = false;
     let unsubscribe: (() => void) | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -42,6 +45,7 @@ export function createDevToolsUpdatePublisher(
         if (disposed || !sessions.size) return;
         const targetRevision = revision;
         const targetStream = streamId;
+        publishedRevision = targetRevision;
         const state = project(options.store.getState());
         const patch = Object.fromEntries(
             Object.keys(pending).map((key) => [
@@ -94,6 +98,7 @@ export function createDevToolsUpdatePublisher(
     };
     const snapshot = (sessionId: string): DevToolsSessionStateSnapshot => {
         sessions.set(sessionId, revision);
+        publishedRevision = revision;
         return {
             sessionId,
             streamId,
@@ -109,6 +114,7 @@ export function createDevToolsUpdatePublisher(
             if (!sessions.size) {
                 streamId = globalThis.crypto.randomUUID();
                 revision = 0;
+                publishedRevision = 0;
                 sessions.set(sessionId, revision);
                 previousValues = options.store.getState().componentState;
                 previousComponents = options.store.getState().components;
@@ -160,7 +166,7 @@ export function createDevToolsUpdatePublisher(
                 !sessions.has(request.sessionId)
             )
                 throw new Error('Session stream is no longer active');
-            return { ...request, revision };
+            return { ...request, revision: publishedRevision };
         },
         disconnect(request: DevToolsSessionRequest) {
             if (request.streamId !== streamId) return;

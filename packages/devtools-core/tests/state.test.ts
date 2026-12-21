@@ -2,7 +2,7 @@ import {
     createDevToolsCoreStateStore,
     createInitialDevToolsCoreState
 } from '../src/index.js';
-import { TIMELINE_EVENT_LIMIT } from '../src/state.js';
+import { ROOT_EVENT_LIMIT, TIMELINE_EVENT_LIMIT } from '../src/state.js';
 
 describe('devtools-core state store', () => {
     it('tracks roots, selections, inspectors, tabs, commands, timeline, settings, and transport status', () => {
@@ -493,5 +493,25 @@ describe('timeline retention', () => {
         store.setTimelineRecording(true);
         store.addTimelineEvent({ layerId: 'l', title: 'y' });
         expect(store.getState().timelineEvents).toHaveLength(1);
+    });
+});
+
+describe('root event retention', () => {
+    it('keeps only the newest root events', () => {
+        const store = createDevToolsCoreStateStore();
+        for (let index = 0; index < ROOT_EVENT_LIMIT + 50; index++)
+            store.recordFiberRootEvent({
+                id: `event:${index}`,
+                lifecycle: 'committed',
+                rendererId: 1,
+                rootId: 'react-root:1',
+                source: 'onCommitFiberRoot',
+                targetId: 'user-app',
+                timestamp: index
+            });
+        const events = store.getState().rootEvents;
+        expect(events).toHaveLength(ROOT_EVENT_LIMIT);
+        expect(events.at(-1)?.timestamp).toBe(ROOT_EVENT_LIMIT + 49);
+        expect(events[0]?.timestamp).toBe(50);
     });
 });

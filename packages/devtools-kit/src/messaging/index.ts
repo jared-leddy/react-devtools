@@ -7,7 +7,11 @@ import type {
 import { createBirpc, createBirpcGroup } from 'birpc';
 import SuperJSON from 'superjson';
 
-import { isSerializedRpcPayload, isValidRpcMessage } from './guard.js';
+import {
+    isPlainJsonData,
+    isSerializedRpcPayload,
+    isValidRpcMessage
+} from './guard.js';
 import { getBroadcastChannelRpcChannel } from './presets/broadcast-channel/index.js';
 import { getExtensionRpcChannel } from './presets/extension/index.js';
 import { getIframeRpcChannel } from './presets/iframe/index.js';
@@ -92,6 +96,9 @@ export const rpcSerializer = {
         }
     },
     serialize(payload: unknown): unknown {
+        // Plain data needs no type annotations, so skip SuperJSON's rebuild.
+        if (isPlainJsonData(payload)) return { json: payload };
+
         return SuperJSON.serialize(
             payload as Parameters<typeof SuperJSON.serialize>[0]
         );

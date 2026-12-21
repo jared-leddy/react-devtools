@@ -1,13 +1,21 @@
 import type { ComponentNode } from '@devtools/core/browser';
 import type { ComponentTreeNode } from '../components/TreeViewer';
 
-/** Converts session components into the Vue `ComponentTreeNode` shape (roots only at the top). */
+/**
+ * Converts session components into the Vue `ComponentTreeNode` shape (roots
+ * only at the top). The session sends one flat entry per component whose
+ * `children` are references, so each child is looked up by id; a child that
+ * carries its own subtree and has no flat entry is used as it is.
+ */
 export function toTreeNodes(components: ComponentNode[]): ComponentTreeNode[] {
+    const byId = new Map(components.map((node) => [node.id, node]));
     const childIds = new Set(
         components.flatMap((node) => (node.children ?? []).map((c) => c.id))
     );
     const convert = (node: ComponentNode): ComponentTreeNode => ({
-        children: node.children?.map(convert),
+        children: node.children?.map((child) =>
+            convert(byId.get(child.id) ?? child)
+        ),
         file: node.source?.fileName,
         id: node.id,
         name: node.displayName,

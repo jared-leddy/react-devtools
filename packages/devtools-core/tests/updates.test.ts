@@ -110,6 +110,27 @@ describe('revisioned update producer', () => {
         producer.dispose();
         expect(active).toHaveBeenLastCalledWith(false);
     });
+    it('reports only published revisions, so changes waiting to be batched are not mistaken for missed updates', () => {
+        const store = createDevToolsCoreStateStore();
+        const publish = jest.fn();
+        const producer = createDevToolsUpdatePublisher({ store, publish });
+        const session = producer.connect('panel');
+        expect(producer.getRevision(session).revision).toBe(0);
+
+        store.setRoots([{ id: 'a' }]);
+        store.setRoots([{ id: 'b' }]);
+        expect(producer.getRevision(session).revision).toBe(0);
+
+        producer.flush();
+        expect(producer.getRevision(session).revision).toBe(2);
+        expect(publish).toHaveBeenCalledTimes(1);
+
+        store.setRoots([{ id: 'c' }]);
+        expect(producer.getRevision(session).revision).toBe(2);
+        expect(producer.getSnapshot(session).revision).toBe(3);
+        expect(producer.getRevision(session).revision).toBe(3);
+        producer.dispose();
+    });
     it('subscribes before the activation snapshot and isolates client baselines', () => {
         const store = createDevToolsCoreStateStore();
         const publish = jest.fn();

@@ -191,6 +191,10 @@ export function createDevToolsSession(
         update.invalidatedComponents.forEach((id) => {
             delete componentState[id];
         });
+        // The tree was unchanged but values may have moved: refetch on demand.
+        if (update.patch.componentsRevision !== undefined)
+            for (const id of Object.keys(componentState))
+                delete componentState[id];
         const state = { ...snapshot.state!, ...update.patch, componentState };
         publish({
             ...snapshot,

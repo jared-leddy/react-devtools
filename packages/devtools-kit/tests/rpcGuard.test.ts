@@ -3,8 +3,10 @@ import {
     EXTENSION_RPC_MESSAGE_SOURCE,
     isBoundedRpcPayload,
     isExtensionRpcEnvelope,
+    isPlainJsonData,
     isSerializedRpcPayload,
     isValidRpcMessage,
+    RPC_PAYLOAD_LIMITS,
     rpcSerializer
 } from '../src/index';
 
@@ -107,7 +109,7 @@ describe('RPC payload guard', () => {
         for (let index = 0; index < 100; index++) deep = { next: deep };
         expect(isBoundedRpcPayload(deep)).toBe(false);
 
-        const wide = new Array(300_000).fill(0);
+        const wide = new Array(RPC_PAYLOAD_LIMITS.maxNodes + 50_000).fill(0);
         const started = Date.now();
         expect(isBoundedRpcPayload(wide)).toBe(false);
         expect(isBoundedRpcPayload({ big: 'x'.repeat(5_000_000) })).toBe(false);
@@ -172,5 +174,71 @@ describe('extension envelope', () => {
             }
         );
         expect(isExtensionRpcEnvelope(hostile, source)).toBe(false);
+    });
+});
+
+describe('plain data fast path', () => {
+    it('recognises data SuperJSON would pass through unchanged', () => {
+        expect(
+            isPlainJsonData({ a: [1, 'two', null, true], b: { c: 1.5 } })
+        ).toBe(true);
+        expect(isPlainJsonData(Object.create(null))).toBe(true);
+    });
+
+    it('leaves everything with a type annotation to SuperJSON', () => {
+        const cyclic: Record<string, unknown> = {};
+        cyclic.self = cyclic;
+        const sparse: unknown[] = [1];
+        sparse[2] = 3;
+        class Custom {}
+
+        for (const value of [
+            undefined,
+            { a: undefined },
+            new Date(),
+            new Map(),
+            new Set(),
+            Number.NaN,
+            Number.POSITIVE_INFINITY,
+            -0,
+            10n,
+            Symbol('x'),
+            () => 1,
+            new Custom(),
+            sparse,
+            cyclic,
+            JSON.parse('{"__proto__": {"x": 1}}'),
+            { constructor: 1 }
+        ])
+            expect(isPlainJsonData(value)).toBe(false);
+    });
+
+    it('gives up on very deep or very large data instead of walking it', () => {
+        let deep: unknown = 1;
+        for (let level = 0; level < 100; level++) deep = { next: deep };
+        expect(isPlainJsonData(deep)).toBe(false);
+        expect(
+            isPlainJsonData(new Array(10).fill(0), { maxDepth: 4, maxNodes: 5 })
+        ).toBe(false);
+    });
+
+    it('serializes plain data without rebuilding it', () => {
+        const message = { t: 's', i: '1', r: { components: [{ id: 'a' }] } };
+        const wire = rpcSerializer.serialize(message) as {
+            json: unknown;
+            meta?: unknown;
+        };
+        expect(wire.json).toBe(message);
+        expect(wire).not.toHaveProperty('meta');
+        expect(rpcSerializer.deserialize(wire)).toEqual(message);
+    });
+
+    it('still routes undefined through SuperJSON', () => {
+        const wire = rpcSerializer.serialize({ t: 's', i: '1', r: undefined });
+        expect((wire as { json: unknown }).json).not.toEqual({
+            t: 's',
+            i: '1',
+            r: undefined
+        });
     });
 });
