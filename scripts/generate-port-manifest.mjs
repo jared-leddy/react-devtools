@@ -43,6 +43,14 @@ function reactName(rel) {
 
 /** Vue files whose React counterpart lives under a different name. */
 const targetOverrides = {
+    'applet/src/modules/router/index.vue':
+        'packages/devtools-client/src/applet/modules/router/RouterPanel.tsx',
+    'applet/src/modules/router/components/routes/Index.vue':
+        'packages/devtools-client/src/applet/modules/router/components/RoutesView.tsx',
+    'applet/src/modules/router/components/timeline/Index.vue':
+        'packages/devtools-client/src/applet/modules/stores/components/StoreTimeline.tsx',
+    'applet/src/modules/router/components/DevToolsLogo.vue':
+        'packages/devtools-client/src/components/common/DevToolsLogo.tsx',
     'applet/src/modules/custom-inspector/index.vue':
         'packages/devtools-client/src/applet/modules/custom-inspector/CustomInspectorPanel.tsx',
     'applet/src/modules/custom-inspector/components/state/Index.vue':
@@ -98,6 +106,18 @@ const notStarted = new Set(['overlay/src/App.vue']);
 const composableNote =
     'refs become React state; provide/inject becomes a Provider component (.tsx)';
 const deviations = {
+    'client/src/pages/router.vue':
+        'the Router tab reads the registered `router-inspector` from the session instead of the vue-router inspector found through `useCustomInspector`; without one the page says so',
+    'applet/src/modules/router/index.vue':
+        'no RPC: the inspector record and its layers come from the session; layers are matched by inspector id prefix',
+    'applet/src/modules/router/components/routes/Index.vue':
+        'route search filters the tree locally after 300ms; the session holds one state per inspector, so the state pane shows that state for every selected route; no live tree or state events; links point at this repo',
+    'applet/src/modules/router/components/timeline/Index.vue':
+        'rendered by the shared StoreTimeline.tsx; links point at this repo',
+    'applet/src/modules/router/components/About.vue':
+        'documentation and GitHub links point at this repo (there is no React router to name)',
+    'applet/src/modules/router/components/DevToolsLogo.vue':
+        'uses the shared React DevTools logo',
     'client/src/pages/custom-inspector-tab-view.vue':
         'the inspector is read from the session instead of an RPC; an unregistered inspector takes the `loadError` path (message, then redirect to the overview after 2s)',
     'client/src/pages/custom-tab-view.vue':

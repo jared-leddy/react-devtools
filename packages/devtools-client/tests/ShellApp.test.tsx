@@ -107,7 +107,7 @@ describe('ShellApp', () => {
         expect(container.textContent).not.toContain('React DevTools');
         expect(container.textContent).not.toContain('Tree filter');
         expect(
-            screen.getByText('This page is not ported yet.')
+            screen.getByText('No router inspector registered.')
         ).toBeInTheDocument();
     });
 
@@ -170,14 +170,14 @@ describe('ShellApp', () => {
             fireEvent.click(screen.getByText('Split Screen'));
         });
         expect(
-            screen.getAllByText('This page is not ported yet.')
+            screen.getAllByText('No router inspector registered.')
         ).toHaveLength(1);
         expect(screen.getByText('Star on GitHub')).toBeInTheDocument();
         await act(async () => {
             fireEvent.click(screen.getByText('Close Split Screen'));
         });
         expect(
-            screen.getAllByText('This page is not ported yet.')
+            screen.getAllByText('No router inspector registered.')
         ).toHaveLength(1);
         expect(screen.queryByText('Star on GitHub')).not.toBeInTheDocument();
     });
@@ -189,7 +189,7 @@ describe('ShellApp', () => {
         });
         renderShell(sessionFor('connected'));
         expect(
-            screen.getAllByText('This page is not ported yet.')
+            screen.getAllByText('No router inspector registered.')
         ).toHaveLength(1);
     });
 
@@ -205,7 +205,7 @@ describe('ShellApp', () => {
             fireEvent.click(within(grid).getAllByRole('button')[1]);
         });
         expect(
-            screen.getAllByText('This page is not ported yet.').length
+            screen.getAllByText('No router inspector registered.').length
         ).toBeGreaterThan(0);
     });
 

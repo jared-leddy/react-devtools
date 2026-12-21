@@ -8,14 +8,14 @@ import { CustomTabViewPage } from './custom-tab-view';
 import { GraphPage } from './graph';
 import { OverviewPage } from './overview';
 import { PagesPage } from './pages';
+import { RouterPage } from './router';
 import { SettingsPage } from './settings';
 import { StoresPage } from './stores';
 import { TimelinePage } from './timeline';
 
 /**
- * Pages by tab path. Each page is added here as it is ported from
- * `client/src/pages/*.vue` (see docs/port/MANIFEST.md). Until then the route
- * renders `NotPortedPage`.
+ * Pages by tab path, one per `client/src/pages/*.vue` (see
+ * docs/port/MANIFEST.md). An unknown path renders `PageNotFound`.
  */
 export const pageRegistry: Record<string, ComponentType> = {
     assets: AssetsPage,
@@ -25,19 +25,16 @@ export const pageRegistry: Record<string, ComponentType> = {
     graph: GraphPage,
     overview: OverviewPage,
     pages: PagesPage,
+    router: RouterPage,
     settings: SettingsPage,
     stores: StoresPage,
     timeline: TimelinePage
 };
 
-export function NotPortedPage() {
-    return (
-        <EmptyPane icon="i-carbon-queued">
-            This page is not ported yet.
-        </EmptyPane>
-    );
+export function PageNotFound() {
+    return <EmptyPane icon="i-carbon-queued">Page not found.</EmptyPane>;
 }
 
 export function getPageComponent(path: string): ComponentType {
-    return pageRegistry[path.replace(/^\//, '')] ?? NotPortedPage;
+    return pageRegistry[path.replace(/^\//, '')] ?? PageNotFound;
 }
