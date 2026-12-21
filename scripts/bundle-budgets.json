@@ -2,14 +2,14 @@
     {
         "name": "client-library",
         "directory": "packages/devtools-client/dist/library",
-        "rawBytes": 248000,
-        "gzipBytes": 53500
+        "rawBytes": 250000,
+        "gzipBytes": 54000
     },
     {
         "name": "client-standalone",
         "directory": "packages/devtools-client/dist/standalone",
         "rawBytes": 540000,
-        "gzipBytes": 166000
+        "gzipBytes": 167000
     },
     {
         "name": "overlay",

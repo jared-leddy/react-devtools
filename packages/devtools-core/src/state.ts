@@ -105,6 +105,7 @@ export interface DevToolsCoreStateStore {
     setPerformanceSettings(
         settings: PerformanceModeSettingsPatch
     ): DevToolsCoreState;
+    setProjectRoot(projectRoot: null | string): DevToolsCoreState;
     setRenderers(renderers: RendererRecord[]): DevToolsCoreState;
     setRoots(roots: RootRecord[]): DevToolsCoreState;
     setRoutes(routes: RouteRecord[]): DevToolsCoreState;
@@ -131,6 +132,7 @@ export function createInitialDevToolsCoreState(): DevToolsCoreState {
         componentsRevision: 0,
         inspectorRevision: 0,
         performance: createDefaultPerformanceModeState(),
+        projectRoot: null,
         renderers: [],
         rootEvents: [],
         roots: [],
@@ -457,6 +459,9 @@ export function createDevToolsCoreStateStore(
                     settings: nextSettings
                 }
             });
+        },
+        setProjectRoot(projectRoot) {
+            return update({ projectRoot });
         },
         setRenderers(renderers) {
             return update({ renderers });

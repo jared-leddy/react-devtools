@@ -267,7 +267,17 @@ export interface AssetInfo {
     id: string;
     importer?: string;
     path: string;
+    /** Pixel size and format of an image asset, when the dev server read it. */
+    image?: {
+        height?: number;
+        type: 'gif' | 'jpeg' | 'png' | 'svg' | 'unknown' | 'webp';
+        width?: number;
+    };
+    /** Last modification time, in milliseconds since the epoch. */
+    mtime?: number;
     publicPath?: string;
+    /** File size in bytes. */
+    size?: number;
     type: 'font' | 'image' | 'media' | 'other' | 'style';
 }
 
@@ -304,6 +314,8 @@ export interface DevToolsCoreState {
      */
     componentsRevision: number;
     performance: PerformanceModeState;
+    /** Absolute project directory reported by the dev server, when there is one. */
+    projectRoot: null | string;
     renderers: RendererRecord[];
     rootEvents: FiberRootEventRecord[];
     roots: RootRecord[];

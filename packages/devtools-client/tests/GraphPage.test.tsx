@@ -73,6 +73,19 @@ describe('graph utils', () => {
         );
     });
 
+    it('prefers the project root from the session over the inferred one', () => {
+        const model = parseGraph(modules, '/proj/');
+        expect(model.root).toBe('/proj');
+        expect(model.modules.get('/proj/src/App.tsx')?.displayPath).toBe(
+            '/src/App.tsx'
+        );
+        const nested = parseGraph(modules, '/proj/src');
+        expect(nested.modules.get('/proj/src/App.tsx')?.displayPath).toBe(
+            '/App.tsx'
+        );
+        expect(parseGraph(modules, null).root).toBe('/proj');
+    });
+
     it('applies the show settings', () => {
         const model = parseGraph(modules);
         const ids = (settings: typeof all) =>

@@ -1,7 +1,12 @@
 import type { AssetInfo } from '@devtools/core/browser';
 import { Button, Icon, Tooltip } from '@devtools/ui/kit';
 import { useCopy } from '../../composables';
-import { assetExtension } from '../../utils/assets';
+import {
+    aspectRatio,
+    assetExtension,
+    formatFileSize,
+    timeAgo
+} from '../../utils/assets';
 import { AssetPreview } from './AssetPreview';
 import { FilepathItem } from './FilepathItem';
 
@@ -37,9 +42,10 @@ function Row({
 }
 
 /**
- * Port of components/assets/AssetDetails.vue. The session reports no file
- * size, mtime, image metadata, text content or importer list, so those rows
- * are not shown; the importer comes from `asset.importer`.
+ * Port of components/assets/AssetDetails.vue. File size, mtime and image
+ * size come from the dev server feed and are shown when it reported them. The
+ * session carries no text content, and the importer is the first one the
+ * module graph reports (`asset.importer`).
  */
 export function AssetDetails({ asset }: { asset: AssetInfo }) {
     const { copy } = useCopy();
@@ -113,6 +119,37 @@ export function AssetDetails({ asset }: { asset: AssetInfo }) {
                     </Row>
                     {assetExtension(asset) ? (
                         <Row label="Extension">{assetExtension(asset)}</Row>
+                    ) : null}
+                    {asset.image?.width && asset.image.height ? (
+                        <>
+                            <Row label="Image Size">
+                                {asset.image.width} x {asset.image.height}
+                            </Row>
+                            {aspectRatio(
+                                asset.image.width,
+                                asset.image.height
+                            ) ? (
+                                <Row label="Aspect Ratio">
+                                    {aspectRatio(
+                                        asset.image.width,
+                                        asset.image.height
+                                    )}
+                                </Row>
+                            ) : null}
+                        </>
+                    ) : null}
+                    {asset.size !== undefined ? (
+                        <Row label="File size">
+                            {formatFileSize(asset.size)}
+                        </Row>
+                    ) : null}
+                    {asset.mtime !== undefined ? (
+                        <Row label="Last modified">
+                            {new Date(asset.mtime).toLocaleString()}{' '}
+                            <span className="opacity-70">
+                                ({timeAgo(asset.mtime)})
+                            </span>
+                        </Row>
                     ) : null}
                     <Row label="Importers" top>
                         {asset.importer ? (

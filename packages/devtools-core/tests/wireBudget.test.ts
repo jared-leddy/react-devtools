@@ -1,7 +1,10 @@
 import {
+    getSessionFeed,
     isBoundedRpcPayload,
     isPlainJsonData,
-    RPC_PAYLOAD_LIMITS
+    RPC_PAYLOAD_LIMITS,
+    SESSION_FEED_KEY,
+    SESSION_FEED_LIMITS
 } from '@devtools/kit';
 import { projectComponents } from '../src/pageBackend.js';
 import { capComponents, COMPONENT_LIMIT } from '../src/state.js';
@@ -104,5 +107,63 @@ describe('component cap', () => {
             message: `Showing the first ${COMPONENT_LIMIT} of ${total} components.`,
             severity: 'warning'
         });
+    });
+});
+
+describe('project data feed size', () => {
+    it('fits with a full component tree inside the receiver limits', () => {
+        const nodes = Array.from({ length: COMPONENT_LIMIT }, (_, index) =>
+            heavyNode(index, COMPONENT_LIMIT)
+        );
+        const link = 'l'.repeat(40);
+        const owner = globalThis as Record<symbol, unknown>;
+        owner[SESSION_FEED_KEY] = {
+            assets: Array.from(
+                { length: SESSION_FEED_LIMITS.assets },
+                (_, i) => ({
+                    id: `asset:${i}`,
+                    image: { height: 10, type: 'png', width: 10 },
+                    importer: '/src/main.tsx',
+                    mtime: 1,
+                    path: `/src/assets/${i}.png`,
+                    publicPath: `/src/assets/${i}.png`,
+                    size: 100,
+                    type: 'image'
+                })
+            ),
+            graph: Array.from(
+                { length: SESSION_FEED_LIMITS.graph },
+                (_, i) => ({
+                    id: `/project/src/${i}.ts`,
+                    importers: Array.from(
+                        { length: SESSION_FEED_LIMITS.links },
+                        () => link
+                    ),
+                    imports: Array.from(
+                        { length: SESSION_FEED_LIMITS.links },
+                        () => link
+                    ),
+                    url: `/src/${i}.ts`
+                })
+            ),
+            listeners: new Set(),
+            projectRoot: '/project'
+        };
+        const feed = getSessionFeed();
+        delete owner[SESSION_FEED_KEY];
+        const message = {
+            i: '1',
+            r: { components: projectComponents(nodes), ...feed },
+            t: 's'
+        };
+
+        // The text budget cuts the worst-case graph before the count limit does.
+        expect(feed.assets).toHaveLength(SESSION_FEED_LIMITS.assets);
+        expect(feed.graph.length).toBeGreaterThan(1_000);
+        expect(feed.graph.length).toBeLessThanOrEqual(
+            SESSION_FEED_LIMITS.graph
+        );
+        expect(isBoundedRpcPayload({ json: message })).toBe(true);
+        expect(isPlainJsonData(message)).toBe(true);
     });
 });

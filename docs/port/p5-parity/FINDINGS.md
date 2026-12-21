@@ -27,18 +27,18 @@ select and Debug button, and the empty states.
 
 ## What differs, and why
 
-| Page       | Difference                                                                                 | Cause                                                                |
-| ---------- | ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------- |
-| Overview   | `934 components`, `1 pages`                                                                | fixture content; the React playground is a different app             |
-| Components | Vue shows `Routing` state and colored tags; React shows a `hooks` notice and neutral tags  | React sections are Props/Hooks/State/Context; tags are plain strings |
-| Pages      | Vue lists 9 routes and has a "Current route" box; React has "Route to test" and no routes  | no route source or current-route RPC in the session (P6)             |
-| Timeline   | Vue has the layer list (Mouse, Keyboard, ...) and a recording toggle; React shows neither  | the session has no timeline layers or recording control (P6)         |
-| Assets     | Vue lists 4 assets with previews; React says 0                                             | the Vite plugin does not feed assets into the session yet (P6)       |
-| Graph      | Vue draws the module graph; React shows an empty canvas                                    | no module graph in the session (P6)                                  |
-| Stores     | Vue shows the Pinia tree and Timeline/About tabs; React says no stores inspector           | no stores inspector registered in the session (P6)                   |
-| Settings   | Vue has App, Modules and Advanced groups with 11 tabs; React has the App group with 4 tabs | the other tabs are hidden until their data exists                    |
-| Rail       | Vue has 12 entries; React has 4-5                                                          | same data gating (Assets, Graph, Router, Stores, custom inspectors)  |
-| Accent     | green in Vue, blue in React                                                                | intended: the React logo blue                                        |
+| Page       | Difference                                                                                 | Cause                                                                                                                    |
+| ---------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| Overview   | `934 components`, `1 pages`                                                                | fixture content; the React playground is a different app                                                                 |
+| Components | Vue shows `Routing` state and colored tags; React shows a `hooks` notice and neutral tags  | React sections are Props/Hooks/State/Context; tags are plain strings                                                     |
+| Pages      | Vue lists 9 routes and has a "Current route" box; React has "Route to test" and no routes  | no route source or current-route RPC in the session (P6)                                                                 |
+| Timeline   | Vue has the layer list (Mouse, Keyboard, ...) and a recording toggle; React shows neither  | the session has no timeline layers or recording control (P6)                                                             |
+| Assets     | Vue lists 4 assets with previews; React says 0                                             | fixed in P6: the Vite plugin feeds assets into the session (`docs/recovery/SESSION_FEEDS.md`)                            |
+| Graph      | Vue draws the module graph; React shows an empty canvas                                    | fixed in P6: the Vite plugin feeds the module graph and project root into the session (`docs/recovery/SESSION_FEEDS.md`) |
+| Stores     | Vue shows the Pinia tree and Timeline/About tabs; React says no stores inspector           | no stores inspector registered in the session (P6)                                                                       |
+| Settings   | Vue has App, Modules and Advanced groups with 11 tabs; React has the App group with 4 tabs | the other tabs are hidden until their data exists                                                                        |
+| Rail       | Vue has 12 entries; React has 4-5                                                          | same data gating (Assets, Graph, Router, Stores, custom inspectors)                                                      |
+| Accent     | green in Vue, blue in React                                                                | intended: the React logo blue                                                                                            |
 
 No structural difference was found that is not explained by missing session
 data. The unexplained-by-data items to look at next are the Timeline header

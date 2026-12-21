@@ -193,6 +193,37 @@ describe('shared page backend', () => {
         ).toEqual(expect.arrayContaining(['before-open', 'after-open']));
         backend.dispose?.();
     });
+    it('puts the dev server feed (assets, module graph, project root) in the session', async () => {
+        const target = createMockUserAppWindow();
+        target.__REACT_DEVTOOLS_GLOBAL_HOOK__ = createMockReactHook();
+        const kit = jest.requireActual(
+            '@devtools/kit'
+        ) as typeof import('@devtools/kit');
+        const { createRpcServer } = jest.requireMock('@devtools/kit') as {
+            createRpcServer: jest.Mock;
+        };
+        kit.setSessionFeed({ projectRoot: '/app' });
+        const backend = createPageBackend(
+            target,
+            createExtensionServerChannel()
+        );
+        const functions = createRpcServer.mock.calls.at(-1)![0];
+        const first = functions.handshake({ clientId: 'panel' });
+        expect(first.state.projectRoot).toBe('/app');
+        expect(first.state.assets).toEqual([]);
+        kit.setSessionFeed({
+            assets: [{ id: 'a', path: '/a.png', type: 'image' }],
+            graph: [{ id: '/app/src/a.ts' }]
+        });
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        const next = functions.getSessionSnapshot(first);
+        expect(next.state.assets).toEqual([
+            { id: 'a', path: '/a.png', type: 'image' }
+        ]);
+        expect(next.state.graph).toEqual([{ id: '/app/src/a.ts' }]);
+        backend.dispose?.();
+        kit.setSessionFeed({ assets: [], graph: [], projectRoot: null });
+    });
     it('roundtrips observed DOM bounds, rejects wrong roots, and retires removed selections and highlights', () => {
         jest.useFakeTimers();
         const target = createMockUserAppWindow();

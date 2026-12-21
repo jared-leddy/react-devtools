@@ -435,6 +435,9 @@ function createSessionState(store: DevToolsCoreStateStore) {
     // Raw Fiber values need the inspection serializer before crossing a port.
     return {
         ...createInitialDevToolsCoreState(),
+        assets: state.assets,
+        graph: state.graph,
+        projectRoot: state.projectRoot,
         renderers: state.renderers,
         roots: state.roots,
         components: projectComponents(state.components),

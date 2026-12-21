@@ -65,3 +65,35 @@ export function assetIcon(asset: AssetInfo): string {
     if (asset.type === 'style') return 'i-carbon-document';
     return 'i-carbon-document-blank';
 }
+
+/** Port of the `fileSize` computed in AssetDetails.vue. */
+export function formatFileSize(size: number): string {
+    if (size < 1024) return `${size} B`;
+    if (size < 1024 * 1024) return `${(size / 1024).toFixed(2)} KB`;
+    return `${(size / 1024 / 1024).toFixed(2)} MB`;
+}
+
+/** Port of the `aspectRatio` computed: shown only when the divisor exceeds 3. */
+export function aspectRatio(width?: number, height?: number): string {
+    if (!width || !height) return '';
+    const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
+    const ratio = gcd(width, height);
+    return ratio > 3 ? `${width / ratio}:${height / ratio}` : '';
+}
+
+/** Stands in for vueuse's `useTimeAgo`. */
+export function timeAgo(then: number, now: number = Date.now()): string {
+    const seconds = Math.max(0, Math.round((now - then) / 1000));
+    const units: [string, number][] = [
+        ['year', 31_536_000],
+        ['month', 2_592_000],
+        ['day', 86_400],
+        ['hour', 3_600],
+        ['minute', 60]
+    ];
+    for (const [name, length] of units) {
+        const amount = Math.floor(seconds / length);
+        if (amount >= 1) return `${amount} ${name}${amount > 1 ? 's' : ''} ago`;
+    }
+    return seconds < 10 ? 'just now' : `${seconds} seconds ago`;
+}

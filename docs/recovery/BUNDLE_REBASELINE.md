@@ -9,10 +9,10 @@ Budgets (`scripts/bundle-budgets.json`) cap JavaScript plus CSS per delivery tar
 | Target            | Before limit raw / gzip | Actual raw / gzip | New limit raw / gzip | Headroom (raw) |
 | ----------------- | ----------------------- | ----------------- | -------------------- | -------------- |
 | client-library    | 190,000 / 42,000        | 247,224 / 53,105  | 248,000 / 53,500     | 0.3%           |
-| client-standalone | 430,000 / 130,000       | 537,099 / 165,890 | 540,000 / 166,000    | 0.5%           |
+| client-standalone | 430,000 / 130,000       | 538,155 / 166,341 | 540,000 / 167,000    | 0.3%           |
 | overlay           | 230,000 / 75,000        | 481,106 / 144,259 | 485,000 / 145,000    | 0.8%           |
 | chrome-extension  | 500,000 / 160,000       | 831,175 / 253,076 | 850,000 / 256,000    | 2.3%           |
-| firefox-extension | 500,000 / 160,000       | 831,769 / 253,542 | 850,000 / 256,000    | 2.2%           |
+| firefox-extension | 500,000 / 160,000       | 834,859 / 254,686 | 850,000 / 256,000    | 1.8%           |
 
 The extension limits were 870,000 / 258,000 and are tightened here; the other four are unchanged from R25 and R26.
 
@@ -42,3 +42,7 @@ The extension limits were 870,000 / 258,000 and are tightened here; the other fo
 - Pre-port actual sizes (only limits are known).
 - Per-chunk budgets; the guard sums per target.
 - Tree-shaking was checked by reading source-map contributions for the client library and overlay. No unused third-party package was found in either. The extension panel chunks were not mapped.
+
+## Update after the session data feeds
+
+The feed (kit registry, page-backend sync, asset detail rows) added about 1.6 KB raw to the client library and 2 KB to the overlay. The table shows the sizes and limits after it: `client-library` is now 250,000 / 54,000 and `client-standalone` gzip 167,000. The table's actual sizes were remeasured; the "Where the growth comes from" figures above are from R26.

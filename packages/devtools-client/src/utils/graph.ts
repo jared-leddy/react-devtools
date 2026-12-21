@@ -69,7 +69,7 @@ function isVirtual(id: string): boolean {
 }
 
 /**
- * The session reports no project root. It is the most common path before
+ * Used when the session reports no project root. It is the most common path before
  * `/src/` (a Vite project layout), else the longest shared directory of the
  * modules that are neither virtual nor inside node_modules.
  */
@@ -108,8 +108,17 @@ function determineNodeSize(depsLength: number): number {
 }
 
 /** Port of `parseGraphRawData`. */
-export function parseGraph(nodes: ModuleGraphNode[]): GraphModel {
-    const root = inferRoot(nodes.map((node) => removeVerbosePath(node.id)));
+/**
+ * The project root comes from the dev server when it reported one, and is
+ * inferred from the module paths otherwise.
+ */
+export function parseGraph(
+    nodes: ModuleGraphNode[],
+    projectRoot?: null | string
+): GraphModel {
+    const root =
+        projectRoot?.replace(/\/+$/, '') ||
+        inferRoot(nodes.map((node) => removeVerbosePath(node.id)));
     const modules = new Map<string, GraphModule>();
     for (const node of nodes) {
         const id = removeVerbosePath(node.id);

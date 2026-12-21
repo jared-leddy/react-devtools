@@ -5,9 +5,12 @@ import { createInitialDevToolsCoreState } from '../../devtools-core/src/state';
 import { AssetsPage } from '../src/pages/assets';
 import { DevToolsSessionProvider } from '../src/session';
 import {
+    aspectRatio,
     buildAssetTree,
+    formatFileSize,
     groupByFolder,
-    matchesSearch
+    matchesSearch,
+    timeAgo
 } from '../src/utils/assets';
 
 const assets: AssetInfo[] = [
@@ -60,6 +63,22 @@ describe('asset utils', () => {
         expect(matchesSearch('/img/logo.png', 'zz')).toBe(false);
     });
 
+    it('formats file sizes, aspect ratios and ages', () => {
+        expect(formatFileSize(12)).toBe('12 B');
+        expect(formatFileSize(2048)).toBe('2.00 KB');
+        expect(formatFileSize(3 * 1024 * 1024)).toBe('3.00 MB');
+        expect(aspectRatio(1920, 1080)).toBe('16:9');
+        expect(aspectRatio(10, 7)).toBe('');
+        expect(aspectRatio(undefined, 7)).toBe('');
+        const now = 1_000_000_000_000;
+        expect(timeAgo(now - 2_000, now)).toBe('just now');
+        expect(timeAgo(now - 30_000, now)).toBe('30 seconds ago');
+        expect(timeAgo(now - 60_000, now)).toBe('1 minute ago');
+        expect(timeAgo(now - 3 * 3_600_000, now)).toBe('3 hours ago');
+        expect(timeAgo(now - 2 * 86_400_000, now)).toBe('2 days ago');
+        expect(timeAgo(now + 5_000, now)).toBe('just now');
+    });
+
     it('groups by folder and builds a tree', () => {
         expect(groupByFolder(assets).map(([folder]) => folder)).toEqual([
             '/',
@@ -100,6 +119,31 @@ describe('AssetsPage', () => {
         fireEvent.click(screen.getByText('inter.woff2'));
         expect(await screen.findByText('Details')).toBeTruthy();
         expect(screen.getByText('/src/main.tsx')).toBeTruthy();
+    });
+
+    it('shows size, modified time and image size when the dev server reported them', async () => {
+        renderPage([
+            {
+                id: 'big',
+                image: { height: 1080, type: 'png', width: 1920 },
+                mtime: Date.now() - 3 * 3_600_000,
+                path: '/img/big.png',
+                publicPath: '/img/big.png',
+                size: 2048,
+                type: 'image'
+            },
+            { id: 'plain', path: '/img/plain.png', type: 'image' }
+        ]);
+        fireEvent.click(screen.getByTitle('Toggle view'));
+        fireEvent.click(screen.getByText('big.png'));
+        expect(await screen.findByText('1920 x 1080')).toBeTruthy();
+        expect(screen.getByText('16:9')).toBeTruthy();
+        expect(screen.getByText('2.00 KB')).toBeTruthy();
+        expect(screen.getByText(/3 hours ago/)).toBeTruthy();
+        fireEvent.click(screen.getByText('plain.png'));
+        expect(screen.queryByText('File size')).toBeNull();
+        expect(screen.queryByText('Image Size')).toBeNull();
+        expect(screen.queryByText('Last modified')).toBeNull();
     });
 
     it('toggles to the list view', () => {

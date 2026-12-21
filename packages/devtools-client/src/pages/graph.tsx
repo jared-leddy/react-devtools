@@ -14,7 +14,10 @@ import { buildVisibleGraph, getDrawerData, parseGraph } from '../utils/graph';
 export function GraphPage() {
     const { state } = useDevToolsState();
     const [{ graphSettings }, update] = useDevtoolsClientState();
-    const model = useMemo(() => parseGraph(state?.graph ?? []), [state?.graph]);
+    const model = useMemo(
+        () => parseGraph(state?.graph ?? [], state?.projectRoot),
+        [state?.graph, state?.projectRoot]
+    );
     const [search, setSearch] = useState('');
     const [debounced, setDebounced] = useState('');
     const [filterId, setFilterId] = useState('');

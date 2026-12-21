@@ -4,8 +4,10 @@ import {
     getCustomInspectors,
     getCustomTabs,
     getRegisteredRouterAdapters,
+    getSessionFeed,
     ReactDevToolsContextHookKeys,
     registerDevToolsPluginContext,
+    subscribeSessionFeed,
     type CustomCommand,
     type DevToolsContext,
     type RouterRouteNode
@@ -65,7 +67,24 @@ export function connectPagePlugins(store: DevToolsCoreStateStore): () => void {
             store.registerCustomCommand(toSerializableCommand(command));
         }
     };
+    /** Copies the dev server's project data into the store, once per change. */
+    const syncFeed = (initial = false) => {
+        const feed = getSessionFeed();
+
+        if (
+            initial &&
+            !feed.assets.length &&
+            !feed.graph.length &&
+            !feed.projectRoot
+        )
+            return;
+
+        store.setAssets(feed.assets);
+        store.setGraph(feed.graph);
+        store.setProjectRoot(feed.projectRoot);
+    };
     const unsubscribers = [
+        subscribeSessionFeed(() => syncFeed()),
         context.hooks.hook(ReactDevToolsContextHookKeys.ADD_INSPECTOR, () => {
             syncInspectors();
         }),
@@ -120,6 +139,7 @@ export function connectPagePlugins(store: DevToolsCoreStateStore): () => void {
     syncInspectors();
     syncTabs();
     syncCommands();
+    syncFeed(true);
     void syncRoutes();
 
     return () => {

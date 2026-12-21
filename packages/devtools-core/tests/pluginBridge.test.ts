@@ -240,4 +240,47 @@ describe('page plugin bridge', () => {
             { iframeUrl: 'https://ok.test', name: 'good', title: 'Good' }
         ]);
     });
+    describe('project data feed', () => {
+        const owner = globalThis as Record<symbol, unknown>;
+        const feedKey = Symbol.for('react-devtools.session-feed.v1');
+
+        afterEach(() => {
+            delete owner[feedKey];
+        });
+
+        it('leaves the store alone when no dev server feeds it', () => {
+            const { connectPagePlugins, createDevToolsCoreStateStore } = load();
+            const store = createDevToolsCoreStateStore();
+            const listener = jest.fn();
+            store.subscribe(listener);
+            connectPagePlugins(store);
+
+            expect(listener).not.toHaveBeenCalled();
+        });
+
+        it('copies data that was fed before and after the store connects', () => {
+            const { connectPagePlugins, createDevToolsCoreStateStore, kit } =
+                load();
+            const store = createDevToolsCoreStateStore();
+            kit.setSessionFeed({ projectRoot: '/app' });
+            const stop = connectPagePlugins(store);
+
+            expect(store.getState().projectRoot).toBe('/app');
+
+            kit.setSessionFeed({
+                assets: [{ id: 'a', path: '/a.png', type: 'image' }],
+                graph: [{ id: '/app/src/a.ts' }]
+            });
+
+            expect(store.getState().assets).toEqual([
+                { id: 'a', path: '/a.png', type: 'image' }
+            ]);
+            expect(store.getState().graph).toEqual([{ id: '/app/src/a.ts' }]);
+
+            stop();
+            kit.setSessionFeed({ projectRoot: '/other' });
+
+            expect(store.getState().projectRoot).toBe('/app');
+        });
+    });
 });
