@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import type { DevToolsSession, ModuleGraphNode } from '@devtools/core/browser';
 import { createInitialDevToolsCoreState } from '../../devtools-core/src/state';
+import { fitView } from '../src/components/graph/GraphCanvas';
 import { forceLayout } from '../src/utils/forceLayout';
 import {
     buildVisibleGraph,
@@ -227,5 +228,30 @@ describe('GraphPage', () => {
         renderPage();
         fireEvent.click(screen.getByTitle('Toggle file types'));
         expect(screen.getByTitle('Toggle file types')).toBeTruthy();
+    });
+});
+
+describe('fitView', () => {
+    const nodes = [
+        { label: 'a.tsx', size: 10, x: -1000, y: -600 },
+        { label: 'b.tsx', size: 10, x: 1000, y: 600 }
+    ];
+
+    it('puts every node inside a narrow view, below the navbar and above the legend', () => {
+        const view = fitView(nodes, 360, 700, { bottom: 90, top: 80 });
+        expect(view.k).toBeLessThan(1);
+        for (const node of nodes) {
+            const x = node.x * view.k + view.x;
+            const y = node.y * view.k + view.y;
+            expect(x - node.size * view.k).toBeGreaterThanOrEqual(0);
+            expect(x + node.size * view.k).toBeLessThanOrEqual(360);
+            expect(y - node.size * view.k).toBeGreaterThanOrEqual(80);
+            expect(y + node.size * view.k).toBeLessThanOrEqual(610);
+        }
+    });
+
+    it('never zooms in past 1 and centres an empty graph', () => {
+        expect(fitView([{ size: 10, x: 0, y: 0 }], 800, 600).k).toBe(1);
+        expect(fitView([], 360, 700)).toEqual({ k: 1, x: 180, y: 350 });
     });
 });

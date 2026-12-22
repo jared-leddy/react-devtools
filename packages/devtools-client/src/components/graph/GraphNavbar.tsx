@@ -27,7 +27,10 @@ export function GraphNavbar({
     settings
 }: GraphNavbarProps) {
     return (
-        <div className="navbar-base glass-effect absolute top-0 left-0 z-10 flex w-full flex-nowrap items-center gap-4 overflow-x-auto px-4 text-[0.875rem] [&>*]:flex-none">
+        <div
+            data-graph-navbar=""
+            className="navbar-base glass-effect absolute top-0 left-0 z-10 flex w-full flex-wrap items-center gap-x-4 gap-y-1 px-4 py-1 text-[0.875rem] [&>*]:flex-none"
+        >
             <Input
                 onChange={onSearchChange}
                 placeholder="Search modules..."

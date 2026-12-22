@@ -56,16 +56,29 @@ test('extension-sized panel keeps navigation, filters, tree, and details usable'
         'input[placeholder="Search..."]'
     );
 
-    // The graph does not fit itself to a narrow panel, so a module may lie
-    // outside it. Selecting one is covered by the desktop test.
     await open(page, 'Graph');
     await page.getByPlaceholder('Search modules...').fill('VitePlaygroundApp');
-    await expect(page.locator('g[data-node-id]').first()).toBeAttached();
+    const node = page
+        .locator('g[data-node-id]')
+        .filter({ hasText: 'VitePlaygroundApp.tsx' });
+    await expect(node).toBeAttached();
+    // Fitted on open: the module lies inside the panel, with no panning.
+    const width = page.viewportSize()?.width ?? 0;
+    const height = page.viewportSize()?.height ?? 0;
+    const circle = await node.locator('circle, polygon').first().boundingBox();
+    expect(circle?.x).toBeGreaterThanOrEqual(0);
+    expect((circle?.x ?? 0) + (circle?.width ?? 0)).toBeLessThanOrEqual(width);
+    expect(circle?.y).toBeGreaterThanOrEqual(0);
+    expect((circle?.y ?? 0) + (circle?.height ?? 0)).toBeLessThanOrEqual(
+        height
+    );
     await fits(
         'graph',
         'a[aria-label="Graph"]',
         'input[placeholder="Search modules..."]'
     );
+    await node.click();
+    await expect(page.getByTitle('Copy name')).toBeVisible();
 
     await open(page, 'Overview');
     await expect(page.getByText(/^\d+ components$/)).toBeVisible();

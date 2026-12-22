@@ -8,6 +8,7 @@ export function GraphFileType() {
     const [show, setShow] = useState(true);
     return (
         <div
+            data-graph-legend=""
             className={cx(
                 'group glass-effect border-base absolute bottom-0 grid w-[260px] grid-cols-3 gap-2 rounded-tr-lg border border-l-0 px-4 py-2 text-[0.875rem] transition-transform duration-300',
                 !show &&

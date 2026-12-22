@@ -1,4 +1,5 @@
 import {
+    useLayoutEffect,
     useMemo,
     useRef,
     useState,
@@ -14,6 +15,62 @@ const hexagon = (r: number) =>
         return `${Math.cos(angle) * r},${Math.sin(angle) * r}`;
     }).join(' ');
 const diamond = (r: number) => `0,${-r} ${r},0 0,${r} ${-r},0`;
+
+const FIT_PADDING = 24;
+const LABEL_HEIGHT = 24;
+const LABEL_CHAR = 7.5;
+
+/** Scale and offset that put every node, with its label, inside a `width` by `height` view. */
+export function fitView(
+    nodes: { label?: string; size: number; x: number; y: number }[],
+    width: number,
+    height: number,
+    inset = { bottom: 0, top: 0 }
+) {
+    if (nodes.length === 0 || width <= 0 || height <= 0)
+        return { k: 1, x: width / 2, y: height / 2 };
+    const free = Math.max(height - inset.top - inset.bottom, 1);
+    const half = (n: { label?: string; size: number }) =>
+        Math.max(n.size, ((n.label?.length ?? 0) * LABEL_CHAR) / 2);
+    const left = Math.min(...nodes.map((n) => n.x - half(n)));
+    const right = Math.max(...nodes.map((n) => n.x + half(n)));
+    const top = Math.min(...nodes.map((n) => n.y - n.size));
+    const bottom = Math.max(...nodes.map((n) => n.y + n.size + LABEL_HEIGHT));
+    const k = Math.min(
+        1,
+        Math.max(
+            0.1,
+            Math.min(
+                (width - FIT_PADDING * 2) / Math.max(right - left, 1),
+                (free - FIT_PADDING * 2) / Math.max(bottom - top, 1)
+            )
+        )
+    );
+
+    return {
+        k,
+        x: width / 2 - ((left + right) / 2) * k,
+        y: inset.top + free / 2 - ((top + bottom) / 2) * k
+    };
+}
+
+/** How much of the canvas the navbar (top) and the legend (bottom) cover. */
+function coveredBy(svg: SVGSVGElement | null) {
+    const box = svg?.getBoundingClientRect();
+    const rect = (selector: string) =>
+        svg
+            ?.closest('.graph-body')
+            ?.querySelector(selector)
+            ?.getBoundingClientRect();
+    const navbar = rect('[data-graph-navbar]');
+    const legend = rect('[data-graph-legend]');
+    if (!box) return { bottom: 0, top: 0 };
+
+    return {
+        bottom: legend ? Math.max(0, box.bottom - legend.top) : 0,
+        top: navbar ? Math.max(0, navbar.bottom - box.top) : 0
+    };
+}
 
 export interface GraphCanvasProps {
     graph: VisibleGraph;
@@ -31,6 +88,40 @@ export function GraphCanvas({ graph, onSelect, selected }: GraphCanvasProps) {
         [graph]
     );
     const [view, setView] = useState({ k: 1, x: 0, y: 0 });
+    const [svg, setSvg] = useState<SVGSVGElement | null>(null);
+    const [size, setSize] = useState({ height: 0, width: 0 });
+    useLayoutEffect(() => {
+        if (!svg) return;
+        const measure = () =>
+            setSize({ height: svg.clientHeight, width: svg.clientWidth });
+        measure();
+        const observer = new ResizeObserver(measure);
+        observer.observe(svg);
+        return () => observer.disconnect();
+    }, [svg]);
+    // Fitted when the graph or the panel changes; zoom and pan are the user's after that.
+    useLayoutEffect(() => {
+        setView(
+            fitView(
+                graph.nodes.flatMap((node) => {
+                    const p = positions.get(node.id);
+                    return p
+                        ? [
+                              {
+                                  label: node.label,
+                                  size: node.size,
+                                  x: p.x,
+                                  y: p.y
+                              }
+                          ]
+                        : [];
+                }),
+                size.width,
+                size.height,
+                coveredBy(svg)
+            )
+        );
+    }, [graph.nodes, positions, size.height, size.width, svg]);
     const drag = useRef<{ moved: boolean; x: number; y: number } | undefined>(
         undefined
     );
@@ -68,6 +159,7 @@ export function GraphCanvas({ graph, onSelect, selected }: GraphCanvasProps) {
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
             onWheel={onWheel}
+            ref={setSvg}
         >
             <defs>
                 <marker
@@ -82,9 +174,7 @@ export function GraphCanvas({ graph, onSelect, selected }: GraphCanvasProps) {
                     <path d="M0,0 L10,5 L0,10 z" fill="#848484" />
                 </marker>
             </defs>
-            <g
-                transform={`translate(${view.x + 400},${view.y + 250}) scale(${view.k})`}
-            >
+            <g transform={`translate(${view.x},${view.y}) scale(${view.k})`}>
                 {graph.edges.map((edge) => {
                     const a = positions.get(edge.from);
                     const b = positions.get(edge.to);
