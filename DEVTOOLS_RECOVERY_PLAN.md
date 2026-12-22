@@ -464,6 +464,13 @@ Not yet ordered against R33-R38, and without GitHub issues.
       The model, identity, values, picker and lifecycle smokes and the `native-*`
       and `firefox-*` harnesses drive controls that no longer exist. Acceptance:
       they and their entries in `package.json` are gone and the gates still pass.
+- [ ] **R44 - Keep the Nekuta React store in step with the page.**
+      Reported while testing the Vite playground: the panel's view of the Nekuta
+      React store does not follow updates made on the page. Cause not yet
+      investigated. Acceptance: a change made on the page shows in the panel
+      without reopening it, and the reverse, in a test against the playground's
+      Nekuta demo; if the cause is a limit of the store, it is stated where the
+      store is shown.
 
 ### G. Public Browser Distribution
 
