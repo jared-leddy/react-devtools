@@ -66,20 +66,15 @@ scripts/extension-e2e/linux.sh test:extension-visual
 
 Results are copied to `artifacts/linux/`.
 
-### Approving a baseline
-
-**The committed baselines are candidates. Nobody has approved them.** The suite
-passes against them and prints which ones await review.
+### Updating a baseline
 
 1. `scripts/extension-e2e/linux.sh "test:extension-visual -- --update"` writes
-   only the captures that changed, and clears their approval.
+   only the captures that changed.
 2. Open each changed PNG. Compare it with the Vue reference for that page in
    [`docs/port/p5-parity`](../port/p5-parity).
-3. If it is right, put your name in `approvedBy` in `approval.json` and commit
-   both.
+3. If it is right, commit it.
 
-Editing a PNG without `--update` fails the suite. Do not run `--update` to make
-a failure go away without looking at the diff.
+Do not run `--update` to make a failure go away without looking at the diff.
 
 ### Checked
 

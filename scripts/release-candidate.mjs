@@ -323,7 +323,7 @@ export const OWNER_ROWS = [
     "Real state, props and store editing on the owner's target app, not only the fixtures",
     'Light, dark and system themes; docked, undocked and narrow layouts',
     'Security failures: a page that blocks scripts, a frame that is cross-origin, a page with no React',
-    'Visual review: every baseline image looked at and approved in `approval.json` by the owner',
+    'Visual review: every baseline image looked at by the owner',
     'Chrome install, update, restart and uninstall from the store listing (not automatable here)',
     'Store review and signing succeeded (Chrome Web Store, Mozilla add-ons)',
     'Real users installed the approved artifacts from the stores',

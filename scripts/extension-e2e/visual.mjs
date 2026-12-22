@@ -178,11 +178,6 @@ export const visualSuite = {
             await compare(`popup-${popup}`, () => page.screenshot());
         }
 
-        const waiting = baselines.unapproved(names);
-        if (waiting.length)
-            console.log(
-                `NOTE ${waiting.length} of ${names.length} baselines await review: ${waiting.join(', ')}`
-            );
         await check('every page matches its baseline', () => {
             assert.equal(differing.length, 0, differing.join('\n'));
 

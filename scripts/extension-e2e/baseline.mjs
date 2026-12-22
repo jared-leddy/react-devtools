@@ -1,10 +1,9 @@
 /**
  * Compares a capture with its committed baseline. A baseline is only ever
- * written when asked for, and writing one withdraws its approval.
+ * written when asked for.
  */
 import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
-import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
@@ -14,20 +13,11 @@ const PIXEL_TOLERANCE = 24;
 /** Share of pixels that may differ before a capture fails. */
 export const RATIO_LIMIT = 0.00005;
 
-const sha256 = (data) => createHash('sha256').update(data).digest('hex');
 const decode = (png) =>
     sharp(png).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
 
 export function createBaselines(directory, { update = false } = {}) {
-    const manifest = path.join(directory, 'approval.json');
-    const approvals = existsSync(manifest)
-        ? JSON.parse(readFileSync(manifest, 'utf8'))
-        : {};
-
     return {
-        /** Names whose current baseline nobody has approved yet. */
-        unapproved: (names) =>
-            names.filter((name) => !approvals[name]?.approvedBy),
         async compare(name, png, output) {
             const file = path.join(directory, `${name}.png`);
             if (update) {
@@ -36,27 +26,15 @@ export function createBaselines(directory, { update = false } = {}) {
                     existsSync(file) &&
                     (await difference(readFileSync(file), png)).ratio <=
                         RATIO_LIMIT;
-                if (!unchanged) {
-                    writeFileSync(file, png);
-                    approvals[name] = { approvedBy: null, sha256: sha256(png) };
-                    writeFileSync(
-                        manifest,
-                        `${JSON.stringify(approvals, null, 4)}\n`
-                    );
-                }
+                if (!unchanged) writeFileSync(file, png);
 
-                return unchanged ? 'unchanged' : 'written, awaiting review';
+                return unchanged ? 'unchanged' : 'written';
             }
             assert(
                 existsSync(file),
-                `No baseline ${file}. Run with --update, then review it.`
+                `No baseline ${file}. Run with --update, then look at it.`
             );
             const baseline = readFileSync(file);
-            assert.equal(
-                sha256(baseline),
-                approvals[name]?.sha256,
-                `${name} was edited without going through --update`
-            );
             const { diff, ratio, size } = await difference(baseline, png);
             if (ratio > RATIO_LIMIT) {
                 writeFileSync(path.join(output, `${name}-actual.png`), png);

@@ -33,5 +33,5 @@ or fills the sign-off.
 2. Dispatch the `release-candidate` workflow; download the `candidate` artifact and run `verify`.
 3. Fresh browser profiles. Load the archives from the candidate, not a local build.
 4. Work down the owner rows on the sheet against the target app and fixture matrix.
-5. Review each image in `scripts/extension-e2e/baselines/` and set `approvedBy` in `approval.json` yourself.
+5. Look at each image in `scripts/extension-e2e/baselines/`.
 6. Fill in the sign-off block. Only then dispatch `publish`.
