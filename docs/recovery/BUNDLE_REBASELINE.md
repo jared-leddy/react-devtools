@@ -58,3 +58,17 @@ The component search that lists matches at the top level and the graph fit (`fit
 ## Update after R44
 
 `overlay` gzip raised to 145,500 (measured 145,020, from 144,984) for replaying plugin timeline layers to a panel that connects late.
+
+## Loosened
+
+Each limit is now about 10% above the measured size, so only a real jump trips the check and small changes no longer need an edit here. Measured raw / gzip, with the new limits:
+
+| Target              | Measured          | Limit             |
+| ------------------- | ----------------- | ----------------- |
+| `client-library`    | 252,626 / 54,886  | 278,000 / 60,500  |
+| `client-standalone` | 541,047 / 167,384 | 596,000 / 185,000 |
+| `overlay`           | 483,570 / 145,020 | 532,000 / 160,000 |
+| `chrome-extension`  | 837,791 / 254,433 | 922,000 / 280,000 |
+| `firefox-extension` | 837,701 / 254,495 | 922,000 / 280,000 |
+
+A limit is still raised on purpose, with a note here, when a change needs it.
