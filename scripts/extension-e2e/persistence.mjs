@@ -15,6 +15,7 @@ import { Buffer } from 'node:buffer';
 import { spawn } from 'node:child_process';
 import {
     existsSync,
+    mkdirSync,
     mkdtempSync,
     readdirSync,
     readFileSync,
@@ -116,10 +117,11 @@ async function session(executable, profile, signed) {
         { timeout: 30000 }
     );
     const command = protocol(socket);
-    await command('WebDriver:NewSession');
+    const { capabilities } = await command('WebDriver:NewSession');
     await command('Marionette:SetContext', { value: 'chrome' });
 
     return {
+        browser: `Firefox/${capabilities.browserVersion}`,
         command,
         /** For a failed run: leaves nothing running. */
         kill: () => child.kill('SIGKILL'),
@@ -192,6 +194,33 @@ async function main() {
         );
         assert.equal(restarted.temporary, false);
         assert.equal(restarted.version, manifest.version);
+        const detail = `${id} ${restarted.version} stayed installed and active after a restart (signedState ${restarted.signedState})`;
+        const output = fileURLToPath(
+            new URL(
+                '../../artifacts/extension-persistence-firefox/',
+                import.meta.url
+            )
+        );
+        mkdirSync(output, { recursive: true });
+        writeFileSync(
+            `${output}result.json`,
+            `${JSON.stringify(
+                {
+                    archive: path.basename(archive),
+                    browser: second.browser,
+                    checks: [
+                        {
+                            check: 'installed as a regular add-on and kept across a restart',
+                            detail,
+                            ok: true
+                        }
+                    ],
+                    suite: 'persistence'
+                },
+                null,
+                4
+            )}\n`
+        );
         console.log(
             `ok: ${id} ${restarted.version} stayed installed and active after a restart (signedState ${restarted.signedState})`
         );

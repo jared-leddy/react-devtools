@@ -5,6 +5,8 @@ on:
     push:
         branches: [main]
     workflow_dispatch:
+    # The release candidate workflow runs the whole gate on its commit.
+    workflow_call:
 
 permissions:
     contents: read
@@ -88,6 +90,9 @@ jobs:
 
             - name: Store documents match the manifests
               run: npm run test:store-docs
+
+            - name: Release candidate tool tests and coverage
+              run: npm run test:release-candidate
 
             - name: Build
               run: npm run build
