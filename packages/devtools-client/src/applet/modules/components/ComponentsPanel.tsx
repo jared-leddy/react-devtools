@@ -25,7 +25,7 @@ import {
     normalizeComponentState
 } from '../../utils/state';
 import {
-    filterTreeNodes,
+    filterComponentNodes,
     flattenTreeNodes,
     getAncestorIds,
     getVisibleIds,
@@ -101,7 +101,7 @@ function ComponentsPanelContent({
     const fullTree = useMemo(() => toTreeNodes(components ?? []), [components]);
     const debouncedFilter = useDebounced(filterComponentName, 300);
     const tree = useMemo(
-        () => filterTreeNodes(fullTree, debouncedFilter),
+        () => filterComponentNodes(fullTree, debouncedFilter),
         [debouncedFilter, fullTree]
     );
     const filtered = filterComponentName === debouncedFilter;

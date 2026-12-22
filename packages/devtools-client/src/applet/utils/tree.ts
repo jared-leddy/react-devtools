@@ -40,6 +40,27 @@ export function filterTreeNodes(
     });
 }
 
+/**
+ * Lists the matching nodes the way Vue's `findQualifiedChildren` does: a node
+ * that does not match is dropped and its matching descendants take its place,
+ * so a nested match is on screen without opening anything. A matching node
+ * keeps its own matching descendants.
+ */
+export function filterComponentNodes(
+    nodes: ComponentTreeNode[],
+    filter: string
+): ComponentTreeNode[] {
+    const query = filter.trim().toLowerCase();
+    if (!query) return nodes;
+    return nodes.flatMap((node) => {
+        const children = filterComponentNodes(node.children ?? [], query);
+        if (!node.name.toLowerCase().includes(query)) return children;
+        return [
+            children.length ? { ...node, children } : { ...node, children: [] }
+        ];
+    });
+}
+
 export function flattenTreeNodes(
     nodes: ComponentTreeNode[]
 ): ComponentTreeNode[] {

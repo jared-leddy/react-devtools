@@ -22,18 +22,17 @@ export const field = (client: Client, key: string) =>
     });
 
 /**
- * Searches for a component and selects it. The search leaves a match inside its
- * collapsed parents, so they are opened the way a person would open them.
+ * Searches for a component and selects it. The search lists the match at the
+ * top level, so nothing has to be opened first.
  */
 export async function selectComponent(client: Client, name: string) {
     await client.getByPlaceholder('Find components...').fill(name);
-    const match = rows(client).filter({ hasText: name }).first();
-    // The search is applied a moment after typing: then only one branch is left.
+    // The search is applied a moment after typing: then only the match is left.
     await expect(
         rows(client).filter({ hasText: 'AssetExplorerFixtures' })
     ).toHaveCount(0);
-    for (let depth = 0; depth < 8 && !(await match.isVisible()); depth++)
-        await rows(client).last().dblclick();
+    const match = rows(client).filter({ hasText: name }).first();
+    await expect(match).toBeVisible();
     await match.click();
     await expect(selectedRow(client)).toContainText(name);
 }

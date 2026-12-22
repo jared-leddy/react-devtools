@@ -16,7 +16,11 @@ import {
     filterInspectorState,
     normalizeComponentState
 } from '../src/applet/utils/state';
-import { filterTreeNodes, toTreeNodes } from '../src/applet/utils/tree';
+import {
+    filterComponentNodes,
+    filterTreeNodes,
+    toTreeNodes
+} from '../src/applet/utils/tree';
 import { CommandRegistryProvider } from '../src/composables';
 import { DevToolsSessionProvider } from '../src/session';
 
@@ -463,6 +467,15 @@ describe('applet utils', () => {
         const nodes = filterTreeNodes(toTreeNodes(components), 'foot');
         expect(nodes[0]?.name).toBe('App');
         expect(nodes[0]?.children?.map((n) => n.name)).toEqual(['Footer']);
+    });
+
+    it('lists a nested match at the top level, as Vue does', () => {
+        const nodes = filterComponentNodes(toTreeNodes(components), 'foot');
+        expect(nodes.map((n) => n.name)).toEqual(['Footer']);
+        expect(nodes[0]?.children).toEqual([]);
+        expect(filterComponentNodes(toTreeNodes(components), '')).toHaveLength(
+            1
+        );
     });
 
     it('groups sections and filters by key or value', () => {
