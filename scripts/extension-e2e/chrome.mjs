@@ -17,6 +17,7 @@ import { launchWithExtension } from './devtools.mjs';
 
 let session;
 const pageErrors = [];
+const pageRequests = [];
 const panels = [];
 
 function wrapPage(page) {
@@ -63,6 +64,7 @@ const driver = {
         await session?.close();
         session = undefined;
         pageErrors.length = 0;
+        pageRequests.length = 0;
         panels.length = 0;
     },
     errors: async (panels) => [
@@ -111,6 +113,14 @@ const driver = {
     },
     extensionUrl: (file) => session.extensionUrl(file),
     family: 'chrome',
+    /**
+     * What the network was asked for: by the DevTools panels (the extension's
+     * own documents) and by the inspected pages, content scripts included.
+     */
+    network: async () => ({
+        extension: panels.flatMap((panel) => panel.requests),
+        page: [...pageRequests]
+    }),
     restartBackground: (page) => session.restartBackground(page.raw),
     restrictedUrl: 'chrome://version/',
     toolbar: (_page, tabId) => session.toolbar(tabId),
@@ -118,6 +128,9 @@ const driver = {
         session = await launchWithExtension(
             extensionDirectory('chrome'),
             options
+        );
+        session.context.on('request', (request) =>
+            pageRequests.push(request.url())
         );
         await session.context.tracing.start({
             screenshots: true,

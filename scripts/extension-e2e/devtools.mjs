@@ -135,9 +135,13 @@ export async function launchWithExtension(
             });
             const pending = new Map();
             const errors = [];
+            /** Every URL the panel document asked the network for. */
+            const requests = [];
             cdp.on('Target.receivedMessageFromTarget', (event) => {
                 if (event.sessionId !== sessionId) return;
                 const reply = JSON.parse(event.message);
+                if (reply.method === 'Network.requestWillBeSent')
+                    requests.push(reply.params.request.url);
                 if (reply.method === 'Runtime.exceptionThrown')
                     errors.push(
                         reply.params.exceptionDetails.exception?.description ??
@@ -172,6 +176,7 @@ export async function launchWithExtension(
                     }).catch(reject);
                 });
             await send('Runtime.enable', {});
+            await send('Network.enable', {});
             const evaluate = async (expression) => {
                 const reply = await send('Runtime.evaluate', {
                     awaitPromise: true,
@@ -188,7 +193,7 @@ export async function launchWithExtension(
                 return reply.result.result.value;
             };
 
-            return { errors, evaluate, send };
+            return { errors, evaluate, requests, send };
         };
 
         /**
@@ -241,6 +246,28 @@ export async function launchWithExtension(
 
             return {
                 ...panel,
+                /**
+                 * Moves DevTools into a window of its own, `width` by `height`,
+                 * so the panel has room that the docked layout does not give it.
+                 */
+                async undock(width, height) {
+                    await inspector.send('Runtime.evaluate', {
+                        awaitPromise: true,
+                        expression: `(async () => {
+                            const UI = await import('./ui/legacy/legacy.js');
+                            UI.DockController.DockController.instance().setDockSide('undocked');
+                        })()`,
+                        returnByValue: true
+                    });
+                    const { windowId } = await cdp.send(
+                        'Browser.getWindowForTarget',
+                        { targetId: front.targetId }
+                    );
+                    await cdp.send('Browser.setWindowBounds', {
+                        bounds: { height, width, windowState: 'normal' },
+                        windowId
+                    });
+                },
                 async closeDevTools() {
                     inspector.socket.close();
                     sockets.delete(inspector.socket);

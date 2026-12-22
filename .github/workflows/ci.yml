@@ -86,6 +86,9 @@ jobs:
             - name: Release packaging, notices and reproduction tests
               run: npm run test:release-reproduce
 
+            - name: Store documents match the manifests
+              run: npm run test:store-docs
+
             - name: Build
               run: npm run build
 
@@ -179,6 +182,10 @@ jobs:
               if: ${{ !cancelled() }}
               run: xvfb-run --auto-servernum npm run test:extension-coexistence
 
+            - name: Privacy claims
+              if: ${{ !cancelled() }}
+              run: xvfb-run --auto-servernum npm run test:extension-privacy
+
             - name: Screenshot baselines
               if: ${{ !cancelled() }}
               run: xvfb-run --auto-servernum npm run test:extension-visual
@@ -247,6 +254,10 @@ jobs:
             - name: Coexistence
               if: ${{ !cancelled() }}
               run: xvfb-run --auto-servernum npm run test:extension-coexistence:firefox
+
+            - name: Privacy claims
+              if: ${{ !cancelled() }}
+              run: xvfb-run --auto-servernum npm run test:extension-privacy:firefox
 
             - name: Upload results, traces and screenshots
               if: ${{ !cancelled() }}

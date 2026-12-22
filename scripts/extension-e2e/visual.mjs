@@ -17,7 +17,7 @@ const baselineDirectory = fileURLToPath(
 );
 
 /** Takes captures until two in a row are identical, so motion has finished. */
-async function settled(take) {
+export async function settled(take) {
     let previous = await take();
 
     return until('a still picture', async () => {
@@ -34,7 +34,7 @@ async function settled(take) {
  * Clock times and durations change from run to run, version numbers from release
  * to release. A duration's value is the first number after its key.
  */
-const mask = `(() => {
+export const maskFor = ({ keepVersions = false } = {}) => `(() => {
     for (const animation of document.getAnimations()) {
         if (animation.effect.getComputedTiming().iterations === Infinity) {
             animation.pause();
@@ -46,7 +46,7 @@ const mask = `(() => {
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
         let text = node.textContent
             .replace(/\\d{1,2}:\\d{2}:\\d{2}([.:]\\d+)?/g, '00:00:00')
-            .replace(/\\bv?\\d+\\.\\d+\\.\\d+\\b/g, '0.0.0');
+            ${keepVersions ? '' : ".replace(/\\bv?\\d+\\.\\d+\\.\\d+\\b/g, '0.0.0')"};
         if (/DurationMs\\b/.test(text)) duration = true;
         else if (duration && /^\\s*[\\d.]+\\s*$/.test(text)) {
             text = '0';
@@ -55,6 +55,8 @@ const mask = `(() => {
         if (text !== node.textContent) node.textContent = text;
     }
 })()`;
+
+export const mask = maskFor();
 
 export const visualSuite = {
     name: 'visual',

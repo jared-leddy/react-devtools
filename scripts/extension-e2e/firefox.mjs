@@ -40,6 +40,7 @@ const driver = {
     openPanel: (page) => firefox.openPanel(page),
     reopenPanel: (page) => firefox.openPanel(page),
     family: 'firefox',
+    network: () => firefox.network(),
     restartBackground: () => firefox.restartBackground(),
     restrictedUrl: 'about:robots',
     toolbar: (page) => firefox.toolbar(page),

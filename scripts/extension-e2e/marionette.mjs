@@ -429,9 +429,39 @@ export async function launchFirefox(
                 [page.tabId]
             );
 
+        // Every HTTP request Firefox makes, told apart by who asked: the
+        // extension's own documents and content scripts, or a page.
+        await chrome(`
+            window.__reactDevtoolsRequests = [];
+            Services.obs.addObserver({
+                observe(subject) {
+                    const channel = subject.QueryInterface(Ci.nsIHttpChannel);
+                    const principal = channel.loadInfo?.triggeringPrincipal;
+                    window.__reactDevtoolsRequests.push({
+                        browser: Boolean(principal?.isSystemPrincipal),
+                        extension: Boolean(principal?.isAddonOrExpandedAddonPrincipal),
+                        url: channel.URI.spec
+                    });
+                }
+            }, 'http-on-modify-request');`);
+        const network = async () => {
+            const seen = await chrome('return window.__reactDevtoolsRequests;');
+
+            return {
+                extension: seen
+                    .filter((item) => item.extension)
+                    .map((item) => item.url),
+                // Firefox's own updates and block lists are not the page's.
+                page: seen
+                    .filter((item) => !item.extension && !item.browser)
+                    .map((item) => item.url)
+            };
+        };
+
         return {
             toolbar,
             restartBackground,
+            network,
             /** The whole window. */
             screenshot: () => screenshot('chrome'),
             browser: `Firefox/${capabilities.browserVersion}`,

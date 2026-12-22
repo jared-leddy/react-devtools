@@ -5,8 +5,8 @@
 | Job                 | Fails when                                                                                                                                                                  |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `checks`            | formatting, lint, types, unit coverage, packaging, bundle size, product smoke or the fixture matrix fails, or a build holds a fixture, invented data or an external request |
-| `chrome-extension`  | the panel, lifecycle or coexistence suite fails, or a screenshot differs from its baseline                                                                                  |
-| `firefox-extension` | the panel, lifecycle or coexistence suite fails                                                                                                                             |
+| `chrome-extension`  | the panel, lifecycle, coexistence or privacy suite fails, or a screenshot differs from its baseline                                                                         |
+| `firefox-extension` | the panel, lifecycle, coexistence or privacy suite fails                                                                                                                    |
 | `firefox-range`     | the same three suites, or installing the archive as a regular add-on and restarting, fails on Firefox ESR 128, 140 or 153 (R34)                                             |
 | `release-gate`      | any of the four above did not succeed, including when skipped or cancelled                                                                                                  |
 

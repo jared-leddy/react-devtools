@@ -25,8 +25,7 @@ npm run extensions:package -- --target firefox --dry-run
 
 ## Version Bump
 
-Update Chrome and Firefox package versions, manifests, and smoke harness version
-labels:
+Update Chrome and Firefox package versions and manifests:
 
 ```bash
 npm run extensions:version -- --version 0.1.0
@@ -36,10 +35,8 @@ The command keeps these files aligned:
 
 - `packages/devtools-chrome-extension/package.json`
 - `packages/devtools-chrome-extension/public/manifest.json`
-- `packages/devtools-chrome-extension/src/smoke.tsx`
 - `packages/devtools-firefox-extension/package.json`
 - `packages/devtools-firefox-extension/public/manifest.json`
-- `packages/devtools-firefox-extension/src/smoke.tsx`
 
 ## Package Artifacts
 

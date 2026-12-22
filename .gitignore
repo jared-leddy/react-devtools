@@ -81,4 +81,6 @@ artifacts/extension-e2e-firefox/
 artifacts/extension-lifecycle-*/
 artifacts/extension-coexistence-*/
 artifacts/extension-visual-*/
+artifacts/extension-listing-*/
+artifacts/extension-privacy-*/
 artifacts/linux/
