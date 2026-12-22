@@ -31,6 +31,10 @@ export function OverviewPage() {
     const reactVersion = state?.renderers[0]?.version;
     const pageCount = state?.routes.length ?? 0;
     const components = state?.components;
+    const truncation = state?.diagnostics.find(
+        (diagnostic) => diagnostic.code === 'tree-node-limit-truncated'
+    );
+    const truncatedTotal = truncation?.details?.total;
     const componentCount = useMemo(
         () => flattenTreeNodes(toTreeNodes(components ?? [])).length,
         [components]
@@ -78,6 +82,7 @@ export function OverviewPage() {
                         <Link
                             className="theme-card-lime flex min-w-40 flex-auto flex-col p-4"
                             replace
+                            title="Every component in the tree, including those inside collapsed rows"
                             to="/components"
                         >
                             <Icon
@@ -85,6 +90,11 @@ export function OverviewPage() {
                                 icon="i-carbon-assembly-cluster"
                             />
                             <div>{componentCount} components</div>
+                            {typeof truncatedTotal === 'number' ? (
+                                <div className="text-xs opacity-60">
+                                    of {truncatedTotal} on the page
+                                </div>
+                            ) : null}
                         </Link>
                     ) : null}
                 </div>

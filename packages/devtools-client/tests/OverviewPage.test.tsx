@@ -71,6 +71,28 @@ describe('OverviewPage', () => {
         expect(screen.getByText('v19.1.1')).toBeInTheDocument();
     });
 
+    it('explains the count, and says so when the tree was cut', () => {
+        renderOverview({
+            components: [{ displayName: 'A', id: 'a', rootId: 'r' }],
+            diagnostics: [
+                {
+                    code: 'tree-node-limit-truncated',
+                    details: { maxNodeCount: 1, total: 5 },
+                    id: 'd',
+                    message: 'Showing the first 1 of 5 components.',
+                    severity: 'warning',
+                    timestamp: 1
+                }
+            ]
+        });
+        const card = screen.getByText('1 components').closest('a');
+        expect(card).toHaveAttribute(
+            'title',
+            expect.stringContaining('collapsed rows')
+        );
+        expect(screen.getByText('of 5 on the page')).toBeInTheDocument();
+    });
+
     it('uses the singular for one route', () => {
         renderOverview({ routes: [{ id: '1', path: '/' }] });
         expect(screen.getByText('1 page')).toBeInTheDocument();

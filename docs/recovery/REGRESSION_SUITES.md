@@ -95,10 +95,6 @@ Repeat runs in the image differ in no pixel. See
 
 After a component left the page, the state viewer kept showing its last values.
 
-## Seen in the captures, not changed
-
-- Overview counts 13 components where the tree lists 7 rows.
-
 ## Not covered
 
 - Firefox screenshots.
