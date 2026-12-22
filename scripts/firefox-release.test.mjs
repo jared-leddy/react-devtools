@@ -1,8 +1,6 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import {
     chmodSync,
-    existsSync,
     mkdtempSync,
     mkdirSync,
     readFileSync,
@@ -12,18 +10,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import process from 'node:process';
 import { test } from 'node:test';
-import { listZipEntries } from './extension-release.mjs';
 import {
     ACCEPTED_WARNINGS,
     buildSignArguments,
     checkSigningReadiness,
-    createSourceArchive,
     DEVELOPMENT_ID,
-    diffTrees,
     findNetworkAPIs,
-    hashTree,
     judgeLint,
-    listSourceFiles,
     missingCredentials,
     parseCli,
     readGeckoID,
@@ -147,65 +140,20 @@ test('credentials are reported by name when missing', () => {
     );
 });
 
-test('the source archive holds tracked files and the lockfile, and needs the lockfile', () => {
-    const cwd = mkdtempSync(join(tmpdir(), 'source-'));
-    mkdirSync(join(cwd, 'src'));
-    writeFileSync(join(cwd, 'src/a.ts'), 'a');
-    writeFileSync(join(cwd, 'package.json'), '{}');
-    const run = () => 'src/a.ts\0package.json\0gone.ts\0';
-
-    assert.throws(
-        () => listSourceFiles(cwd, run),
-        /package-lock\.json is missing/
-    );
-    writeFileSync(join(cwd, 'package-lock.json'), '{}');
-    assert.deepEqual(listSourceFiles(cwd, run), [
-        'package-lock.json',
-        'package.json',
-        'src/a.ts'
-    ]);
-
-    const outFile = join(cwd, 'out/source.zip');
-    assert.equal(createSourceArchive({ cwd, outFile, run }), 3);
-    assert.deepEqual(listZipEntries(readFileSync(outFile)), [
-        'package-lock.json',
-        'package.json',
-        'src/a.ts'
-    ]);
-});
-
-test('a rebuild is compared file by file', () => {
-    const directory = mkdtempSync(join(tmpdir(), 'tree-'));
-    mkdirSync(join(directory, 'assets'));
-    writeFileSync(join(directory, 'a.js'), '1');
-    writeFileSync(join(directory, 'assets/b.js'), '2');
-    const hashes = hashTree(directory);
-
-    assert.deepEqual(Object.keys(hashes), ['a.js', 'assets/b.js']);
-    assert.deepEqual(diffTrees(hashes, hashes), []);
-    assert.deepEqual(diffTrees(hashes, { 'a.js': 'x', 'c.js': 'y' }), [
-        'a.js: contents differ',
-        'assets/b.js: missing from the rebuild',
-        'c.js: only in the rebuild'
-    ]);
-});
-
 test('the command line parses options and rejects unknown ones', () => {
     assert.deepEqual(
         parseCli([
             'sign',
             '--channel=listed',
             '--metadata=m.json',
-            '--source-archive=s.zip',
-            '--verify'
+            '--source-archive=s.zip'
         ]),
         {
             command: 'sign',
             options: {
                 channel: 'listed',
                 metadata: 'm.json',
-                sourceArchive: 's.zip',
-                verify: true
+                sourceArchive: 's.zip'
             }
         }
     );
@@ -335,27 +283,5 @@ test('the sign command passes the arguments to web-ext once it is ready', () => 
     assert.match(
         readFileSync(join(cwd, 'web-ext.args'), 'utf8'),
         /sign --source-dir=.*dist\/extensions\/firefox --artifacts-dir=.*dist\/signed --channel=unlisted --upload-source-code=s\.zip/
-    );
-});
-
-test('the source command writes the archive for the package version', () => {
-    const cwd = fakeCheckout({
-        lintOutput: { errors: [], warnings: [] },
-        manifest: ready
-    });
-    execFileSync('git', ['init', '-q'], { cwd });
-    execFileSync('git', ['add', 'package-lock.json', 'dist'], {
-        cwd,
-        env: { ...process.env, GIT_INDEX_FILE: join(cwd, '.git/index') }
-    });
-    runCli(['source'], cwd);
-
-    assert.ok(
-        existsSync(
-            join(
-                cwd,
-                'dist/extensions/react-devtools-firefox-source-v1.2.3.zip'
-            )
-        )
     );
 });

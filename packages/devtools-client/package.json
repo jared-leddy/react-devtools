@@ -2,7 +2,7 @@
     "name": "@devtools/client",
     "version": "0.0.35",
     "private": false,
-    "license": "UNLICENSED",
+    "license": "MIT",
     "description": "React DevTools panel client shell.",
     "type": "module",
     "main": "./dist/library/devtools-client.js",

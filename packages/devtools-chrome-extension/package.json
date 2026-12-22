@@ -2,7 +2,7 @@
     "name": "@devtools/chrome-extension",
     "version": "0.0.24",
     "private": false,
-    "license": "UNLICENSED",
+    "license": "MIT",
     "description": "Chrome extension shell for React DevTools.",
     "type": "module",
     "files": [

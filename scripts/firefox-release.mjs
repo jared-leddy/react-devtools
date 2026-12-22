@@ -1,20 +1,9 @@
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import {
-    existsSync,
-    mkdirSync,
-    mkdtempSync,
-    readFileSync,
-    readdirSync,
-    rmSync,
-    statSync,
-    writeFileSync
-} from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join, relative, sep } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
-import { createZipFromFiles } from './extension-release.mjs';
+import { hashTree } from './release-reproduce.mjs';
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const MANIFEST = 'packages/devtools-firefox-extension/public/manifest.json';
@@ -156,66 +145,6 @@ export function missingCredentials(env) {
     );
 }
 
-/** Tracked files, plus the lockfile that a reviewer needs to rebuild. */
-export function listSourceFiles(cwd, run = execFileSync) {
-    const tracked = run('git', ['ls-files', '-z'], { cwd, encoding: 'utf8' })
-        .split('\0')
-        .filter(Boolean)
-        .filter((file) => existsSync(join(cwd, file)));
-
-    if (!existsSync(join(cwd, 'package-lock.json'))) {
-        throw new Error(
-            'package-lock.json is missing: a reviewer cannot rebuild without it'
-        );
-    }
-
-    return [...new Set([...tracked, 'package-lock.json'])].sort();
-}
-
-export function createSourceArchive({ cwd, outFile, run }) {
-    const files = listSourceFiles(cwd, run);
-    mkdirSync(dirname(outFile), { recursive: true });
-    writeFileSync(outFile, createZipFromFiles(cwd, files));
-
-    return files.length;
-}
-
-export function hashTree(directory) {
-    const hashes = {};
-    const walk = (current) => {
-        for (const entry of readdirSync(current).sort()) {
-            const path = join(current, entry);
-
-            if (statSync(path).isDirectory()) {
-                walk(path);
-            } else {
-                hashes[relative(directory, path).split(sep).join('/')] =
-                    createHash('sha256')
-                        .update(readFileSync(path))
-                        .digest('hex');
-            }
-        }
-    };
-    walk(directory);
-
-    return hashes;
-}
-
-export function diffTrees(expected, actual) {
-    const names = new Set([...Object.keys(expected), ...Object.keys(actual)]);
-
-    return [...names]
-        .filter((name) => expected[name] !== actual[name])
-        .map((name) =>
-            !(name in actual)
-                ? `${name}: missing from the rebuild`
-                : !(name in expected)
-                  ? `${name}: only in the rebuild`
-                  : `${name}: contents differ`
-        )
-        .sort();
-}
-
 function lint({ cwd }) {
     const directory = join(cwd, 'dist/extensions/firefox');
     let output;
@@ -276,73 +205,12 @@ function sign({ cwd, options }) {
     );
 }
 
-function source({ cwd, options }) {
-    const version = JSON.parse(
-        readFileSync(
-            join(cwd, 'packages/devtools-firefox-extension/package.json'),
-            'utf8'
-        )
-    ).version;
-    const outFile = join(
-        cwd,
-        'dist/extensions',
-        `react-devtools-firefox-source-v${version}.zip`
-    );
-    const count = createSourceArchive({ cwd, outFile });
-    console.log(`wrote ${outFile} (${count} files)`);
-
-    if (!options.verify) {
-        return;
-    }
-
-    verifySource({ cwd, outFile });
-}
-
-/**
- * Unpacks the archive, installs from its lockfile, builds as the build
- * instructions say, and compares the result with the store build on disk.
- */
-function verifySource({ cwd, outFile }) {
-    const work = mkdtempSync(join(tmpdir(), 'react-devtools-source-'));
-
-    try {
-        execFileSync('unzip', ['-q', outFile, '-d', work]);
-        const run = (command, args) =>
-            execFileSync(command, args, { cwd: work, stdio: 'inherit' });
-        run('npm', ['ci', '--no-audit', '--no-fund']);
-        run('npm', ['run', 'build']);
-        run('npm', [
-            'run',
-            'extensions:package',
-            '--',
-            '--target=firefox',
-            '--skip-build'
-        ]);
-
-        const differences = diffTrees(
-            hashTree(join(cwd, 'dist/extensions/firefox')),
-            hashTree(join(work, 'dist/extensions/firefox'))
-        );
-
-        if (differences.length > 0) {
-            throw new Error(`rebuild differs:\n- ${differences.join('\n- ')}`);
-        }
-
-        console.log(
-            'source archive rebuilds the submitted files byte for byte'
-        );
-    } finally {
-        rmSync(work, { force: true, recursive: true });
-    }
-}
-
 export function parseCli(argv) {
     const [command = 'help', ...rest] = argv;
     const options = {
         channel: undefined,
         metadata: undefined,
-        sourceArchive: undefined,
-        verify: false
+        sourceArchive: undefined
     };
 
     for (const argument of rest) {
@@ -350,7 +218,6 @@ export function parseCli(argv) {
         if (name === '--channel') options.channel = value;
         else if (name === '--metadata') options.metadata = value;
         else if (name === '--source-archive') options.sourceArchive = value;
-        else if (name === '--verify') options.verify = true;
         else throw new Error(`unknown option ${argument}`);
     }
 
@@ -359,11 +226,11 @@ export function parseCli(argv) {
 
 export function runCli(argv, cwd = repoRoot) {
     const { command, options } = parseCli(argv);
-    const commands = { lint, sign, source };
+    const commands = { lint, sign };
 
     if (!commands[command]) {
         console.log(
-            'usage: firefox-release.mjs lint | source [--verify] | sign --channel=listed|unlisted [--source-archive=<zip>] [--metadata=<json>]'
+            'usage: firefox-release.mjs lint | sign --channel=listed|unlisted [--source-archive=<zip>] [--metadata=<json>]'
         );
         return;
     }

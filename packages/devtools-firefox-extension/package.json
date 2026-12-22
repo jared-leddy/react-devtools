@@ -2,7 +2,7 @@
     "name": "@devtools/firefox-extension",
     "version": "0.0.15",
     "private": false,
-    "license": "UNLICENSED",
+    "license": "MIT",
     "description": "Firefox extension shell for React DevTools.",
     "type": "module",
     "files": [

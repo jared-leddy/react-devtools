@@ -1,9 +1,17 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+    existsSync,
+    mkdirSync,
+    mkdtempSync,
+    readFileSync,
+    writeFileSync
+} from 'node:fs';
 import { join } from 'node:path';
+import process from 'node:process';
 import { test } from 'node:test';
 import { tmpdir } from 'node:os';
 import {
+    addLicenses,
     createArtifactName,
     getExtensionTargets,
     listZipEntries,
@@ -196,6 +204,7 @@ for (const target of ['chrome', 'firefox'])
 
         const [artifact] = packageExtensions({
             cwd: root,
+            licenses: () => undefined,
             outDir: 'release-artifacts',
             skipBuild: true,
             stdout: () => undefined,
@@ -313,4 +322,25 @@ test('each command runs from its command line', () => {
 
     assert.throws(() => runCli(['publish'], { stdout }), /unknown command/);
     assert.throws(() => runCli(['help', '--force']), /unknown argument/);
+});
+
+test('a store build carries the repository license and the full notices', () => {
+    const staged = mkdtempSync(join(tmpdir(), 'staged-'));
+    writeFileSync(join(staged, 'THIRD_PARTY_NOTICES.txt'), 'HOOK NOTICE\n');
+    addLicenses({
+        cwd: process.cwd(),
+        packageRoot: 'packages/devtools-chrome-extension',
+        staged
+    });
+
+    assert.equal(
+        readFileSync(join(staged, 'LICENSE'), 'utf8'),
+        readFileSync('LICENSE', 'utf8')
+    );
+    const notices = readFileSync(
+        join(staged, 'THIRD_PARTY_NOTICES.txt'),
+        'utf8'
+    );
+    assert.ok(notices.startsWith('HOOK NOTICE'));
+    assert.ok(notices.includes('----- react-dom '));
 });

@@ -2,7 +2,7 @@
     "name": "@devtools/vite-playground",
     "version": "0.0.11",
     "private": true,
-    "license": "UNLICENSED",
+    "license": "MIT",
     "description": "Vite-based playground for exercising the React DevTools Vite plugin delivery mode.",
     "type": "module",
     "scripts": {

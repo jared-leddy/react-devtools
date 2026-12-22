@@ -11,7 +11,7 @@ cd /work
 bash scripts/extension-e2e/install-firefox.sh
 export FIREFOX_EXECUTABLE_PATH=/opt/firefox/firefox
 npm install --global "$(node -p "require('./package.json').packageManager")"
-npm install --no-audit --no-fund
+npm ci --no-audit --no-fund
 npm run build
 npm run extensions:package -- --skip-build
 # As in CI: the suites load what a store would receive.

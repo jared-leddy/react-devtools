@@ -42,7 +42,7 @@ jobs:
               run: npm install --global "$(node -p "require('./package.json').packageManager")"
 
             - name: Install dependencies
-              run: npm install --no-audit --no-fund
+              run: npm ci --no-audit --no-fund
 
             - name: Restore Turbo cache
               uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -82,6 +82,9 @@ jobs:
 
             - name: Firefox release tools tests and coverage
               run: npm run test:firefox-release
+
+            - name: Release packaging, notices and reproduction tests
+              run: npm run test:release-reproduce
 
             - name: Build
               run: npm run build
@@ -156,7 +159,7 @@ jobs:
               run: npm install --global "$(node -p "require('./package.json').packageManager")"
 
             - name: Install dependencies
-              run: npm install --no-audit --no-fund
+              run: npm ci --no-audit --no-fund
 
             - name: Build
               run: npm run build
@@ -219,7 +222,7 @@ jobs:
               run: npm install --global "$(node -p "require('./package.json').packageManager")"
 
             - name: Install dependencies
-              run: npm install --no-audit --no-fund
+              run: npm ci --no-audit --no-fund
 
             - name: Build
               run: npm run build
@@ -292,7 +295,7 @@ jobs:
               run: npm install --global "$(node -p "require('./package.json').packageManager")"
 
             - name: Install dependencies
-              run: npm install --no-audit --no-fund
+              run: npm ci --no-audit --no-fund
 
             - name: Build
               run: npm run build

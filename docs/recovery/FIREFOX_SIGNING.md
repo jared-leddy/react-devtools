@@ -31,16 +31,15 @@ same device and is not stored.
   hub). They are read from the environment and never written anywhere.
 - **Channel.** `unlisted` returns a signed archive to install yourself; `listed` creates the public listing (listing
   details are R36).
-- **Lockfile.** `package-lock.json` is in `.gitignore`. A source submission has to be rebuildable from a lockfile, so
-  `firefox:source` includes the local one and fails if it is missing. Committing it is R35's decision.
+- **Source archive.** `npm run release:reproduce` writes it (R35); upload it with `--source-archive`.
 
 ## Commands
 
 ```
 npm run extensions:package        # the store build and archive
 npm run firefox:lint              # Mozilla's add-on linter plus the network API check
-npm run firefox:source -- --verify # source archive; unpacks it, installs from the lockfile, rebuilds and compares
-npm run firefox:sign -- --channel=unlisted --source-archive=dist/extensions/react-devtools-firefox-source-v<version>.zip
+npm run release:reproduce         # source archive, rebuilt from itself and compared (R35)
+npm run firefox:sign -- --channel=unlisted --source-archive=dist/extensions/react-devtools-source-v<version>.zip
 npm run test:extension-persistence:firefox  # install the archive as a regular add-on, restart, check it is still there
 ```
 
@@ -49,7 +48,7 @@ missing.
 
 ## Verification and its limits
 
-- Source archive rebuilt in a clean directory from `npm ci`: all files of the store build matched byte for byte.
+- Source archive rebuilt in a clean directory from `npm ci`: the store build matched byte for byte (now `release:reproduce`).
 - Install-and-restart: the archive is installed non-temporarily, Firefox is quit and started again on the same
   profile, and the add-on has to be active and not temporary. Run on Firefox ESR 128, 140 and 153 (Linux) and Firefox
   Developer Edition (macOS). The same check with signing required refuses the unsigned archive

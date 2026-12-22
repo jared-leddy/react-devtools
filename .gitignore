@@ -51,7 +51,6 @@ test-results
 
 # Custom Sections
 .env*
-package-lock.json
 
 # Cached Files
 .cache/

@@ -13,6 +13,7 @@ import {
 import { basename, dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deflateRawSync } from 'node:zlib';
+import { buildNotices } from './third-party-notices.mjs';
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -127,6 +128,23 @@ export function stageStoreBuild(distDir, target) {
             `store build refers to files it does not hold: ${missing.join(', ')}`
         );
     }
+}
+
+/**
+ * Puts the repository's license in a store build, and extends the notice file
+ * it already holds (the pinned browser hook's) with the rest of what ships.
+ */
+export function addLicenses({ cwd, packageRoot, staged }) {
+    copyFileSync(join(cwd, 'LICENSE'), join(staged, 'LICENSE'));
+    const noticeFile = join(staged, 'THIRD_PARTY_NOTICES.txt');
+    writeFileSync(
+        noticeFile,
+        buildNotices({
+            hookNotices: readFileSync(noticeFile, 'utf8'),
+            packageRoot,
+            root: cwd
+        })
+    );
 }
 
 const CRC_TABLE = Array.from({ length: 256 }, (_, index) => {
@@ -256,6 +274,7 @@ export function packageExtensions({
     outDir = 'dist/extensions',
     skipBuild = false,
     stdout = console.log,
+    licenses = addLicenses,
     targets = Object.keys(EXTENSIONS),
     versionOverride
 }) {
@@ -318,6 +337,7 @@ export function packageExtensions({
             // Kept unpacked beside the archive, so what is zipped can be run.
             const staged = join(outputDir, target);
             stageStoreBuild(distDir, staged);
+            licenses({ cwd, packageRoot: plan.packageRoot, staged });
             const zipBuffer = createZipFromDirectory(staged);
             const checksum = createHash('sha256')
                 .update(zipBuffer)
