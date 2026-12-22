@@ -18,6 +18,16 @@ const listingDirectory = fileURLToPath(
     new URL('../../docs/store/screenshots', import.meta.url)
 );
 const size = { height: 800, width: 1280 };
+/** The enabled popup shows this picture, in both extensions, as a 140 px circle at 2x. */
+const popupDirectories = ['chrome', 'firefox'].map((family) =>
+    fileURLToPath(
+        new URL(
+            `../../packages/devtools-${family}-extension/public/popups`,
+            import.meta.url
+        )
+    )
+);
+const popupCrop = { height: 340, left: 0, top: 0, width: 340 };
 
 export const listingSuite = {
     name: 'listing',
@@ -76,6 +86,21 @@ export const listingSuite = {
                 const { height, width } = await sharp(picture).metadata();
                 assert.deepEqual({ height, width }, size);
                 writeFileSync(`${directory}/${name}.png`, picture);
+                if (name === '3-components-light') {
+                    const popup = await sharp(picture)
+                        .extract(popupCrop)
+                        .resize(280, 280)
+                        .removeAlpha()
+                        .png()
+                        .toBuffer();
+                    writeFileSync(`${directory}/popup-screenshot.png`, popup);
+                    if (directory === listingDirectory)
+                        for (const popups of popupDirectories)
+                            writeFileSync(
+                                `${popups}/devtools-screenshot.png`,
+                                popup
+                            );
+                }
 
                 return `${width}x${height}`;
             });

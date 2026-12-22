@@ -50,3 +50,7 @@ The feed (kit registry, page-backend sync, asset detail rows) added about 1.6 KB
 ## Update after the Components tag colors
 
 `client-library` raised to 251,000 raw / 54,500 gzip (measured 250,204 / 54,086) for the tag colour table. `overlay` gzip is at 144,951 of 145,000.
+
+## Update after R39 and R40
+
+The component search that lists matches at the top level and the graph fit (`fitView`, view measurement, wrapping toolbar) added about 2 KB raw to the client library. Limits are now: `client-library` 253,000 raw / 54,900 gzip (measured 252,244 / 54,743, from 250,204 / 54,086) and `client-standalone` 542,000 raw / 167,500 gzip (measured 540,765 / 167,253).

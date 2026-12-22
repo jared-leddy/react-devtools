@@ -97,8 +97,6 @@ After a component left the page, the state viewer kept showing its last values.
 
 ## Seen in the captures, not changed
 
-- The enabled popup shows `devtools-screenshot.png`, a picture of the panel from
-  before the port.
 - Overview counts 13 components where the tree lists 7 rows.
 
 ## Not covered
