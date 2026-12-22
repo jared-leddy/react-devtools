@@ -54,5 +54,6 @@ run yet.
 - Hot reload, iframes, portals picked from the page and background restarts
   ([REGRESSION_SUITES](REGRESSION_SUITES.md) covers these).
 - CI runs it on Linux; see [RELEASE_GATES](RELEASE_GATES.md).
-- The older `scripts/native-session-firefox.mjs` and `firefox-*.mjs` harnesses
-  still drive the pre-port panel and cannot pass. This run supersedes them.
+- The older `native-*` and `firefox-*` harnesses and the per-issue smokes drove
+  the pre-port panel and were removed in R43. The suites in `scripts/extension-e2e`
+  replace them.
