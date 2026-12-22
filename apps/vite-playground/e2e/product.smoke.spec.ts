@@ -152,3 +152,44 @@ test('graph tab loads real Vite modules and module relationships', async ({
     ).toBeVisible();
     await capturePanel(page, testInfo);
 });
+
+test('Nekuta stores follow the page, the page follows the panel, and actions reach the timeline', async ({
+    page
+}, testInfo) => {
+    const client = await openPanel(page);
+    await open(client, 'Stores');
+    await client.getByText('vite-counter').first().click();
+    const count = client.locator('div.font-data-field').filter({
+        has: client.locator(':scope > span.whitespace-nowrap', {
+            hasText: /^count$/
+        })
+    });
+    await expect(count).toContainText('0');
+
+    // The panel's overlay covers the demo, so its buttons are clicked in place.
+    const counter = page.locator('article', {
+        hasText: 'Nekuta counter store'
+    });
+    await counter
+        .getByRole('button', { name: 'Increment' })
+        .dispatchEvent('click');
+    await counter
+        .getByRole('button', { name: 'Increment' })
+        .dispatchEvent('click');
+    await expect(count).toContainText('2');
+
+    // The reverse direction: a value edited in the panel reaches the page.
+    await count.hover();
+    await count.getByRole('button', { name: 'More actions' }).click();
+    await client.getByText('Edit Value').click();
+    await count.locator('input').fill('9');
+    await count.locator('input').press('Enter');
+    await expect(page.getByTestId('nekuta-counter-count')).toHaveText('9');
+    await expect(page.getByTestId('nekuta-counter-doubled')).toHaveText('18');
+
+    // The plugin's timeline layer was added before the panel connected.
+    await client.getByText('Timeline', { exact: true }).first().click();
+    await expect(client.getByText('State edited')).toBeVisible();
+    await expect(client.getByText(/increment/)).toHaveCount(2);
+    await capturePanel(page, testInfo);
+});

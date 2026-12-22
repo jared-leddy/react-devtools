@@ -54,3 +54,7 @@ The feed (kit registry, page-backend sync, asset detail rows) added about 1.6 KB
 ## Update after R39 and R40
 
 The component search that lists matches at the top level and the graph fit (`fitView`, view measurement, wrapping toolbar) added about 2 KB raw to the client library. Limits are now: `client-library` 253,000 raw / 54,900 gzip (measured 252,244 / 54,743, from 250,204 / 54,086) and `client-standalone` 542,000 raw / 167,500 gzip (measured 540,765 / 167,253).
+
+## Update after R44
+
+`overlay` gzip raised to 145,500 (measured 145,020, from 144,984) for replaying plugin timeline layers to a panel that connects late.

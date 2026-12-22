@@ -43,6 +43,7 @@ describe('page plugin bridge', () => {
         });
         kit.setupDevToolsPlugin({ id: 'early', label: 'Early' }, (api) => {
             api.addInspector({ id: 'early-inspector', label: 'Early' });
+            api.addTimelineLayer({ id: 'early-layer', label: 'Early layer' });
         });
         const store = createDevToolsCoreStateStore();
         connectPagePlugins(store);
@@ -51,6 +52,9 @@ describe('page plugin bridge', () => {
 
         expect(state.customInspectors.map(({ id }) => id)).toEqual([
             'early-inspector'
+        ]);
+        expect(state.timelineLayers.map(({ id }) => id)).toEqual([
+            'early-layer'
         ]);
         expect(state.customTabs).toEqual([{ name: 'early', title: 'Early' }]);
         expect(state.commands).toEqual([{ id: 'early', label: 'Early' }]);

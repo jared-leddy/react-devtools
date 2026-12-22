@@ -108,6 +108,7 @@ interface PluginRegistryState {
     registeredContexts: Set<DevToolsContext>;
     rootIsAvailable: boolean;
     routerAdapters: Map<string, RegisteredRouterAdapter>;
+    timelineLayers: Map<string, TimelineLayerOptions>;
 }
 
 const PLUGIN_REGISTRY_KEY = Symbol.for('react-devtools.plugin-registry.v1');
@@ -406,6 +407,7 @@ export class DevToolsPluginAPI {
 
     addTimelineLayer(options: TimelineLayerOptions): void {
         this.timelineLayers.set(options.id, options);
+        registry.timelineLayers.set(options.id, options);
         emitContextHook(
             this.context,
             ReactDevToolsContextHookKeys.TIMELINE_LAYER_ADDED,
@@ -600,6 +602,11 @@ export function getCustomInspectors(): CustomInspectorOptions[] {
     return Array.from(registry.customInspectors.values());
 }
 
+/** Every timeline layer a plugin has added, so a panel that connects later still lists them. */
+export function getTimelineLayers(): TimelineLayerOptions[] {
+    return Array.from(registry.timelineLayers.values());
+}
+
 export function getRegisteredRouterAdapters(): RegisteredRouterAdapter[] {
     return Array.from(registry.routerAdapters.values());
 }
@@ -706,6 +713,7 @@ export function resetDevToolsPluginRegistry(): void {
     registry.inspectorApis.clear();
     registry.pluginBridgeListeners.clear();
     registry.routerAdapters.clear();
+    registry.timelineLayers.clear();
     clearPluginSettingsMemory();
 }
 
@@ -884,7 +892,8 @@ function getSharedPluginRegistry(): PluginRegistryState {
         pluginBridgeListeners: new Set(),
         registeredContexts: new Set(),
         rootIsAvailable: false,
-        routerAdapters: new Map()
+        routerAdapters: new Map(),
+        timelineLayers: new Map()
     };
 
     return owner[PLUGIN_REGISTRY_KEY];

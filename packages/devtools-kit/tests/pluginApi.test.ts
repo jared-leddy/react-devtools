@@ -9,6 +9,7 @@ import {
     getPluginSettingsKey,
     getRegisteredDevToolsPlugins,
     getRegisteredRouterAdapters,
+    getTimelineLayers,
     registerDevToolsPluginContext,
     removeCustomCommand,
     resetDevToolsPluginRegistry,
@@ -381,6 +382,11 @@ describe('DevToolsPluginAPI', () => {
         expect(layers).toHaveLength(1);
         expect(events).toHaveLength(1);
         expect(api!.now()).toEqual(expect.any(Number));
+        expect(getTimelineLayers()).toEqual([
+            { color: '#61dafb', id: 'react', label: 'React' }
+        ]);
+        resetDevToolsPluginRegistry();
+        expect(getTimelineLayers()).toEqual([]);
     });
 
     it('returns settings defaults and persists updates', () => {

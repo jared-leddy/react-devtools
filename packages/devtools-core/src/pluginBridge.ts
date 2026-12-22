@@ -5,6 +5,7 @@ import {
     getCustomTabs,
     getRegisteredRouterAdapters,
     getSessionFeed,
+    getTimelineLayers,
     ReactDevToolsContextHookKeys,
     registerDevToolsPluginContext,
     subscribeSessionFeed,
@@ -60,6 +61,11 @@ export function connectPagePlugins(store: DevToolsCoreStateStore): () => void {
             }
         } catch {
             // An adapter that cannot read its tree leaves the previous routes in place.
+        }
+    };
+    const syncLayers = () => {
+        for (const layer of getTimelineLayers()) {
+            store.addTimelineLayer(layer);
         }
     };
     const syncCommands = () => {
@@ -137,6 +143,7 @@ export function connectPagePlugins(store: DevToolsCoreStateStore): () => void {
     ];
 
     syncInspectors();
+    syncLayers();
     syncTabs();
     syncCommands();
     syncFeed(true);

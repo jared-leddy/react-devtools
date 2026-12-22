@@ -15,7 +15,7 @@
         "name": "overlay",
         "directory": "packages/devtools-overlay/dist",
         "rawBytes": 485000,
-        "gzipBytes": 145000
+        "gzipBytes": 145500
     },
     {
         "name": "chrome-extension",
