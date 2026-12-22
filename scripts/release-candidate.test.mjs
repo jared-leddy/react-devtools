@@ -7,7 +7,9 @@ import { createZipFromFiles } from './extension-release.mjs';
 import {
     checkEvidence,
     createCandidate,
+    evidenceSheet,
     manifestOf,
+    OWNER_ROWS,
     readEvidence,
     releaseNotes,
     requiredEvidence,
@@ -221,6 +223,34 @@ test('the release text says what the files are not', () => {
     assert.match(notes, /Not signed by Mozilla/);
     assert.ok(notes.includes(sha));
     assert.ok(notes.includes('react-devtools-source-v0.1.16.zip'));
+});
+
+test('the evidence sheet lists every result and leaves the owner rows and sign-off blank', () => {
+    const out = join(mkdtempSync(join(tmpdir(), 'out-')), 'candidate');
+    const candidate = createCandidate({
+        commit: sha,
+        evidence: passing(),
+        files: files(),
+        out,
+        toolchain
+    });
+    const sheet = evidenceSheet(candidate);
+
+    assert.ok(!sheet.includes('MISSING'));
+    for (const need of requiredEvidence())
+        assert.ok(
+            sheet.includes(
+                `| ${need.suite} | ${need.browser.replace(/\.$/, '')} |`
+            ),
+            `${need.suite} ${need.browser}`
+        );
+    for (const row of OWNER_ROWS) assert.ok(sheet.includes(`- [ ] ${row}`));
+    assert.ok(!sheet.includes('- [x]'));
+    assert.match(sheet, /- Owner name:\n/);
+    assert.match(sheet, /- Signature:\n$/);
+
+    const missing = evidenceSheet({ ...candidate, evidence: [] });
+    assert.match(missing, /MISSING/);
 });
 
 test('the command line creates, verifies and prints notes', () => {

@@ -7,6 +7,7 @@
  *   create --commit <sha> --files <dir> --evidence <dir> --out <dir>
  *   verify <dir>
  *   notes <dir>
+ *   sheet <dir>
  */
 import { Buffer } from 'node:buffer';
 import { createHash } from 'node:crypto';
@@ -314,6 +315,65 @@ Candidate ${short}.
 `;
 }
 
+/** What only the owner can do or decide; none of it is automated or filled in. */
+export const OWNER_ROWS = [
+    'Fresh Chrome profile: the packaged Chrome archive loaded unpacked; panel opens on the target app and on every fixture in the matrix',
+    'Fresh Firefox profile: the packaged Firefox archive loaded as a temporary or signed add-on; same target app and fixtures',
+    'The real official React DevTools extension from the store installed together with this one, in both orders, in each browser',
+    "Real state, props and store editing on the owner's target app, not only the fixtures",
+    'Light, dark and system themes; docked, undocked and narrow layouts',
+    'Security failures: a page that blocks scripts, a frame that is cross-origin, a page with no React',
+    'Visual review: every baseline image looked at and approved in `approval.json` by the owner',
+    'Chrome install, update, restart and uninstall from the store listing (not automatable here)',
+    'Store review and signing succeeded (Chrome Web Store, Mozilla add-ons)',
+    'Real users installed the approved artifacts from the stores',
+    'Support and rollback procedure carried out once, as written in `docs/store/ROLLBACK.md`'
+];
+
+/** The evidence sheet the owner signs: automated results prefilled, owner rows blank. */
+export function evidenceSheet(candidate) {
+    const results = candidate.evidence ?? [];
+    const lines = requiredEvidence().map((need) => {
+        const found = results.find(
+            (item) =>
+                item.suite === need.suite &&
+                item.browser?.startsWith(need.browser)
+        );
+
+        return `| ${need.suite} | ${need.browser.replace(/\.$/, '')} | ${
+            found
+                ? `${found.browser}, ${found.checks ?? '?'} checks`
+                : 'MISSING'
+        } |`;
+    });
+
+    return `# Release candidate evidence sheet
+
+Commit \`${candidate.commit}\`. Chrome ${candidate.versions.chrome}, Firefox ${candidate.versions.firefox}.
+
+${candidate.status}
+
+## Automated results
+
+| Suite | Browser | Result recorded in candidate.json |
+| --- | --- | --- |
+${lines.join('\n')}
+
+## Owner checks
+
+Tick a row only after doing it. Nothing below is done by tooling.
+
+${OWNER_ROWS.map((row) => `- [ ] ${row}`).join('\n')}
+
+## Sign-off
+
+- Owner name:
+- Date:
+- Decision (approve / reject):
+- Signature:
+`;
+}
+
 function parse(argv) {
     const [command, ...rest] = argv;
     const options = {};
@@ -357,9 +417,17 @@ export function runCli(argv, { stdout = console.log } = {}) {
                 )
             )
         );
+    } else if (command === 'sheet') {
+        stdout(
+            evidenceSheet(
+                JSON.parse(
+                    readFileSync(join(positional[0], 'candidate.json'), 'utf8')
+                )
+            )
+        );
     } else {
         stdout(
-            'usage: release-candidate.mjs create --commit <sha> --files <dir> --evidence <dir> --out <dir> | verify <dir> | notes <dir>'
+            'usage: release-candidate.mjs create --commit <sha> --files <dir> --evidence <dir> --out <dir> | verify <dir> | notes <dir> | sheet <dir>'
         );
     }
 }

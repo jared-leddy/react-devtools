@@ -29,6 +29,7 @@ import process from 'node:process';
 import { clearTimeout, setTimeout } from 'node:timers';
 import { fileURLToPath } from 'node:url';
 import { inflateRawSync } from 'node:zlib';
+import { createZipFromFiles } from '../extension-release.mjs';
 import { freePort, protocol } from './marionette.mjs';
 import { until } from './wait.mjs';
 
@@ -49,41 +50,83 @@ function archiveArgument(args) {
     return path.join(directory, name);
 }
 
-/** One file of a zip or XPI, read through its central directory. */
-function readArchiveFile(archive, name) {
+/** Every file of a zip or XPI, read through its central directory. */
+function archiveEntries(archive) {
     const zip = readFileSync(archive);
     const end = zip.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
     assert(end >= 0, `${archive} is not a zip`);
+    const entries = new Map();
     let offset = zip.readUInt32LE(end + 16);
     for (let index = zip.readUInt16LE(end + 10); index > 0; index -= 1) {
         const nameLength = zip.readUInt16LE(offset + 28);
-        const extraLength = zip.readUInt16LE(offset + 30);
-        const commentLength = zip.readUInt16LE(offset + 32);
-        const entry = zip.toString(
+        const name = zip.toString(
             'utf8',
             offset + 46,
             offset + 46 + nameLength
         );
-        if (entry === name) {
-            const local = zip.readUInt32LE(offset + 42);
-            const start =
-                local +
-                30 +
-                zip.readUInt16LE(local + 26) +
-                zip.readUInt16LE(local + 28);
-            const size = zip.readUInt32LE(offset + 20);
-            const data = zip.subarray(start, start + size);
-
-            return (
-                zip.readUInt16LE(offset + 10) === 0
-                    ? data
-                    : inflateRawSync(data)
-            ).toString('utf8');
-        }
-        offset += 46 + nameLength + extraLength + commentLength;
+        const local = zip.readUInt32LE(offset + 42);
+        const start =
+            local +
+            30 +
+            zip.readUInt16LE(local + 26) +
+            zip.readUInt16LE(local + 28);
+        const data = zip.subarray(start, start + zip.readUInt32LE(offset + 20));
+        entries.set(
+            name,
+            zip.readUInt16LE(offset + 10) === 0 ? data : inflateRawSync(data)
+        );
+        offset +=
+            46 +
+            nameLength +
+            zip.readUInt16LE(offset + 30) +
+            zip.readUInt16LE(offset + 32);
     }
 
-    return assert.fail(`${name} is not in ${archive}`);
+    return entries;
+}
+
+function readArchiveFile(archive, name) {
+    const data = archiveEntries(archive).get(name);
+    assert(data, `${name} is not in ${archive}`);
+
+    return data.toString('utf8');
+}
+
+/** The version before `version`: the last number lowered by one. */
+export function previousVersion(version) {
+    const parts = version.split('.').map(Number);
+    assert(parts.at(-1) > 0, `no earlier version than ${version}`);
+    parts[parts.length - 1] -= 1;
+
+    return parts.join('.');
+}
+
+/**
+ * The same archive with the version before it, as the add-on a user would
+ * update from.
+ */
+function olderArchive(archive, directory) {
+    const staging = path.join(directory, 'older');
+    const entries = archiveEntries(archive);
+    for (const [name, data] of entries) {
+        if (name.endsWith('/')) continue;
+        mkdirSync(path.dirname(path.join(staging, name)), { recursive: true });
+        writeFileSync(path.join(staging, name), data);
+    }
+    const manifestFile = path.join(staging, 'manifest.json');
+    const manifest = JSON.parse(readFileSync(manifestFile, 'utf8'));
+    manifest.version = previousVersion(manifest.version);
+    writeFileSync(manifestFile, JSON.stringify(manifest));
+    const out = path.join(directory, 'older.zip');
+    writeFileSync(
+        out,
+        createZipFromFiles(
+            staging,
+            [...entries.keys()].filter((name) => !name.endsWith('/'))
+        )
+    );
+
+    return { file: out, version: manifest.version };
 }
 
 async function session(executable, profile, signed) {
@@ -172,29 +215,102 @@ async function main() {
     const profile = mkdtempSync(path.join(os.tmpdir(), 'react-devtools-ff-'));
 
     const sessions = [];
-    try {
-        const first = await session(executable, profile, requireSigned);
-        sessions.push(first);
-        await first.command('Addon:Install', {
-            path: archive,
+    const checks = [];
+    let browser;
+    const open = async () => {
+        const next = await session(executable, profile, requireSigned);
+        sessions.push(next);
+        browser = next.browser;
+
+        return next;
+    };
+    const install = async (running, file) => {
+        await running.command('Addon:Install', {
+            path: file,
             temporary: false
         });
-        const installed = await until('the add-on to be installed', () =>
-            first.state(id).then((state) => state?.installed && state)
+    };
+    const settled = (running, label, version) =>
+        until(label, () =>
+            running
+                .state(id)
+                .then(
+                    (state) =>
+                        state?.active && state.version === version && state
+                )
         );
-        assert.equal(installed.temporary, false, 'installed as temporary');
-        assert.equal(installed.version, manifest.version);
-        assert.equal(installed.active, true, 'not active after install');
+    const record = (check, detail) => {
+        checks.push({ check, detail, ok: true });
+        console.log(`ok: ${check}: ${detail}`);
+    };
+
+    try {
+        // A user on the version before this one.
+        const older = olderArchive(archive, profile);
+        const first = await open();
+        await install(first, older.file);
+        const old = await settled(
+            first,
+            'the older version to install',
+            older.version
+        );
+        assert.equal(old.temporary, false, 'installed as temporary');
         await first.quit();
 
-        const second = await session(executable, profile, requireSigned);
-        sessions.push(second);
-        const restarted = await until('the add-on after restart', () =>
-            second.state(id).then((state) => state?.active && state)
+        // Restart: still there, then update in place to the archive under test.
+        const second = await open();
+        await settled(
+            second,
+            'the older version after a restart',
+            older.version
         );
-        assert.equal(restarted.temporary, false);
-        assert.equal(restarted.version, manifest.version);
-        const detail = `${id} ${restarted.version} stayed installed and active after a restart (signedState ${restarted.signedState})`;
+        await install(second, archive);
+        const updated = await settled(second, 'the update', manifest.version);
+        assert.equal(updated.temporary, false);
+        record(
+            'updated in place from the previous version',
+            `${id} ${older.version} to ${updated.version}, same add-on, still a regular install`
+        );
+        await second.quit();
+
+        // Restart: the new version is what runs; then remove it.
+        const third = await open();
+        const restarted = await settled(
+            third,
+            'the new version after a restart',
+            manifest.version
+        );
+        record(
+            'installed as a regular add-on and kept across a restart',
+            `${id} ${restarted.version} stayed installed and active after a restart (signedState ${restarted.signedState})`
+        );
+        await third.command('WebDriver:ExecuteAsyncScript', {
+            args: [id],
+            script: `const done = arguments[arguments.length - 1];
+                (async () => {
+                    const { AddonManager } = ChromeUtils.importESModule('resource://gre/modules/AddonManager.sys.mjs');
+                    const addon = await AddonManager.getAddonByID(arguments[0]);
+                    await addon.uninstall();
+                })().then(() => done(true), (error) => done(String(error)));`
+        });
+        await until(
+            'the add-on to be gone',
+            async () => !(await third.state(id))
+        );
+        await third.quit();
+
+        const fourth = await open();
+        assert.equal(
+            await fourth.state(id),
+            null,
+            'back after uninstall and restart'
+        );
+        record(
+            'uninstalled and still gone after a restart',
+            `${id} is not installed`
+        );
+        await fourth.quit();
+
         const output = fileURLToPath(
             new URL(
                 '../../artifacts/extension-persistence-firefox/',
@@ -207,26 +323,16 @@ async function main() {
             `${JSON.stringify(
                 {
                     archive: path.basename(archive),
-                    browser: second.browser,
-                    checks: [
-                        {
-                            check: 'installed as a regular add-on and kept across a restart',
-                            detail,
-                            ok: true
-                        }
-                    ],
+                    browser,
+                    checks,
                     suite: 'persistence'
                 },
                 null,
                 4
             )}\n`
         );
-        console.log(
-            `ok: ${id} ${restarted.version} stayed installed and active after a restart (signedState ${restarted.signedState})`
-        );
-        await second.quit();
     } finally {
-        for (const open of sessions) open.kill();
+        for (const running of sessions) running.kill();
         rmSync(profile, { force: true, maxRetries: 5, recursive: true });
     }
 }
