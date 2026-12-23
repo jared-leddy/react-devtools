@@ -55,16 +55,16 @@ Real captures of the store build's panel, made by `npm run test:extension-listin
 repository's test application. Both stores accept this size. The pictures show the application's own component names
 (`PanelApp`, `HookCounter`, and so on), not data from any real site.
 
-| File                                 | Caption                                                      |
-| ------------------------------------ | ------------------------------------------------------------ |
-| `screenshots/1-components.png`       | Browse the component tree and read props, hooks and context. |
-| `screenshots/2-picker.png`           | Pick a component by clicking it on the page.                 |
-| `screenshots/3-components-light.png` | Follows the browser's light and dark themes.                 |
-| `screenshots/4-timeline.png`         | Watch React commits in the Timeline.                         |
-| `screenshots/5-settings.png`         | Choose which tabs the panel shows.                           |
-| `screenshots/6-overview.png`         | See the React version and how many components the page has.  |
+| File                                 | Caption                                                      | Upload to       |
+| ------------------------------------ | ------------------------------------------------------------ | --------------- |
+| `screenshots/1-components.png`       | Browse the component tree and read props, hooks and context. | Chrome, Mozilla |
+| `screenshots/2-picker.png`           | Pick a component by clicking it on the page.                 | Chrome, Mozilla |
+| `screenshots/3-components-light.png` | Follows the browser's light and dark themes.                 | Chrome, Mozilla |
+| `screenshots/4-timeline.png`         | Watch React commits in the Timeline.                         | Chrome, Mozilla |
+| `screenshots/5-settings.png`         | Choose which tabs the panel shows.                           | Mozilla only    |
+| `screenshots/6-overview.png`         | See the React version and how many components the page has.  | Chrome, Mozilla |
 
-Chrome's listing takes up to five screenshots (check the dashboard), so one of the six has to be left out there; Mozilla's takes more. Store tile and
+Chrome's listing takes up to five screenshots (check the dashboard), so Settings is left out of it; Mozilla's takes more, so it gets all six. Store tile and
 marquee images (Chrome's 440 x 280 and 1400 x 560) have not been made; they are artwork and the owner's to approve.
 
 ## Release notes for a store update
