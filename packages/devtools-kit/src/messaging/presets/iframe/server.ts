@@ -65,10 +65,15 @@ export function createIframeServerChannel(
                     return;
                 }
 
-                if (event.data.kind === 'ready') {
-                    isReady = true;
-                    flushPendingMessages();
+                /**
+                 * A `ready` envelope can arrive before this listener is attached
+                 * (Firefox delivers it before the iframe's `load` event), so any
+                 * message from the client also proves it is listening.
+                 */
+                isReady = true;
+                flushPendingMessages();
 
+                if (event.data.kind === 'ready') {
                     return;
                 }
 
