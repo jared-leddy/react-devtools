@@ -9,6 +9,7 @@ import {
     getPluginSettingsKey,
     getRegisteredDevToolsPlugins,
     getRegisteredRouterAdapters,
+    clearTimelineEvents,
     getTimelineEvents,
     getTimelineLayers,
     registerDevToolsPluginContext,
@@ -394,6 +395,9 @@ describe('DevToolsPluginAPI', () => {
                 title: 'Render'
             }
         ]);
+        clearTimelineEvents();
+        expect(getTimelineEvents()).toEqual([]);
+        expect(getTimelineLayers()).toHaveLength(1);
         resetDevToolsPluginRegistry();
         expect(getTimelineLayers()).toEqual([]);
         expect(getTimelineEvents()).toEqual([]);

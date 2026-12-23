@@ -617,6 +617,11 @@ export function getTimelineEvents(): Array<
     return [...registry.timelineEvents];
 }
 
+/** Forgets the buffered timeline events, so a panel that connects after a clear does not get them back. */
+export function clearTimelineEvents(): void {
+    registry.timelineEvents.length = 0;
+}
+
 export function getRegisteredRouterAdapters(): RegisteredRouterAdapter[] {
     return Array.from(registry.routerAdapters.values());
 }

@@ -1,4 +1,8 @@
-import { navigateRegisteredRouter, runCustomCommand } from '@devtools/kit';
+import {
+    clearTimelineEvents,
+    navigateRegisteredRouter,
+    runCustomCommand
+} from '@devtools/kit';
 import type { DevToolsCoreServerFunctions } from './rpc.js';
 import type { DevToolsCoreStateStore } from './state.js';
 import type { PageActionResponse } from './types.js';
@@ -19,6 +23,7 @@ export function createPageActions(store: DevToolsCoreStateStore): PageActions {
     return {
         clearTimeline: () =>
             respond(() => {
+                clearTimelineEvents();
                 store.clearTimeline();
             }),
         setTimelineRecording: (enabled) =>

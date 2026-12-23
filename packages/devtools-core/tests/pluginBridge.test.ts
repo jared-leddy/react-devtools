@@ -2,6 +2,7 @@ import type * as Kit from '@devtools/kit';
 import type { DevToolsCoreStateStore } from '../src/state.js';
 
 interface Loaded {
+    createPageActions: typeof import('../src/pageActions.js').createPageActions;
     connectPagePlugins: (store: DevToolsCoreStateStore) => () => void;
     createDevToolsCoreStateStore: () => DevToolsCoreStateStore;
     kit: typeof Kit;
@@ -15,6 +16,10 @@ function load(): Loaded {
             ...(jest.requireActual('../src/pluginBridge.js') as Pick<
                 Loaded,
                 'connectPagePlugins'
+            >),
+            ...(jest.requireActual('../src/pageActions.js') as Pick<
+                Loaded,
+                'createPageActions'
             >),
             ...(jest.requireActual('../src/state.js') as Pick<
                 Loaded,
@@ -31,6 +36,30 @@ function load(): Loaded {
 }
 
 describe('page plugin bridge', () => {
+    it('does not replay events the panel cleared to a panel that connects later', async () => {
+        const {
+            connectPagePlugins,
+            createDevToolsCoreStateStore,
+            createPageActions,
+            kit
+        } = load();
+
+        kit.setupDevToolsPlugin({ id: 'timed', label: 'Timed' }, (api) => {
+            api.addTimelineLayer({ id: 'layer', label: 'Layer' });
+            api.addTimelineEvent({ layerId: 'layer', time: 1, title: 'old' });
+        });
+        const first = createDevToolsCoreStateStore();
+        connectPagePlugins(first);
+        expect(first.getState().timelineEvents).toHaveLength(1);
+
+        await createPageActions(first).clearTimeline();
+        const second = createDevToolsCoreStateStore();
+        connectPagePlugins(second);
+
+        expect(second.getState().timelineEvents).toEqual([]);
+        expect(second.getState().timelineLayers).toHaveLength(1);
+    });
+
     it('replays plugins registered before the store connects', () => {
         const { connectPagePlugins, createDevToolsCoreStateStore, kit } =
             load();
