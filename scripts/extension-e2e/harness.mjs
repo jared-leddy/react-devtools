@@ -31,6 +31,18 @@ const servers = {
         args: ['docs/recovery/r08/serve-fixture.mjs'],
         url: 'http://127.0.0.1:9057/'
     },
+    // The Vite playground, the page that carries the floating panel.
+    playground: {
+        args: [
+            '../../node_modules/vite/bin/vite.js',
+            '--host',
+            '127.0.0.1',
+            '--port',
+            '9020'
+        ],
+        cwd: 'apps/vite-playground',
+        url: 'http://127.0.0.1:9020/'
+    },
     matrix: {
         args: ['fixtures/matrix/serve.mjs', `${matrixPort}`],
         url: `http://127.0.0.1:${matrixPort}/no-react`
@@ -40,14 +52,14 @@ const servers = {
 export const origin = `http://127.0.0.1:${matrixPort}`;
 
 async function serve(name) {
-    const { args, url } = servers[name];
+    const { args, cwd = '.', url } = servers[name];
     const inUse = await globalThis.fetch(url).then(
         () => true,
         () => false
     );
     if (inUse) throw new Error(`Something is already serving ${url}`);
     const server = spawn(process.execPath, args, {
-        cwd: root,
+        cwd: `${root}${cwd}`,
         stdio: 'ignore'
     });
     await until(

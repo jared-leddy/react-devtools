@@ -6,6 +6,7 @@ import { runSuite } from './harness.mjs';
 import { lifecycleSuite } from './lifecycle.mjs';
 import { listingSuite } from './listing.mjs';
 import { privacySuite } from './privacy.mjs';
+import { overlaySuite } from './overlay.mjs';
 import { panelSuite } from './scenarios.mjs';
 import { visualSuite } from './visual.mjs';
 
@@ -13,6 +14,7 @@ const suites = {
     coexistence: coexistenceSuite,
     lifecycle: lifecycleSuite,
     listing: listingSuite,
+    overlay: overlaySuite,
     panel: panelSuite,
     privacy: privacySuite,
     visual: visualSuite

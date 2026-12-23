@@ -191,6 +191,10 @@ jobs:
               if: ${{ !cancelled() }}
               run: xvfb-run --auto-servernum npm run test:extension-privacy
 
+            - name: Floating panel
+              if: ${{ !cancelled() }}
+              run: xvfb-run --auto-servernum npm run test:extension-overlay
+
             - name: Screenshot baselines
               if: ${{ !cancelled() }}
               run: xvfb-run --auto-servernum npm run test:extension-visual
@@ -263,6 +267,10 @@ jobs:
             - name: Privacy claims
               if: ${{ !cancelled() }}
               run: xvfb-run --auto-servernum npm run test:extension-privacy:firefox
+
+            - name: Floating panel
+              if: ${{ !cancelled() }}
+              run: xvfb-run --auto-servernum npm run test:extension-overlay:firefox
 
             - name: Upload results, traces and screenshots
               if: ${{ !cancelled() }}

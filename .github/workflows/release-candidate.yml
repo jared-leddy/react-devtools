@@ -123,6 +123,10 @@ jobs:
               if: ${{ !cancelled() }}
               run: xvfb-run --auto-servernum npm run test:extension-privacy
 
+            - name: Floating panel
+              if: ${{ !cancelled() }}
+              run: xvfb-run --auto-servernum npm run test:extension-overlay
+
             - name: Screenshot baselines
               if: ${{ !cancelled() }}
               run: xvfb-run --auto-servernum npm run test:extension-visual
@@ -201,6 +205,10 @@ jobs:
             - name: Privacy claims
               if: ${{ !cancelled() }}
               run: xvfb-run --auto-servernum npm run test:extension-privacy:firefox
+
+            - name: Floating panel
+              if: ${{ !cancelled() }}
+              run: xvfb-run --auto-servernum npm run test:extension-overlay:firefox
 
             # The archive itself, not its unpacked folder. Release Firefox
             # refuses an unsigned archive, so only the ESR builds run this.

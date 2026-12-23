@@ -51,6 +51,8 @@
         "test:firefox-release": "node --test --experimental-test-coverage --test-coverage-include=scripts/firefox-release.mjs --test-coverage-lines=80 --test-coverage-branches=80 --test-coverage-functions=80 scripts/firefox-release.test.mjs",
         "release:reproduce": "node scripts/release-reproduce.mjs",
         "test:release-reproduce": "node --test --experimental-test-coverage --test-coverage-include=scripts/release-reproduce.mjs --test-coverage-include=scripts/third-party-notices.mjs --test-coverage-lines=80 --test-coverage-branches=80 --test-coverage-functions=80 scripts/release-reproduce.test.mjs scripts/third-party-notices.test.mjs",
+        "test:extension-overlay": "node scripts/extension-e2e/chrome.mjs --suite=overlay",
+        "test:extension-overlay:firefox": "node scripts/extension-e2e/firefox.mjs --suite=overlay",
         "test:extension-privacy": "node scripts/extension-e2e/chrome.mjs --suite=privacy",
         "test:extension-privacy:firefox": "node scripts/extension-e2e/firefox.mjs --suite=privacy",
         "store:screenshots": "node scripts/extension-e2e/chrome.mjs --suite=listing --update",
