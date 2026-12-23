@@ -137,5 +137,11 @@ export const listingSuite = {
 
         await open('Settings');
         await shoot('5-settings');
+
+        await open('Overview');
+        await until('the component count', async () =>
+            /\d+ components/.test(await ui.text())
+        );
+        await shoot('6-overview');
     }
 };

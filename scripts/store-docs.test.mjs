@@ -93,7 +93,7 @@ test('every listing screenshot is a 1280 x 800 RGB PNG without alpha', () => {
         name.endsWith('.png')
     );
 
-    assert.equal(files.length, 5);
+    assert.equal(files.length, 6);
     for (const name of files) {
         const header = readFileSync(`docs/store/screenshots/${name}`);
         assert.equal(header.toString('latin1', 1, 4), 'PNG');

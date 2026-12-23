@@ -62,8 +62,9 @@ repository's test application. Both stores accept this size. The pictures show t
 | `screenshots/3-components-light.png` | Follows the browser's light and dark themes.                 |
 | `screenshots/4-timeline.png`         | Watch React commits in the Timeline.                         |
 | `screenshots/5-settings.png`         | Choose which tabs the panel shows.                           |
+| `screenshots/6-overview.png`         | See the React version and how many components the page has.  |
 
-The Overview page is left out on purpose: its component count currently differs from the tree (R42). Store tile and
+Chrome's listing takes up to five screenshots (check the dashboard), so one of the six has to be left out there; Mozilla's takes more. Store tile and
 marquee images (Chrome's 440 x 280 and 1400 x 560) have not been made; they are artwork and the owner's to approve.
 
 ## Release notes for a store update
