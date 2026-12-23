@@ -1,6 +1,6 @@
 # R02: Reference Design And Backend Decision
 
-> The fixture files and `serve-fixture.mjs` named below were removed in R43. This page is kept as the record of that issue.
+> The fixture files, `serve-fixture.mjs` and the probe scripts named below were removed in R43. This page is kept as the record of that issue.
 
 Issue: [#247](https://github.com/jared-leddy/react-devtools/issues/247).
 Investigation base: `938de25cbe21f1eee1ffc315677cce475fee8f86`.
@@ -193,7 +193,7 @@ initial props/hooks/context and updated class state. Its after-update hook
 snapshot is stale, so it is not a complete update oracle. Our native panel
 cannot start; its tree/state/selection and coexistence remain unverified.
 
-The committed [renderer probe](renderer-probe.mjs) uses actual React DOM 19.1.1
+The committed renderer probe (`renderer-probe.mjs`) uses actual React DOM 19.1.1
 in jsdom 26.1.0, with the existing kit hook and compiled core walker. No synthetic
 Fibers or mocked renderer are supplied. [Results](evidence/renderer-probe.json)
 record actual module hashes, base commit, Node version and before/after values:
