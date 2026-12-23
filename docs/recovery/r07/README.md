@@ -1,6 +1,6 @@
 # R07: Real selected component values
 
-> The `native-*`, `firefox-*` and `*-smoke` scripts and `npm run test:*-smoke` commands named below were removed in R43; they drove the pre-port panel. The `scripts/extension-e2e` suites replace them. This page is kept as the record of that issue.
+> The `native-*`, `firefox-*` and `*-smoke` scripts, the `npm run test:*-smoke` commands and the `serve-fixture.mjs` and `fixture.tsx` files named below were removed in R43; they drove the pre-port panel. The `scripts/extension-e2e` suites replace them. This page is kept as the record of that issue.
 
 Issue: [#252](https://github.com/jared-leddy/react-devtools/issues/252).
 
