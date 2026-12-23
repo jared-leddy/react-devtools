@@ -67,6 +67,3 @@ itself. Run the gates in `docs/recovery/RELEASE_GATES.md`, package the
 extensions as above, and upload the verified archives to the Chrome Web Store
 and to Mozilla by hand. The reviewer for each store gets the source archive and
 `BUILDING.md`. Firefox release builds will not install the unsigned archive.
-
-Check a downloaded candidate yourself with
-`node scripts/release-candidate.mjs verify <directory>`.

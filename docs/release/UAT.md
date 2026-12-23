@@ -1,15 +1,10 @@
-# Release candidate UAT
+# Release UAT
 
-The tooling runs the browser suites and records them in `candidate.json`. This
-document is for what only the owner can do. Generate the sheet for a candidate:
+Nothing records these results for you: run the suites by hand (see
+`docs/recovery/RELEASE_GATES.md`) and keep the output with your own notes. This
+document is for what only the owner can do.
 
-    node scripts/release-candidate.mjs sheet <candidate-dir> > evidence-sheet.md
-
-The sheet lists every automated result (and says `MISSING` for any absent one),
-then the owner checks, then a sign-off block. Tooling never ticks an owner row
-or fills the sign-off.
-
-## Automated, per candidate
+## Automated, run by hand
 
 - Chrome: panel, lifecycle, coexistence (stand-in for the official extension), privacy, visual.
 - Firefox 128, 140, 153 (ESR) and 162: panel, lifecycle, coexistence, privacy.
@@ -30,8 +25,8 @@ or fills the sign-off.
 ## Procedure
 
 1. Start from a clean checkout of the candidate commit; `npm run release:reproduce`.
-2. Dispatch the `release-candidate` workflow; download the `candidate` artifact and run `verify`.
-3. Fresh browser profiles. Load the archives from the candidate, not a local build.
-4. Work down the owner rows on the sheet against the target app and fixture matrix.
+2. Package the extensions (`npm run extensions:package`) and run the suites above against that build (`REACT_DEVTOOLS_STORE_BUILD=1`).
+3. Fresh browser profiles. Load the packaged archives, not a local build.
+4. Walk the target app and the fixture matrix by hand.
 5. Look at each image in `scripts/extension-e2e/baselines/`.
-6. Fill in the sign-off block. Only then dispatch `publish`.
+6. Only then upload to the stores.
