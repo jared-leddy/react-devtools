@@ -27,6 +27,6 @@ document is for what only the owner can do.
 1. Start from a clean checkout of the candidate commit; `npm run release:reproduce`.
 2. Package the extensions (`npm run extensions:package`) and run the suites above against that build (`REACT_DEVTOOLS_STORE_BUILD=1`).
 3. Fresh browser profiles. Load the packaged archives, not a local build.
-4. Walk the target app and the fixture matrix by hand.
+4. Walk the fixture matrix by hand.
 5. Look at each image in `scripts/extension-e2e/baselines/`.
 6. Only then upload to the stores.

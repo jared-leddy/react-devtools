@@ -511,7 +511,7 @@ Not yet ordered against R33-R38, and without GitHub issues.
       Acceptance: installed artifacts are exactly those tested; a GitHub release is
       distinguished from signed/approved store distribution; no premature stable tag.
 - [ ] **R38 - Run release-candidate UAT and publish.** Depends: R01-R37.
-      Fresh Chrome and Firefox profiles, target app plus fixture matrix, official
+      Fresh Chrome and Firefox profiles, the fixture matrix, official
       extension installed both orders, package install/update/restart/uninstall,
       real state/store editing, themes/layout, security failures and visual review.
       Acceptance: owner signs the evidence sheet; store review/signing succeeds; real
