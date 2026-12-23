@@ -81,6 +81,7 @@ artifacts/extension-lifecycle-*/
 artifacts/extension-coexistence-*/
 artifacts/extension-visual-*/
 artifacts/extension-listing-*/
+artifacts/extension-overlay-*/
 artifacts/extension-privacy-*/
 artifacts/extension-persistence-*/
 artifacts/linux/
