@@ -128,12 +128,12 @@ describe('extension messaging preset', () => {
             {
                 event: EXTENSION_RPC_EVENT_KEY,
                 source: EXTENSION_RPC_MESSAGE_SOURCE.SERVER_TO_PROXY,
-                payload: 'fresh'
+                payload: { json: 'fresh' }
             },
             '*'
         );
         expect(runtime.getPort('content-script')?.sentMessages).toEqual([
-            'fresh'
+            { json: 'fresh' }
         ]);
         expect(add).toHaveBeenCalledTimes(1);
         proxy.dispose?.();

@@ -14,13 +14,8 @@ const REQUIRED_FIREFOX_DIST_FILES = [
     'devtools.html',
     'devtools.js',
     'devtoolsPanel.js',
-    'popup.html',
-    'popup.js',
     'prepare.js',
-    'prepare-loader.js',
     'proxy.js',
-    'smoke.html',
-    'smoke.js',
     'user-app.js'
 ];
 

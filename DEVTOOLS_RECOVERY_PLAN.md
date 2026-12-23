@@ -7,6 +7,29 @@ Status: owner-approved implementation backlog, not a claim of release readiness.
 GitHub tracking: [Recovery issue index](RECOVERY_ISSUES.md). The index maps all
 38 recovery items to their issues, milestones, and completion dependencies.
 
+## Status Update (2026-12-21)
+
+The presentation work in section D (R16-R23) and the Timeline workspace (R25)
+is no longer specified by the hand-written designs below. It is tracked
+file by file in [docs/port/MANIFEST.md](docs/port/MANIFEST.md), ported from the
+vendored Vue DevTools source in `devtools/`, with Tailwind v4 built at build
+time and no external requests.
+
+Done on branch `port/p0-manifest-and-parity-harness` (not pushed): the shell,
+Components, Overview, Pages, Timeline, Stores, Assets, Graph, Settings, Router
+and custom views, the overlay, the popups and icons for both extensions, and the
+applet leftovers. R01-R10 (evidence, session, real data) were merged earlier.
+
+Evidence: [side-by-side captures and findings](docs/port/p5-parity/FINDINGS.md),
+[class parity](docs/port/p5-parity/CLASS_PARITY.md) and
+[computed-style probes](docs/port/p5-parity/STYLE_PROBES.md). Every remaining
+visible difference from Vue traces to data the session does not carry yet.
+
+Still open, and now the critical path: R11-R15 (plugin registration, remote
+inspector read/edit, bridge hardening), R24 and R26-R27 (timeline data,
+overhead, dependencies), and the test and distribution gates R28-R38. The
+boxes below are left unticked until each has its own evidence.
+
 ## Outcome
 
 Build a React developer tool with the visual quality and interaction model of
@@ -418,6 +441,36 @@ is discovered; do not turn each implementation detail into another phase.
       applicable, and test forbidden fixture leakage and fabricated runtime values.
       Acceptance: deliberately break the RPC link and a key visual rule; the relevant
       CI gates fail. Update obsolete tests, not merely their expected placeholder text.
+
+### Found During R29-R32
+
+Not yet ordered against R33-R38, and without GitHub issues.
+
+- [ ] **R39 - Show component search matches as Vue does.**
+      A match stays hidden inside its collapsed parents. Vue DevTools lists matches
+      at the top level. Acceptance: searching a nested component shows its row
+      without opening anything, and the product smoke test stops opening parents.
+- [ ] **R40 - Fit the Graph page to a narrow panel.**
+      At 360 px the graph opens partly outside the view and its toolbar is cut off.
+      Acceptance: the graph is fitted on open, the toolbar stays usable, and the
+      panel layout test selects a module at 360 and 420 px.
+- [ ] **R41 - Replace the outdated popup picture.**
+      The enabled popup shows `devtools-screenshot.png`, taken before the port.
+      Acceptance: it shows the current panel and the popup baseline is reviewed.
+- [ ] **R42 - Reconcile the Overview component count with the tree.**
+      Overview counted 13 components where the tree listed 7 rows. Acceptance: the
+      two agree with each other, or the difference is explained where it is shown.
+- [ ] **R43 - Remove the pre-port test scripts.**
+      The model, identity, values, picker and lifecycle smokes and the `native-*`
+      and `firefox-*` harnesses drive controls that no longer exist. Acceptance:
+      they and their entries in `package.json` are gone and the gates still pass.
+- [ ] **R44 - Keep the Nekuta React store in step with the page.**
+      Reported while testing the Vite playground: the panel's view of the Nekuta
+      React store does not follow updates made on the page. Cause not yet
+      investigated. Acceptance: a change made on the page shows in the panel
+      without reopening it, and the reverse, in a test against the playground's
+      Nekuta demo; if the cause is a limit of the store, it is stated where the
+      store is shown.
 
 ### G. Public Browser Distribution
 

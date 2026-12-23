@@ -6,41 +6,41 @@
     "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA2mvlUXs0jE7jGN+WaqKrz9vqEinvKHhX+fHG0CVkJcVVniGz+lDVofDheX5PPxHl4kZZTd2BKT9co4TK4On9zQXyR10iFsYxiIw0Ah1LC4t3jWmdnL62DTSYYkZ5gtyJCFOMOIbRGkzSSMYZfW5NLhpmj2rzWuXgnsPjCbcGuslyV1T9MRbtW77lDVsGvkpYZ9TsOQZ2kOk49XXVADhH6dsjdCxA+HFS1WiDMPjkUfL1oYCzdurunkYeSiZwbDFKWYeVi2bVNVSkMENcdLkJ2SmGheOMBZkX7vHJDpOgbKlCkzcshNIdBlT0LmF8t2HdDAO+ExwpMV9dKxVIt/qIyQIDAQAB",
     "minimum_chrome_version": "114",
     "action": {
-        "default_popup": "popup.html",
+        "default_icon": {
+            "16": "icons/16-gray.png",
+            "48": "icons/48-gray.png",
+            "128": "icons/128-gray.png"
+        },
+        "default_popup": "popups/not-found.html",
         "default_title": "React DevTools"
     },
     "background": {
         "service_worker": "background.js",
         "type": "module"
     },
+    "icons": {
+        "16": "icons/16.png",
+        "48": "icons/48.png",
+        "128": "icons/128.png"
+    },
     "devtools_page": "devtools.html",
-    "permissions": ["activeTab", "scripting"],
-    "web_accessible_resources": [
-        {
-            "resources": ["smoke.html", "user-app.js"],
-            "matches": ["<all_urls>"]
-        }
-    ],
     "content_scripts": [
         {
             "matches": ["http://*/*", "https://*/*"],
             "js": ["prepare.js", "user-app.js"],
             "run_at": "document_start",
-            "all_frames": true,
             "world": "MAIN"
         },
         {
             "matches": ["http://*/*", "https://*/*"],
             "js": ["detector.js"],
             "run_at": "document_start",
-            "all_frames": true,
             "world": "MAIN"
         },
         {
             "matches": ["http://*/*", "https://*/*"],
             "js": ["proxy.js"],
-            "run_at": "document_start",
-            "all_frames": true
+            "run_at": "document_start"
         }
     ],
     "content_security_policy": {

@@ -125,9 +125,8 @@ surface small. Some pages and features are therefore blocked by design.
 
 Expected constraints:
 
-- Chrome uses `activeTab` and `scripting`; Firefox uses `activeTab`.
-- The extension does not request persistent host permissions.
-- Content scripts target ordinary HTTP and HTTPS pages.
+- Neither browser build requests an extension API permission or host permissions.
+- Content scripts target ordinary HTTP and HTTPS pages, in the top frame.
 - Extension pages block remote code, inline script, inline style, eval, objects,
   and embedding by another page.
 

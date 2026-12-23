@@ -23,6 +23,10 @@ import type {
     ComponentsResponse,
     CustomInspectorRecord,
     CustomInspectorStateRequest,
+    CustomInspectorEditRequest,
+    NavigateAppRequest,
+    PageActionResponse,
+    CustomInspectorEditResponse,
     CustomInspectorStateResponse,
     CustomInspectorTreeRequest,
     CustomInspectorTreeResponse,
@@ -124,10 +128,23 @@ export interface DevToolsCoreServerFunctions {
     toggleInspectMode: () => DevToolsCoreState;
     sendInspectorState: (
         request: CustomInspectorStateRequest
-    ) => CustomInspectorStateResponse;
+    ) => CustomInspectorStateResponse | Promise<CustomInspectorStateResponse>;
     sendInspectorTree: (
         request: CustomInspectorTreeRequest
-    ) => CustomInspectorTreeResponse;
+    ) => CustomInspectorTreeResponse | Promise<CustomInspectorTreeResponse>;
+    navigateApp: (
+        request: NavigateAppRequest
+    ) => PageActionResponse | Promise<PageActionResponse>;
+    runCommand: (
+        commandId: string
+    ) => PageActionResponse | Promise<PageActionResponse>;
+    clearTimeline: () => PageActionResponse | Promise<PageActionResponse>;
+    setTimelineRecording: (
+        enabled: boolean
+    ) => PageActionResponse | Promise<PageActionResponse>;
+    editInspectorState: (
+        request: CustomInspectorEditRequest
+    ) => CustomInspectorEditResponse | Promise<CustomInspectorEditResponse>;
     updateRenderers: (renderers: RendererRecord[]) => DevToolsCoreState;
     updatePerformanceSettings: (
         settings: PerformanceModeSettingsPatch
@@ -334,6 +351,7 @@ export function createDevToolsCoreServerFunctions(
                     highlight: false,
                     inspect: false,
                     edit: false,
+                    execute: false,
                     stores: false
                 },
                 serverId,
@@ -401,6 +419,21 @@ export function createDevToolsCoreServerFunctions(
         },
         toggleInspectMode() {
             return store.setInspectMode(!store.getState().inspectMode.enabled);
+        },
+        editInspectorState() {
+            return { error: 'Inspector editing unavailable', ok: false };
+        },
+        navigateApp() {
+            return { error: 'App navigation unavailable', ok: false };
+        },
+        runCommand() {
+            return { error: 'Commands unavailable', ok: false };
+        },
+        clearTimeline() {
+            return { error: 'Timeline unavailable', ok: false };
+        },
+        setTimelineRecording() {
+            return { error: 'Timeline unavailable', ok: false };
         },
         sendInspectorState(request) {
             const inspector = getInspector(store, request.inspectorId);

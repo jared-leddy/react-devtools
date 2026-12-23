@@ -1,0 +1,335 @@
+/*
+ * Tailwind theme for the React DevTools client.
+ *
+ * Ported from the Vue DevTools UnoCSS configuration (MIT, vuejs/devtools):
+ *   devtools/packages/ui/theme/{theme,uno.config}.ts
+ *   devtools/packages/client/uno.config.ts
+ *   devtools/packages/client/src/assets/styles/main.css
+ * UnoCSS shortcuts become @utility rules with the same names so translated
+ * templates keep the same class strings. Everything compiles at build time;
+ * there are no runtime style generators, CDNs or remote fonts. Fonts are in
+ * fonts.css, imported by app-level entries so their builds emit local files.
+ */
+@import 'tailwindcss';
+@import './theme-colors.css';
+
+@custom-variant dark (&:where(.dark, .dark *));
+@custom-variant not-action (&:not(:hover):not(:focus):not(:active));
+@custom-variant active-class (&.active);
+
+@theme {
+    --font-sans: 'DM Sans', Avenir, Helvetica, Arial, sans-serif;
+    --font-mono: 'DM Mono', ui-monospace, monospace;
+    --font-data-field: 'Roboto Mono', Menlo, Consolas, monospace;
+}
+
+/* UnoCSS "$ui-*" shortcuts */
+@utility ui-fcc {
+    @apply flex items-center justify-center;
+}
+@utility ui-fbc {
+    @apply flex items-center justify-between;
+}
+@utility ui-fsc {
+    @apply flex items-center justify-start;
+}
+@utility ui-if-sc {
+    @apply inline-flex items-center justify-start;
+}
+@utility ui-fec {
+    @apply flex items-center justify-end;
+}
+@utility ui-inline-fcc {
+    @apply inline-flex items-center justify-center;
+}
+@utility ui-z-max {
+    z-index: 2147483646;
+}
+@utility ui-z-max-override {
+    z-index: 2147483647;
+}
+@utility ui-bg-base {
+    @apply bg-white dark:bg-[#121212];
+}
+@utility ui-base {
+    @apply box-border;
+    font: inherit;
+}
+@utility ui-transition {
+    @apply transition-all duration-300 ease-in-out;
+}
+@utility ui-borderless {
+    border-color: transparent !important;
+    box-shadow: none !important;
+}
+@utility ui-base-br {
+    @apply rounded-[3px];
+}
+@utility ui-border-base {
+    @apply border-gray/20;
+}
+@utility ui-text {
+    @apply text-black dark:text-[#dfe0e2];
+}
+@utility ui-glass-effect {
+    @apply bg-white/80 backdrop-blur-[6px] dark:bg-[#3c3c3c]/90;
+}
+@utility ui-font-inherit {
+    font-family: inherit;
+}
+
+/* client shortcuts (devtools/packages/client/uno.config.ts) */
+@utility bg-base {
+    @apply bg-white dark:bg-[#121212];
+}
+@utility text-base-color {
+    @apply text-black dark:text-[#dfe0e2];
+}
+@utility bg-active {
+    @apply bg-gray/5;
+}
+@utility border-base {
+    @apply border-gray/20;
+}
+@utility navbar-base {
+    @apply h-[50px] border-b border-base;
+}
+@utility transition-base {
+    @apply transition-all duration-200;
+}
+@utility x-divider {
+    @apply h-px w-full bg-gray/15;
+}
+@utility glass-effect {
+    @apply bg-white/80 backdrop-blur-[6px] dark:bg-[#121212]/90;
+}
+@utility navbar-glass {
+    @apply sticky top-0 z-10 bg-white/80 backdrop-blur-[6px] dark:bg-[#121212]/90;
+}
+@utility code-block {
+    @apply bg-white dark:bg-[#121212];
+}
+@utility selectable-item-label {
+    @apply truncate;
+}
+@utility state-key {
+    @apply text-purple-700 dark:text-purple-300;
+}
+@utility colon {
+    @apply text-[#444] dark:text-white;
+}
+@utility state-value {
+    @apply text-[#444] dark:text-[#bdc6cf];
+}
+@utility state-value-label {
+    @apply text-gray-500;
+}
+@utility state-value-literal {
+    @apply text-[#03c] dark:text-[#997fff];
+}
+@utility state-value-string {
+    color: #ffb980;
+}
+@utility panel-grids-light {
+    background-image: url("data:image/svg+xml,%0A%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' transform='scale(3)'%3E%3Crect x='0' y='0' width='100%25' height='100%25' fill='white'/%3E%3Cpath d='M 10,-2.55e-7 V 20 Z M -1.1677362e-8,10 H 20 Z' stroke-width='0.2' stroke='hsla(0, 0%25, 98%25, 1)' fill='none'/%3E%3C/svg%3E");
+    background-size: 40px 40px;
+}
+@utility panel-grids-dark {
+    background-image: url("data:image/svg+xml,%0A%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' transform='scale(3)'%3E%3Crect x='0' y='0' width='100%25' height='100%25' fill='%23121212'/%3E%3Cpath d='M 10,-2.55e-7 V 20 Z M -1.1677362e-8,10 H 20 Z' stroke-width='0.2' stroke='%23121212' fill='none'/%3E%3C/svg%3E");
+    background-size: 40px 40px;
+}
+@utility panel-grids {
+    @apply panel-grids-light dark:panel-grids-dark;
+}
+@utility panel-grids-center {
+    @apply panel-grids flex h-full flex-col items-center justify-center gap-2;
+}
+@keyframes connecting {
+    0% {
+        opacity: 0.6;
+        transform: scale(0.6);
+    }
+    50% {
+        opacity: 0.8;
+        transform: scale(0.8);
+    }
+    100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+@utility connecting-outer {
+    @apply transform rounded-[50%] bg-primary-500/10 p-6;
+    animation: connecting 1.2s linear infinite;
+}
+@utility connecting-inner {
+    @apply transform rounded-[50%] bg-primary-500/10 pt-6 pr-5 pb-4 pl-5;
+    animation: connecting 1.2s 0.1s backwards linear infinite;
+}
+@utility selectable-item {
+    @apply flex cursor-pointer items-center rounded px-2 py-1 hover:bg-primary-200 dark:hover:bg-gray-800;
+    &.active {
+        @apply bg-primary-600 text-white hover:bg-primary-600 hover:text-white;
+    }
+}
+
+@utility no-scrollbar {
+    scrollbar-width: none;
+    &::-webkit-scrollbar {
+        display: none;
+        width: 0 !important;
+        height: 0 !important;
+    }
+}
+
+@layer base {
+    *,
+    ::after,
+    ::before,
+    ::backdrop,
+    ::file-selector-button {
+        border-color: #e5e7eb;
+    }
+    html {
+        font-family: var(--font-sans);
+        overflow-y: scroll;
+        overscroll-behavior: none;
+        scrollbar-width: none;
+    }
+    html.reduce-motion,
+    html.reduce-motion * {
+        transition: none !important;
+        animation: none !important;
+    }
+    @media (prefers-reduced-motion: reduce) {
+        html,
+        html * {
+            transition: none !important;
+            animation: none !important;
+        }
+    }
+    a:focus-visible,
+    button:focus-visible,
+    summary:focus-visible,
+    [role='button']:focus-visible,
+    [role='separator']:focus-visible,
+    [tabindex]:focus-visible {
+        outline: 2px solid var(--color-primary-700);
+        outline-offset: 1px;
+    }
+    html.dark a:focus-visible,
+    html.dark button:focus-visible,
+    html.dark summary:focus-visible,
+    html.dark [role='button']:focus-visible,
+    html.dark [role='separator']:focus-visible,
+    html.dark [tabindex]:focus-visible {
+        outline-color: var(--color-primary-500);
+    }
+    html.dark {
+        color-scheme: dark;
+    }
+    body {
+        font-size: 16px;
+    }
+    body::-webkit-scrollbar {
+        display: none;
+    }
+    ::-webkit-scrollbar {
+        width: 6px;
+    }
+    ::-webkit-scrollbar:horizontal {
+        height: 6px;
+    }
+    ::-webkit-scrollbar-corner {
+        background: transparent;
+    }
+    ::-webkit-scrollbar-track {
+        background: var(--c-border);
+        border-radius: 1px;
+    }
+    ::-webkit-scrollbar-thumb {
+        background: #8881;
+        transition: background 0.2s ease;
+        border-radius: 1px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+        background: #8885;
+    }
+}
+.no-scrollbar::-webkit-scrollbar {
+    display: none;
+    width: 0 !important;
+    height: 0 !important;
+}
+.no-scrollbar {
+    scrollbar-width: none;
+}
+
+/* CodeBlock line numbers (devtools/packages/ui/src/components/CodeBlock.vue) */
+.code-block-lines .shiki code {
+    counter-reset: step;
+    counter-increment: step calc(var(--start, 1) - 1);
+}
+.code-block-lines .shiki code .line::before {
+    content: counter(step);
+    counter-increment: step;
+    width: 2.5rem;
+    padding-right: 0.5rem;
+    margin-right: 0.5rem;
+    display: inline-block;
+    text-align: right;
+    color: rgb(163 163 163 / 0.5);
+}
+.code-block-lines .shiki,
+.code-block-lines .shiki span {
+    background-color: white !important;
+}
+html.dark .code-block-lines .shiki,
+html.dark .code-block-lines .shiki span {
+    background-color: #121212 !important;
+}
+.code-block-lines pre:focus-visible {
+    outline: none;
+}
+html.dark .shiki,
+html.dark .shiki span {
+    color: var(--shiki-dark) !important;
+    background-color: var(--shiki-dark-bg) !important;
+    font-style: var(--shiki-dark-font-style) !important;
+    font-weight: var(--shiki-dark-font-weight) !important;
+    text-decoration: var(--shiki-dark-text-decoration) !important;
+}
+
+/* applet state value shortcuts (devtools/packages/applet/uno.config.ts) */
+@utility string-state-type {
+    @apply text-[#e74c3c] dark:text-[#FFB980];
+}
+@utility literal-state-type {
+    @apply text-[#03c] dark:text-[#997fff];
+}
+@utility boolean-state-type {
+    @apply text-[#27ae60] dark:text-[#abebc6];
+}
+@utility null-state-type {
+    @apply text-[#999];
+}
+@keyframes fade {
+    0%,
+    100% {
+        opacity: 0.5;
+    }
+    50% {
+        opacity: 1;
+    }
+}
+@utility animate-fade {
+    animation: fade 2s infinite alternate;
+}
+
+/* theme-card-* (devtools/packages/client/uno.config.ts) */
+@utility theme-card-green {
+    @apply flex min-h-25 min-w-40 items-center justify-center gap-2 rounded-[0.25rem] border border-base bg-base p-2 opacity-50 shadow-sm saturate-0 transition-all hover:bg-[#4ade80]/10 hover:text-[#16a34a] hover:opacity-100 hover:saturate-100;
+}
+@utility theme-card-lime {
+    @apply flex min-h-25 min-w-40 items-center justify-center gap-2 rounded-[0.25rem] border border-base bg-base p-2 opacity-50 shadow-sm saturate-0 transition-all hover:bg-[#a3e635]/10 hover:text-[#65a30d] hover:opacity-100 hover:saturate-100;
+}

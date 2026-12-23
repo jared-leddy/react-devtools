@@ -1,314 +1,194 @@
-.react-devtools-overlay {
-    --react-devtools-overlay-bg: #101216;
-    --react-devtools-overlay-fg: #f7f9fc;
-    --react-devtools-overlay-ring: #61dafb;
-    --react-devtools-overlay-shadow: rgba(0, 0, 0, 0.24);
-
+/* Port of the scoped styles in overlay App.vue and FrameBox.vue. */
+.react-devtools__anchor {
     position: fixed;
-    right: 20px;
-    bottom: 20px;
     z-index: 2147483645;
+    transform-origin: center center;
+    transform: translate(-50%, -50%) rotate(0);
+    font-family: system-ui, sans-serif;
+}
+
+.react-devtools__anchor.reduce-motion,
+.react-devtools__anchor.reduce-motion * {
+    transition: none !important;
+    animation: none !important;
+}
+
+.react-devtools__anchor-btn {
+    border-radius: 100%;
+    border-width: 0;
+    width: 30px;
+    height: 30px;
     display: flex;
-    align-items: center;
     justify-content: center;
-    width: 44px;
-    height: 44px;
+    align-items: center;
+    opacity: 0.8;
+    transition: opacity 0.2s ease-in-out;
+    cursor: pointer;
+    color: inherit;
+}
+
+.react-devtools__anchor-btn:hover {
+    opacity: 1;
+}
+
+.react-devtools__anchor-btn svg {
+    width: 14px;
+    height: 14px;
+}
+
+.react-devtools__anchor .panel-entry-btn {
+    flex: none;
+}
+
+.react-devtools__anchor--vertical .panel-entry-btn {
+    transform: rotate(-90deg);
+}
+
+.react-devtools__anchor--vertical .react-devtools__panel {
+    transform: translate(-50%, -50%) rotate(90deg);
+    box-shadow: 2px -2px 8px var(--react-devtools-widget-shadow);
+}
+
+.react-devtools__anchor--hide .react-devtools__panel {
+    max-width: 32px;
+    padding: 2px 0;
+}
+
+.react-devtools__anchor--hide .react-devtools__panel-content {
+    opacity: 0;
+}
+
+.react-devtools__anchor--glowing {
+    position: absolute;
+    left: 0;
+    top: 0;
+    transform: translate(-50%, -50%);
+    width: 160px;
+    height: 160px;
+    opacity: 0;
+    transition: all 1s ease;
     pointer-events: none;
+    z-index: -1;
+    border-radius: 9999px;
+    background-image: linear-gradient(45deg, #61dafb, #36e4da, #0047e1);
+    filter: blur(60px);
 }
 
-.react-devtools-overlay[data-inspecting='true'] {
-    cursor: crosshair;
+.react-devtools__anchor:hover .react-devtools__anchor--glowing {
+    opacity: 0.6;
 }
 
+.react-devtools__panel {
+    position: absolute;
+    left: 0;
+    top: 0;
+    transform: translate(-50%, -50%);
+    display: flex;
+    justify-content: flex-start;
+    overflow: hidden;
+    align-items: center;
+    gap: 2px;
+    height: 30px;
+    padding: 4px 4px 4px 5px;
+    box-sizing: border-box;
+    border: 1px solid var(--react-devtools-widget-border);
+    border-radius: 20px;
+    background-color: var(--react-devtools-widget-bg);
+    backdrop-filter: blur(10px);
+    color: var(--react-devtools-widget-fg);
+    box-shadow: 2px 2px 8px var(--react-devtools-widget-shadow);
+    user-select: none;
+    max-width: 150px;
+    transition:
+        max-width 0.4s ease,
+        padding 0.5s ease,
+        transform 0.3s ease,
+        all 0.4s ease;
+}
+
+.react-devtools__panel-content {
+    transition: opacity 0.4s ease;
+}
+
+.react-devtools__panel-divider {
+    border-left: 1px solid #8883;
+    width: 1px;
+    height: 10px;
+}
+
+.react-devtools-frame {
+    position: fixed;
+    z-index: 2147483645;
+}
+
+.react-devtools-frame iframe {
+    width: 100%;
+    height: 100%;
+    outline: none;
+    background: var(--react-devtools-widget-bg);
+    border: 1px solid rgba(125, 125, 125, 0.2);
+    border-radius: 10px;
+}
+
+.react-devtools-resize--horizontal {
+    position: absolute;
+    left: 6px;
+    right: 6px;
+    height: 10px;
+    margin: -5px 0;
+    cursor: ns-resize;
+    border-radius: 5px;
+}
+
+.react-devtools-resize--vertical {
+    position: absolute;
+    top: 6px;
+    bottom: 0;
+    width: 10px;
+    margin: 0 -5px;
+    cursor: ew-resize;
+    border-radius: 5px;
+}
+
+.react-devtools-resize-corner {
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    margin: -6px;
+    border-radius: 6px;
+}
+
+.react-devtools-resize:hover {
+    background: rgba(125, 125, 125, 0.1);
+}
+
+/* element picker highlight (React-specific) */
 .react-devtools-overlay__inspect-box {
     position: fixed;
     z-index: 2147483644;
     pointer-events: none;
-    background: rgba(97, 218, 251, 0.12);
-    border: 2px solid var(--react-devtools-overlay-ring);
-    border-radius: 4px;
-    box-shadow:
-        0 0 0 1px rgba(16, 18, 22, 0.85),
-        0 8px 28px var(--react-devtools-overlay-shadow);
+    box-sizing: border-box;
+    border: 2px solid #61dafb;
+    background: rgba(97, 218, 251, 0.15);
 }
 
-.react-devtools-overlay__frame {
+.react-devtools-overlay__error {
     position: fixed;
+    right: 12px;
+    bottom: 60px;
     z-index: 2147483645;
-    pointer-events: none;
-}
-
-.react-devtools-overlay__frame iframe {
-    width: 100%;
-    height: calc(100% - 40px);
-    margin-top: 40px;
-    pointer-events: auto;
-    background: #101216;
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    border-radius: 8px;
-    box-shadow: 0 18px 48px var(--react-devtools-overlay-shadow);
-}
-
-.react-devtools-overlay__frame iframe[hidden] {
-    display: none;
-}
-
-.react-devtools-overlay[data-open='false'] .react-devtools-overlay__frame,
-.react-devtools-overlay[data-minimized='true'] .react-devtools-overlay__frame {
-    pointer-events: none;
-}
-
-.react-devtools-overlay[data-minimized='true']
-    .react-devtools-overlay__frame
-    iframe {
-    display: none;
-}
-
-.react-devtools-overlay__panel {
-    position: fixed;
-    z-index: 2147483646;
-    overflow: hidden;
-    pointer-events: none;
-    color: var(--react-devtools-overlay-fg);
-    background: transparent;
-}
-
-.react-devtools-overlay__toolbar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    height: 40px;
-    padding: 0 8px 0 12px;
-    pointer-events: auto;
-    user-select: none;
-    background: var(--react-devtools-overlay-bg);
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    border-bottom: 0;
-    border-radius: 8px 8px 0 0;
-    box-shadow: 0 14px 34px var(--react-devtools-overlay-shadow);
-    touch-action: none;
-}
-
-.react-devtools-overlay[data-dock='bottom'] .react-devtools-overlay__toolbar,
-.react-devtools-overlay[data-dock='right'] .react-devtools-overlay__toolbar {
-    border-radius: 0;
-}
-
-.react-devtools-overlay__title {
-    overflow: hidden;
+    margin: 0;
+    padding: 4px 8px;
+    border-radius: 4px;
+    background: #7f1d1d;
+    color: #fff;
     font:
-        700 12px/1 system-ui,
-        -apple-system,
-        BlinkMacSystemFont,
-        'Segoe UI',
+        12px system-ui,
         sans-serif;
-    letter-spacing: 0;
-    text-overflow: ellipsis;
-    white-space: nowrap;
 }
 
-.react-devtools-overlay__toolbar-actions {
-    display: flex;
-    gap: 4px;
-    align-items: center;
-}
-
-.react-devtools-overlay__toolbar-actions button,
-.react-devtools-overlay__icon-link,
-.react-devtools-overlay__restore {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 28px;
-    height: 28px;
-    padding: 0 8px;
-    font:
-        700 12px/1 system-ui,
-        -apple-system,
-        BlinkMacSystemFont,
-        'Segoe UI',
-        sans-serif;
-    color: var(--react-devtools-overlay-fg);
-    text-decoration: none;
-    cursor: pointer;
-    background: rgba(255, 255, 255, 0.07);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 6px;
-}
-
-.react-devtools-overlay__toolbar-actions button:hover,
-.react-devtools-overlay__toolbar-actions button:focus-visible,
-.react-devtools-overlay__icon-link:hover,
-.react-devtools-overlay__icon-link:focus-visible,
-.react-devtools-overlay__restore:hover,
-.react-devtools-overlay__restore:focus-visible {
-    border-color: rgba(97, 218, 251, 0.75);
-    outline: none;
-    box-shadow: 0 0 0 3px rgba(97, 218, 251, 0.18);
-}
-
-.react-devtools-overlay__toolbar-actions button[aria-pressed='true'] {
-    color: #101216;
-    background: var(--react-devtools-overlay-ring);
-    border-color: var(--react-devtools-overlay-ring);
-}
-
-.react-devtools-overlay__restore {
-    position: absolute;
-    right: 8px;
-    bottom: 6px;
-    pointer-events: auto;
-}
-
-.react-devtools-overlay__resize {
-    position: absolute;
-    right: 0;
-    bottom: 0;
-    width: 18px;
-    height: 18px;
-    pointer-events: auto;
-    cursor: nwse-resize;
-    touch-action: none;
-}
-
-.react-devtools-overlay__resize::before {
-    position: absolute;
-    right: 4px;
-    bottom: 4px;
-    width: 8px;
-    height: 8px;
-    content: '';
-    border-right: 2px solid rgba(247, 249, 252, 0.62);
-    border-bottom: 2px solid rgba(247, 249, 252, 0.62);
-}
-
-.react-devtools-overlay__inspect-toggle {
-    position: absolute;
-    right: 52px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 36px;
-    height: 36px;
-    padding: 0;
-    font:
-        800 14px/1 system-ui,
-        -apple-system,
-        BlinkMacSystemFont,
-        'Segoe UI',
-        sans-serif;
-    color: var(--react-devtools-overlay-fg);
-    cursor: pointer;
-    pointer-events: auto;
-    background: var(--react-devtools-overlay-bg);
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    border-radius: 999px;
-    box-shadow: 0 10px 26px var(--react-devtools-overlay-shadow);
-    transition:
-        border-color 160ms ease,
-        box-shadow 160ms ease,
-        transform 160ms ease;
-}
-
-.react-devtools-overlay__inspect-toggle:hover,
-.react-devtools-overlay__inspect-toggle:focus-visible {
-    border-color: rgba(97, 218, 251, 0.75);
-    box-shadow:
-        0 12px 30px var(--react-devtools-overlay-shadow),
-        0 0 0 3px rgba(97, 218, 251, 0.18);
-    outline: none;
-    transform: translateY(-1px);
-}
-
-.react-devtools-overlay__inspect-toggle[aria-pressed='true'] {
-    color: #101216;
-    background: var(--react-devtools-overlay-ring);
-    border-color: var(--react-devtools-overlay-ring);
-}
-
-.react-devtools-overlay__toggle {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 44px;
-    height: 44px;
-    padding: 0;
-    color: var(--react-devtools-overlay-fg);
-    cursor: pointer;
-    pointer-events: auto;
-    background:
-        radial-gradient(
-            circle at 50% 45%,
-            rgba(97, 218, 251, 0.32),
-            transparent 58%
-        ),
-        var(--react-devtools-overlay-bg);
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    border-radius: 999px;
-    box-shadow:
-        0 12px 32px var(--react-devtools-overlay-shadow),
-        0 0 0 1px rgba(97, 218, 251, 0.16);
-    transition:
-        border-color 160ms ease,
-        box-shadow 160ms ease,
-        transform 160ms ease;
-}
-
-.react-devtools-overlay__toggle:hover,
-.react-devtools-overlay__toggle:focus-visible {
-    border-color: rgba(97, 218, 251, 0.75);
-    box-shadow:
-        0 14px 36px var(--react-devtools-overlay-shadow),
-        0 0 0 3px rgba(97, 218, 251, 0.22);
-    outline: none;
-    transform: translateY(-1px);
-}
-
-.react-devtools-overlay__toggle[aria-pressed='true'] {
-    border-color: var(--react-devtools-overlay-ring);
-    box-shadow:
-        0 14px 36px var(--react-devtools-overlay-shadow),
-        0 0 0 4px rgba(97, 218, 251, 0.26);
-}
-
-.react-devtools-overlay__mark {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 26px;
-    height: 26px;
-    font:
-        800 16px/1 system-ui,
-        -apple-system,
-        BlinkMacSystemFont,
-        'Segoe UI',
-        sans-serif;
-    color: #101216;
-    letter-spacing: 0;
-    background: var(--react-devtools-overlay-ring);
-    border-radius: 999px;
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .react-devtools-overlay__inspect-toggle,
-    .react-devtools-overlay__toggle,
-    .react-devtools-overlay__toolbar-actions button,
-    .react-devtools-overlay__icon-link,
-    .react-devtools-overlay__restore {
-        transition: none;
+@media print {
+    .react-devtools__anchor {
+        display: none;
     }
-}
-
-.react-devtools-overlay[data-reduce-motion='true']
-    .react-devtools-overlay__inspect-toggle,
-.react-devtools-overlay[data-reduce-motion='true']
-    .react-devtools-overlay__toggle,
-.react-devtools-overlay[data-reduce-motion='true']
-    .react-devtools-overlay__toolbar-actions
-    button,
-.react-devtools-overlay[data-reduce-motion='true']
-    .react-devtools-overlay__icon-link,
-.react-devtools-overlay[data-reduce-motion='true']
-    .react-devtools-overlay__restore {
-    transition: none;
 }

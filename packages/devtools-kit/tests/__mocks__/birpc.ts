@@ -6,9 +6,10 @@ type ChannelOptions = {
     serialize?: (data: unknown) => unknown;
 };
 
+/** The wire shape of the real birpc: "q" is a request, "s" a response. */
 type RpcMessage =
-    | { args: unknown[]; id: number; method: string; type: 'call' }
-    | { error?: unknown; id: number; result?: unknown; type: 'response' };
+    | { a: unknown[]; i: string; m: string; t: 'q' }
+    | { e?: unknown; i: string; r?: unknown; t: 's' };
 
 type RpcObject = Record<string, (...args: unknown[]) => unknown>;
 
@@ -19,7 +20,7 @@ export function createBirpc<
     LocalFunctions extends object
 >(functions: LocalFunctions, options: ChannelOptions): RemoteFunctions {
     const pending = new Map<
-        number,
+        string,
         {
             reject: (error: unknown) => void;
             resolve: (value: unknown) => void;
@@ -32,43 +33,43 @@ export function createBirpc<
     const listener = (rawMessage: unknown) => {
         const message = deserialize(rawMessage) as RpcMessage;
 
-        if (message.type === 'response') {
-            const request = pending.get(message.id);
+        if (message.t === 's') {
+            const request = pending.get(message.i);
 
             if (!request) {
                 return;
             }
 
-            pending.delete(message.id);
+            pending.delete(message.i);
 
-            if (message.error) {
-                request.reject(message.error);
+            if (message.e) {
+                request.reject(message.e);
             } else {
-                request.resolve(message.result);
+                request.resolve(message.r);
             }
 
             return;
         }
 
-        const fn = localFunctions[message.method];
+        const fn = localFunctions[message.m];
 
         void Promise.resolve()
-            .then(() => fn(...message.args))
+            .then(() => fn(...message.a))
             .then(
                 (result) =>
                     options.post(
                         serialize({
-                            id: message.id,
-                            result,
-                            type: 'response'
+                            i: message.i,
+                            r: result,
+                            t: 's'
                         })
                     ),
                 (error) =>
                     options.post(
                         serialize({
-                            error,
-                            id: message.id,
-                            type: 'response'
+                            e: error,
+                            i: message.i,
+                            t: 's'
                         })
                     )
             );
@@ -93,16 +94,16 @@ export function createBirpc<
             }
 
             return (...args: unknown[]) => {
-                const id = ++nextId;
+                const id = String(++nextId);
 
                 return new Promise((resolve, reject) => {
                     pending.set(id, { reject, resolve });
                     void options.post(
                         serialize({
-                            args,
-                            id,
-                            method: String(property),
-                            type: 'call'
+                            a: args,
+                            i: id,
+                            m: String(property),
+                            t: 'q'
                         })
                     );
                 });

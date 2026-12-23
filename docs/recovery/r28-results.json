@@ -1,0 +1,55 @@
+{
+    "browser": "chromium",
+    "results": [
+        {
+            "fixture": "react-development",
+            "ok": true,
+            "detail": "20 nodes, 2 roots"
+        },
+        {
+            "fixture": "react-production",
+            "ok": true,
+            "detail": "20 nodes, 2 roots"
+        },
+        {
+            "fixture": "react-production-mangled",
+            "ok": true,
+            "detail": "19 nodes, names mangled, values readable"
+        },
+        {
+            "fixture": "csp",
+            "ok": true,
+            "detail": "20 nodes, 2 roots, no CSP violations"
+        },
+        {
+            "fixture": "stores",
+            "ok": true,
+            "detail": "cart store listed, read and edited from 3 to 5"
+        },
+        {
+            "fixture": "no-react",
+            "ok": true,
+            "detail": "connected with no roots and no components"
+        },
+        {
+            "fixture": "empty-root",
+            "ok": true,
+            "detail": "no components, 0 root(s)"
+        },
+        {
+            "fixture": "incompatible-hook",
+            "ok": true,
+            "detail": "handshake refused, app unaffected"
+        },
+        {
+            "fixture": "next-app-router",
+            "ok": true,
+            "detail": "NextAppCounter read and followed 21 to 22"
+        },
+        {
+            "fixture": "next-pages-router",
+            "ok": true,
+            "detail": "NextPagesCounter read and followed 31 to 32"
+        }
+    ]
+}

@@ -2,6 +2,7 @@ import {
     createDevToolsCoreStateStore,
     createInitialDevToolsCoreState
 } from '../src/index.js';
+import { ROOT_EVENT_LIMIT, TIMELINE_EVENT_LIMIT } from '../src/state.js';
 
 describe('devtools-core state store', () => {
     it('tracks roots, selections, inspectors, tabs, commands, timeline, settings, and transport status', () => {
@@ -460,5 +461,57 @@ describe('devtools-core state store', () => {
             enabled: false,
             hoveredTarget: null
         });
+    });
+});
+
+describe('timeline retention', () => {
+    it('keeps the newest events up to the limit and counts what it dropped', () => {
+        const store = createDevToolsCoreStateStore();
+        for (let index = 0; index < TIMELINE_EVENT_LIMIT + 5; index++)
+            store.addTimelineEvent({
+                layerId: 'l',
+                time: index,
+                title: `e${index}`
+            });
+        const state = store.getState();
+
+        expect(state.timelineEvents).toHaveLength(TIMELINE_EVENT_LIMIT);
+        expect(state.timelineEvents[0]?.title).toBe('e5');
+        expect(state.timelineDropped).toBe(5);
+
+        store.clearTimeline();
+        expect(store.getState().timelineEvents).toEqual([]);
+        expect(store.getState().timelineDropped).toBe(0);
+    });
+
+    it('ignores events while paused', () => {
+        const store = createDevToolsCoreStateStore();
+        store.setTimelineRecording(false);
+        store.addTimelineEvent({ layerId: 'l', title: 'x' });
+
+        expect(store.getState().timelineEvents).toEqual([]);
+        store.setTimelineRecording(true);
+        store.addTimelineEvent({ layerId: 'l', title: 'y' });
+        expect(store.getState().timelineEvents).toHaveLength(1);
+    });
+});
+
+describe('root event retention', () => {
+    it('keeps only the newest root events', () => {
+        const store = createDevToolsCoreStateStore();
+        for (let index = 0; index < ROOT_EVENT_LIMIT + 50; index++)
+            store.recordFiberRootEvent({
+                id: `event:${index}`,
+                lifecycle: 'committed',
+                rendererId: 1,
+                rootId: 'react-root:1',
+                source: 'onCommitFiberRoot',
+                targetId: 'user-app',
+                timestamp: index
+            });
+        const events = store.getState().rootEvents;
+        expect(events).toHaveLength(ROOT_EVENT_LIMIT);
+        expect(events.at(-1)?.timestamp).toBe(ROOT_EVENT_LIMIT + 49);
+        expect(events[0]?.timestamp).toBe(50);
     });
 });

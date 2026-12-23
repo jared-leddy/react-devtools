@@ -26,7 +26,7 @@ describe('extension bridge contract', () => {
         extensionWindow.dispatchMessage({
             data: {
                 event: EXTENSION_RPC_EVENT_KEY,
-                payload: { rendererId: 1 },
+                payload: { json: { rendererId: 1 } },
                 source: EXTENSION_RPC_MESSAGE_SOURCE.PROXY_TO_SERVER
             }
         });
@@ -52,17 +52,27 @@ describe('extension bridge contract', () => {
         });
 
         expect(handler).toHaveBeenCalledTimes(1);
-        expect(handler).toHaveBeenCalledWith({ rendererId: 1 });
+        expect(handler).toHaveBeenCalledWith({ json: { rendererId: 1 } });
         expect(
             isExtensionRpcEnvelope(
                 {
                     event: EXTENSION_RPC_EVENT_KEY,
-                    payload: 'ok',
+                    payload: { json: 'ok' },
                     source: EXTENSION_RPC_MESSAGE_SOURCE.PROXY_TO_SERVER
                 },
                 EXTENSION_RPC_MESSAGE_SOURCE.PROXY_TO_SERVER
             )
         ).toBe(true);
+        expect(
+            isExtensionRpcEnvelope(
+                {
+                    event: EXTENSION_RPC_EVENT_KEY,
+                    payload: 'not an RPC payload',
+                    source: EXTENSION_RPC_MESSAGE_SOURCE.PROXY_TO_SERVER
+                },
+                EXTENSION_RPC_MESSAGE_SOURCE.PROXY_TO_SERVER
+            )
+        ).toBe(false);
         expect(
             isExtensionRpcEnvelope(
                 {
@@ -84,13 +94,13 @@ describe('extension bridge contract', () => {
         });
 
         const port = runtime.getPort('content-script');
-        port?.emitMessage({ from: 'background' });
+        port?.emitMessage({ json: { from: 'background' } });
 
         expect(extensionWindow.postedMessages).toEqual([
             {
                 payload: {
                     event: EXTENSION_RPC_EVENT_KEY,
-                    payload: { from: 'background' },
+                    payload: { json: { from: 'background' } },
                     source: EXTENSION_RPC_MESSAGE_SOURCE.PROXY_TO_SERVER
                 },
                 targetOrigin: '*'
@@ -100,19 +110,19 @@ describe('extension bridge contract', () => {
         extensionWindow.dispatchMessage({
             data: {
                 event: EXTENSION_RPC_EVENT_KEY,
-                payload: { from: 'page' },
+                payload: { json: { from: 'page' } },
                 source: EXTENSION_RPC_MESSAGE_SOURCE.SERVER_TO_PROXY
             }
         });
         extensionWindow.dispatchMessage({
             data: {
                 event: EXTENSION_RPC_EVENT_KEY,
-                payload: { ignored: true },
+                payload: { json: { ignored: true } },
                 source: EXTENSION_RPC_MESSAGE_SOURCE.PROXY_TO_SERVER
             }
         });
 
-        expect(port?.sentMessages).toEqual([{ from: 'page' }]);
+        expect(port?.sentMessages).toEqual([{ json: { from: 'page' } }]);
     });
 
     it('connects the DevTools panel to the inspected tab background port', () => {

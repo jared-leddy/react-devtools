@@ -51,7 +51,6 @@ test-results
 
 # Custom Sections
 .env*
-package-lock.json
 
 # Cached Files
 .cache/
@@ -61,7 +60,6 @@ package-lock.json
 # Turbo
 .turbo
 
-# Disposable native coexistence runs; curated receipts live in docs/recovery/r10.
 artifacts/r10-native/
 
 # next-sitemap generated files
@@ -77,3 +75,13 @@ apps/*/src/**/*.js.map
 apps/*/src/**/*.d.ts
 !apps/docs/src/global.d.ts
 !apps/content/src/app/(payload)/admin/importMap.js
+artifacts/extension-e2e-chrome/
+artifacts/extension-e2e-firefox/
+artifacts/extension-lifecycle-*/
+artifacts/extension-coexistence-*/
+artifacts/extension-visual-*/
+artifacts/extension-listing-*/
+artifacts/extension-overlay-*/
+artifacts/extension-privacy-*/
+artifacts/extension-persistence-*/
+artifacts/linux/

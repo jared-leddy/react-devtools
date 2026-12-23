@@ -1,0 +1,12 @@
+[
+    {
+        "differingPixelShare": 0.0042,
+        "id": "timeline-default",
+        "status": "compared"
+    },
+    {
+        "differingPixelShare": 0.0122,
+        "id": "timeline-narrow",
+        "status": "compared"
+    }
+]

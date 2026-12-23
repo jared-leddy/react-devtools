@@ -22,11 +22,13 @@ interface FirefoxRuntimeLike {
 }
 
 interface ReactDetectedMessage {
+    devtoolsEnabled?: unknown;
     source?: unknown;
     type?: unknown;
 }
 
 interface ReactDetectedRuntimeMessage {
+    devtoolsEnabled: boolean;
     source: 'react-devtools-extension';
     type: 'react-devtools:react-detected';
 }
@@ -47,7 +49,9 @@ const forwardReactDetectedMessage = (event: MessageEvent) => {
         return;
     }
 
-    getFirefoxRuntime()?.sendMessage?.(createReactDetectedRuntimeMessage());
+    getFirefoxRuntime()?.sendMessage?.(
+        createReactDetectedRuntimeMessage(event.data.devtoolsEnabled !== false)
+    );
 };
 
 if (!hadProxy) {
@@ -91,8 +95,11 @@ export function openExtensionProxyRelay(): boolean {
     return true;
 }
 
-function createReactDetectedRuntimeMessage(): ReactDetectedRuntimeMessage {
+function createReactDetectedRuntimeMessage(
+    devtoolsEnabled: boolean
+): ReactDetectedRuntimeMessage {
     return {
+        devtoolsEnabled,
         source: REACT_DETECTED_MESSAGE_SOURCE,
         type: REACT_DETECTED_MESSAGE_TYPE
     };

@@ -11,10 +11,14 @@ in `packages/devtools-chrome-extension`; the Firefox build is in
 
 ## Choose A Build
 
-| Browser | Minimum Version | Current Delivery                       |
-| ------- | --------------- | -------------------------------------- |
-| Chrome  | 102             | Manifest V3; local unpacked extension. |
-| Firefox | 109.0           | Manifest V2; local temporary add-on.   |
+| Browser | Minimum Version | Tested On                                                 | Current Delivery                       |
+| ------- | --------------- | --------------------------------------------------------- | -------------------------------------- |
+| Chrome  | 114             | Chrome 153 (Playwright's Chromium)                        | Manifest V3; local unpacked extension. |
+| Firefox | 128.0           | Firefox ESR 128.14, 140.17 and 153.9, and release 162.0.2 | Manifest V2; local temporary add-on.   |
+
+Other Chromium browsers and Safari have not been tested. The minimums come from
+the manifests (`minimum_chrome_version` and `strict_min_version`); the tested
+versions are the ones the repository's end-to-end suites run on.
 
 This guide uses the repository's pre-release loading paths. No verified Chrome
 Web Store or Mozilla Add-ons listing URL is configured in this documentation.
@@ -118,93 +122,75 @@ supported bridge; see the
 
 ## Permissions And Site Access
 
-The source manifests request these extension API permissions:
+Neither manifest requests an extension API permission (`permissions` is absent),
+host permissions, or optional permissions. In particular it does not ask for
+`tabs`, `activeTab`, `scripting`, `storage` or `cookies`, and it exposes no
+web-accessible resources.
 
-| Permission  | Chrome | Firefox | Why It Is Requested                                                                                                                                                                                     |
-| ----------- | ------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `activeTab` | Yes    | Yes     | Grants temporary access associated with the user's interaction with the current tab, supporting inspection without a persistent host-permissions list.                                                  |
-| `scripting` | Yes    | No      | Chrome's Manifest V3 panel uses `chrome.scripting.executeScript` to inject the isolated-world `proxy.js` bridge into the inspected tab. Firefox uses its Manifest V2 `tabs.executeScript` path instead. |
+What it does have is **static content-script site access**. Both manifests
+declare `http://*/*` and `https://*/*` matches at `document_start`, in the top
+frame only (`all_frames` is not set). The scripts therefore run on every
+ordinary web page you open, whether or not developer tools are open, subject to
+the browser's site-access controls. They do not run on `file://`, browser-owned
+pages, extension pages, store pages or built-in PDF viewers.
 
-Neither manifest requests the `tabs` permission, optional permissions, or a
-separate `host_permissions` list. Using a browser API under `tabs` does not mean
-the manifest requests the `tabs` permission.
-
-**Static content-script site access is separate from `activeTab`.** Both manifests
-declare `http://*/*` and `https://*/*` matches with `all_frames: true` and
-`run_at: 'document_start'`. The hook preparation/detection scripts can therefore
-run automatically on matching pages and frames, subject to browser site-access
-controls. The absence of a `host_permissions` key does not mean the extension
-only runs after you click its toolbar icon. Review the browser's site-access
-controls when deciding where to enable it; blocking access can prevent detection.
-
-Browser-owned pages, extension pages, store pages, built-in PDF viewers, and
-other privileged surfaces may refuse content scripts or inspected-window
-evaluation even when their displayed URL resembles an HTTP/HTTPS URL. `file://`
-is not declared by these content-script matches. Use a local HTTP dev server for
-local files rather than relying on file-URL inspection.
+What the scripts do without developer tools open: install the React DevTools
+hook so React can register with it, detect whether a development or production
+renderer registered, and tell the extension's background (a yes/no and whether
+inspection is available) so the toolbar icon, title and popup can reflect the
+tab. They send no component data. The details of what is read when the panel is
+open, and everything the extension stores or sends, are in the
+[privacy policy](https://github.com/jared-leddy/react-devtools/blob/main/docs/store/PRIVACY.md).
 
 ## How The Bridge Loads
 
-| Browser | Automatic Page Setup                                                                                                                | Panel Setup                                                                                             |
-| ------- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| Chrome  | `prepare.js` and `detector.js` run in the `MAIN` world at document start in matching frames.                                        | Opening the panel injects `proxy.js` through `scripting` and loads `user-app.js` into the page context. |
-| Firefox | Isolated-world `prepare-loader.js` inserts page-context `prepare.js` and `detector.js`; `proxy.js` is also a static content script. | Opening the panel bootstraps the proxy through `tabs.executeScript` and loads `user-app.js`.            |
+Both browsers load the same scripts through static content scripts. Opening the
+panel injects nothing into the inspected page.
+
+| Script        | World    | Purpose                                                                            |
+| ------------- | -------- | ---------------------------------------------------------------------------------- |
+| `prepare.js`  | Page     | Installs the pinned official React DevTools hook before page scripts run.          |
+| `detector.js` | Page     | Reports whether a renderer registered, and whether it is a development build.      |
+| `user-app.js` | Page     | The page backend: answers the panel's read, inspect and edit requests for its tab. |
+| `proxy.js`    | Isolated | Relays messages between the page and the extension's background by `runtime` port. |
 
 Chrome uses a module background service worker. Firefox uses a nonpersistent
-Manifest V2 background script. Each relays page/panel messages by inspected tab;
-navigation clears its detection/port state.
+Manifest V2 background script. Each relays page and panel messages by inspected
+tab, drops anything that is not a bounded plain-data message, and clears its
+per-tab state on navigation or when the tab closes.
 
-The manifests expose these **web-accessible resources**, which are not additional
-extension API permissions:
-
-- Chrome: `smoke.html` and `user-app.js`, with resource matches `<all_urls>`.
-  This resource scope is broader than the HTTP/HTTPS content-script matches;
-  it allows page access to those bundled resources, not automatic injection on
-  every scheme.
-- Firefox: `detector.js`, `prepare.js`, `smoke.html`, and `user-app.js`, using the
-  Manifest V2 resource-list form. The page loader needs access to the preparation
-  and detection scripts; the panel needs the application bridge. `smoke.html`
-  is the bundled verification fixture.
-
-Both extension-page CSPs restrict scripts, styles, frames, child contexts, and
-connections to extension-owned resources, block objects, and prohibit inline
-scripts/styles and eval. Chrome additionally declares `frame-ancestors 'none'`;
-the Firefox manifest does not. These policies apply to extension pages, not to
-every inspected application's own policy. A page's CSP can still block
-page-context script loading, particularly Firefox's loader or `user-app.js`.
+Both extension-page CSPs restrict scripts, styles, frames and connections to
+the extension's own files (`connect-src 'self'`), block objects, and prohibit
+inline scripts, inline styles and eval. These policies apply to extension pages,
+not to the inspected application's own policy. A page's CSP can still affect
+page-world scripts; the end-to-end suites include a page with a strict policy
+and the panel works under it.
 
 ## Detection Signals And Current Limits
 
-The background updates the toolbar badge/title when a detection message arrives.
-It resets that state on navigation. Panel creation checks the inspected top-level
-window's React hook for renderers, polling up to 20 times at 250 ms intervals.
-If React mounts much later, reopen developer tools after it has mounted to
-restart panel detection. Although content scripts run in all matching frames,
-that does not guarantee a panel for a page whose React renderer exists only
-inside an iframe: the current panel-creation check targets the top-level window.
+The background updates the toolbar icon, title and popup for a tab when the
+detector reports, and resets them when the tab starts loading. The popup is one
+of three static pages chosen per tab: React detected, React detected but
+inspection unavailable (a production build), or React not detected. It does not
+show a version number or live data; use the **React** panel for that.
 
-The popup components contain detected, unsupported, and not-detected views, but
-the current popup entry points render `createDefaultPopupStatus()` without
-subscribing to live background state. They can keep showing **Checking for React**
-and the placeholder version `0.0.0` even when detection succeeded. Popup docs
-buttons also have no opener wired in the current entry points. Use the toolbar
-signal and the live **React** panel to verify connection, and use this site's
-navigation for documentation. Find the installed build version in the browser's
-extension details or the built manifest.
+The panel reaches the page backend of the top-level frame. A React app that
+lives only inside an iframe is not inspected, because the content scripts run in
+the top frame only.
 
 ## Troubleshooting
 
-| Symptom                                   | Checks And Recovery                                                                                                                                                                                                            |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Extension will not load                   | Check the minimum browser version and load the built `dist` folder/manifest. Build from the repository root so dependencies exist. Read manifest/build errors in the browser's extension management page.                      |
-| React panel is missing                    | Reload the application after extension installation, confirm React has mounted, and close/reopen developer tools to restart detection. Check overflow tabs, extension site access, and whether React exists only in an iframe. |
-| Toolbar or popup seems stale              | Navigation clears detection state; reload and allow the detector to run again. The current popup is not a live status source, so inspect the panel and extension details instead.                                              |
-| Panel loads but no live components appear | Confirm the page has a client-side React root. Check inspected-page console errors for blocked `user-app.js`, bridge failures, or hook conflicts. Reopen developer tools and reload the app.                                   |
-| A restricted page is not inspected        | Switch to an ordinary HTTP/HTTPS app page. Browser-owned/store/PDF surfaces may be blocked by the browser; broadening permissions is not a troubleshooting step.                                                               |
-| Firefox works until browser restart       | Load the temporary add-on again through `about:debugging`. Permanent installation/signing is a separate distribution path.                                                                                                     |
-| Changes are not visible after rebuilding  | Reload the extension/add-on, reload the inspected page, and reopen developer tools. Existing tabs do not automatically receive newly built scripts.                                                                            |
-| Source or editor actions are unavailable  | Production builds may omit source metadata. Extension delivery alone does not provide Vite's editor endpoint; use Vite delivery when those capabilities are required.                                                          |
-| Official React DevTools also installed    | The hook is designed for coexistence. Reload with both enabled and follow [hook conflict troubleshooting](../troubleshooting.md#official-react-devtools-hook-conflict).                                                        |
+| Symptom                                   | Checks And Recovery                                                                                                                                                                                                                                         |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Extension will not load                   | Check the minimum browser version and load the built `dist` folder/manifest. Build from the repository root so dependencies exist. Read manifest/build errors in the browser's extension management page.                                                   |
+| React panel is missing                    | Reload the application after extension installation, confirm React has mounted, and close/reopen developer tools. Check the developer tools overflow menu, the browser's site-access setting for the extension, and whether React exists only in an iframe. |
+| Toolbar or popup seems stale              | Navigation clears detection state; reload and allow the detector to run again. The popup only says whether React was detected on the tab; the panel is the source of truth.                                                                                 |
+| Panel loads but no live components appear | Confirm the page has a client-side React root. Check inspected-page console errors for bridge failures, or hook conflicts. Reopen developer tools and reload the app.                                                                                       |
+| A restricted page is not inspected        | Switch to an ordinary HTTP/HTTPS app page. Browser-owned/store/PDF surfaces may be blocked by the browser; broadening permissions is not a troubleshooting step.                                                                                            |
+| Firefox works until browser restart       | Load the temporary add-on again through `about:debugging`. Permanent installation/signing is a separate distribution path.                                                                                                                                  |
+| Changes are not visible after rebuilding  | Reload the extension/add-on, reload the inspected page, and reopen developer tools. Existing tabs do not automatically receive newly built scripts.                                                                                                         |
+| Source or editor actions are unavailable  | Production builds may omit source metadata. Extension delivery alone does not provide Vite's editor endpoint; use Vite delivery when those capabilities are required.                                                                                       |
+| Official React DevTools also installed    | The hook is designed for coexistence. Reload with both enabled and follow [hook conflict troubleshooting](../troubleshooting.md#official-react-devtools-hook-conflict).                                                                                     |
 
 When reporting a problem, include browser/version, extension manifest version,
 page URL scheme, React version, reproduction steps, and relevant console/extension

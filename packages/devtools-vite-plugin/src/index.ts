@@ -24,9 +24,17 @@ import {
     type ViteAssetExplorerOptions
 } from './assets.js';
 import { installViteGraphRpc, type ViteGraphExplorerOptions } from './graph.js';
+import {
+    createViteFeedModuleSource,
+    injectViteFeedScript,
+    installViteFeedRpc,
+    VITE_FEED_MODULE_ID,
+    VITE_FEED_MODULE_URL
+} from './sessionFeed.js';
 export * from './sourceMetadata.js';
 export * from './assets.js';
 export * from './graph.js';
+export * from './sessionFeed.js';
 
 export interface ReactDevtoolsVitePluginOptions {
     /**
@@ -572,6 +580,11 @@ export function injectOverlayScript(
     return `${scriptTag}\n${html}`;
 }
 
+/** The feed carries assets and the module graph, so it is off when both are. */
+function hasProjectFeed(options: ReactDevtoolsVitePluginOptions) {
+    return options.assets !== false || options.graph !== false;
+}
+
 function matchesAppendTarget(appendTo: RegExp | string, id: string) {
     const [filename] = id.split('?', 2);
 
@@ -592,8 +605,9 @@ function createOverlayImport(
 
     const clientUrl = getDevtoolsClientBasePath(options, server);
     const scriptPath = getDevtoolsOverlayScriptPath(options, server);
+    // The feed import shares a line so the original code keeps its line numbers.
     return {
-        code: `window.__REACT_DEVTOOLS_OVERLAY_CONFIG__ = { clientUrl: ${JSON.stringify(clientUrl)}, separateWindowUrl: ${JSON.stringify(clientUrl)} };\nimport '${scriptPath.replace(/[^/]+$/, 'prepare.js')}';\nimport '${scriptPath}';\n${code}`,
+        code: `window.__REACT_DEVTOOLS_OVERLAY_CONFIG__ = { clientUrl: ${JSON.stringify(clientUrl)}, separateWindowUrl: ${JSON.stringify(clientUrl)} };\nimport '${scriptPath.replace(/[^/]+$/, 'prepare.js')}';\nimport '${scriptPath}';${hasProjectFeed(options) ? ` import '${VITE_FEED_MODULE_URL}';` : ''}\n${code}`,
         map: null
     };
 }
@@ -725,6 +739,14 @@ export function reactDevtools(
         name: 'vite-plugin-react-devtools',
         apply: 'serve',
         enforce: 'pre',
+        resolveId(id) {
+            return id === VITE_FEED_MODULE_ID ? `\0${id}` : undefined;
+        },
+        load(id) {
+            return id === `\0${VITE_FEED_MODULE_ID}`
+                ? createViteFeedModuleSource()
+                : undefined;
+        },
         configureServer(server) {
             viteServer = server;
             createOpenInEditorMiddleware(options, server);
@@ -745,6 +767,9 @@ export function reactDevtools(
                     viteTransportChannel,
                     options.graph || undefined
                 );
+            }
+            if (options.assets !== false || options.graph !== false) {
+                installViteFeedRpc(server, viteTransportChannel);
             }
             options.onViteTransport?.(viteTransportChannel);
 
@@ -790,7 +815,15 @@ export function reactDevtools(
                 ctx?.server ?? viteServer
             );
 
-            return injectOverlayScript(html, overlayScriptPath, clientUrl);
+            const withOverlay = injectOverlayScript(
+                html,
+                overlayScriptPath,
+                clientUrl
+            );
+
+            return hasProjectFeed(options)
+                ? injectViteFeedScript(withOverlay)
+                : withOverlay;
         }
     };
 }

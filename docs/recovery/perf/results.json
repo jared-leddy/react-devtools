@@ -1,0 +1,229 @@
+{
+    "machine": {
+        "chromium": "153.0.8010.12",
+        "cpu": "Intel(R) Core(TM) i9-9980HK CPU @ 2.40GHz",
+        "cores": 16,
+        "memoryGb": 32,
+        "node": "v24.22.3",
+        "os": "Darwin 24.5.0"
+    },
+    "when": "2026-12-21T16:11:21.575Z",
+    "results": {
+        "300": {
+            "open": {
+                "panelReadyMs": {
+                    "p50": 122,
+                    "p95": 124,
+                    "runs": 3
+                },
+                "pageTaskMs": {
+                    "p50": 205,
+                    "p95": 230.9,
+                    "runs": 3
+                },
+                "panelTaskMs": {
+                    "p50": 108.9,
+                    "p95": 110.1,
+                    "runs": 3
+                }
+            },
+            "search": {
+                "ms": {
+                    "p50": 321,
+                    "p95": 324,
+                    "runs": 5
+                },
+                "panelTaskMs": {
+                    "p50": 23.6,
+                    "p95": 27.8,
+                    "runs": 5
+                }
+            },
+            "select": {
+                "ms": {
+                    "p50": 39,
+                    "p95": 45,
+                    "runs": 5
+                },
+                "panelTaskMs": {
+                    "p50": 15.3,
+                    "p95": 16.4,
+                    "runs": 5
+                },
+                "pageTaskMs": {
+                    "p50": 13.7,
+                    "p95": 15.1,
+                    "runs": 5
+                }
+            },
+            "burstWithoutDevTools": {
+                "pageTaskMs": {
+                    "p50": 200.7,
+                    "p95": 238,
+                    "runs": 3
+                }
+            },
+            "burst": {
+                "pageTaskMs": {
+                    "p50": 1155.4,
+                    "p95": 1192.8,
+                    "runs": 3
+                },
+                "panelTaskMs": {
+                    "p50": 511.1,
+                    "p95": 545.1,
+                    "runs": 3
+                },
+                "pageHeapGrowthMb": {
+                    "p50": 0.3,
+                    "p95": 1.2,
+                    "runs": 3
+                }
+            }
+        },
+        "1000": {
+            "open": {
+                "panelReadyMs": {
+                    "p50": 135,
+                    "p95": 136,
+                    "runs": 3
+                },
+                "pageTaskMs": {
+                    "p50": 260.7,
+                    "p95": 264,
+                    "runs": 3
+                },
+                "panelTaskMs": {
+                    "p50": 123,
+                    "p95": 123.7,
+                    "runs": 3
+                }
+            },
+            "search": {
+                "ms": {
+                    "p50": 312,
+                    "p95": 324,
+                    "runs": 5
+                },
+                "panelTaskMs": {
+                    "p50": 18,
+                    "p95": 20.2,
+                    "runs": 5
+                }
+            },
+            "select": {
+                "ms": {
+                    "p50": 39,
+                    "p95": 42,
+                    "runs": 5
+                },
+                "panelTaskMs": {
+                    "p50": 4.7,
+                    "p95": 9.3,
+                    "runs": 5
+                },
+                "pageTaskMs": {
+                    "p50": 36.1,
+                    "p95": 37.9,
+                    "runs": 5
+                }
+            },
+            "burstWithoutDevTools": {
+                "pageTaskMs": {
+                    "p50": 194.2,
+                    "p95": 221.8,
+                    "runs": 3
+                }
+            },
+            "burst": {
+                "pageTaskMs": {
+                    "p50": 1229.1,
+                    "p95": 1344.8,
+                    "runs": 3
+                },
+                "panelTaskMs": {
+                    "p50": 503,
+                    "p95": 513.4,
+                    "runs": 3
+                },
+                "pageHeapGrowthMb": {
+                    "p50": 0.3,
+                    "p95": 1.18,
+                    "runs": 3
+                }
+            }
+        },
+        "10000": {
+            "open": {
+                "panelReadyMs": {
+                    "p50": 395,
+                    "p95": 403,
+                    "runs": 3
+                },
+                "pageTaskMs": {
+                    "p50": 718.8,
+                    "p95": 730.2,
+                    "runs": 3
+                },
+                "panelTaskMs": {
+                    "p50": 207.7,
+                    "p95": 210.9,
+                    "runs": 3
+                }
+            },
+            "search": {
+                "ms": {
+                    "p50": 324,
+                    "p95": 325,
+                    "runs": 5
+                },
+                "panelTaskMs": {
+                    "p50": 21.3,
+                    "p95": 32.6,
+                    "runs": 5
+                }
+            },
+            "select": {
+                "ms": {
+                    "p50": 38,
+                    "p95": 45,
+                    "runs": 5
+                },
+                "panelTaskMs": {
+                    "p50": 6.4,
+                    "p95": 11.9,
+                    "runs": 5
+                },
+                "pageTaskMs": {
+                    "p50": 0.6,
+                    "p95": 39.3,
+                    "runs": 5
+                }
+            },
+            "burstWithoutDevTools": {
+                "pageTaskMs": {
+                    "p50": 160.3,
+                    "p95": 165.6,
+                    "runs": 3
+                }
+            },
+            "burst": {
+                "pageTaskMs": {
+                    "p50": 2027.8,
+                    "p95": 2045.2,
+                    "runs": 3
+                },
+                "panelTaskMs": {
+                    "p50": 461.3,
+                    "p95": 495.1,
+                    "runs": 3
+                },
+                "pageHeapGrowthMb": {
+                    "p50": 0.31,
+                    "p95": 1.14,
+                    "runs": 3
+                }
+            }
+        }
+    }
+}

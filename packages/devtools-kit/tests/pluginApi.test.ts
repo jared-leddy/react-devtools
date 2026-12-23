@@ -9,6 +9,9 @@ import {
     getPluginSettingsKey,
     getRegisteredDevToolsPlugins,
     getRegisteredRouterAdapters,
+    clearTimelineEvents,
+    getTimelineEvents,
+    getTimelineLayers,
     registerDevToolsPluginContext,
     removeCustomCommand,
     resetDevToolsPluginRegistry,
@@ -98,6 +101,63 @@ describe('DevToolsPluginAPI', () => {
         expect(getRegisteredDevToolsPlugins()[0]?.descriptor.id).toBe(
             'rootless-plugin'
         );
+    });
+
+    it('keeps delivering plugin events to an earlier context after a later registration', async () => {
+        const earlier = createDevToolsContext();
+        const later = createDevToolsContext();
+        const earlierTabs = jest.fn();
+        const laterTabs = jest.fn();
+
+        earlier.hooks.hook(
+            ReactDevToolsContextHookKeys.CUSTOM_TAB_ADDED,
+            earlierTabs
+        );
+        later.hooks.hook(
+            ReactDevToolsContextHookKeys.CUSTOM_TAB_ADDED,
+            laterTabs
+        );
+        registerDevToolsPluginContext({ context: earlier, hasRoot: true });
+        registerDevToolsPluginContext({ context: later, hasRoot: true });
+        addCustomTab({ name: 'both', title: 'Both' });
+        await new Promise((resolve) => setTimeout(resolve, 0));
+
+        expect(earlierTabs).toHaveBeenCalledTimes(1);
+        expect(laterTabs).toHaveBeenCalledTimes(1);
+    });
+
+    it('shares one registry between separate copies of the module', () => {
+        const copies: Array<typeof import('../src/index.js')> = [];
+
+        for (let index = 0; index < 2; index += 1) {
+            jest.isolateModules(() => {
+                copies.push(jest.requireActual('../src/index.js'));
+            });
+        }
+        const [overlay, app] = copies;
+
+        expect(overlay).not.toBe(app);
+        app!.addCustomTab({ name: 'from-app', title: 'From app' });
+        app!.setupDevToolsPlugin(
+            { id: 'from-app', label: 'From app' },
+            (api) => {
+                api.addInspector({
+                    id: 'from-app-inspector',
+                    label: 'From app'
+                });
+            }
+        );
+        overlay!.registerDevToolsPluginContext({
+            context: overlay!.createDevToolsContext(),
+            hasRoot: true
+        });
+
+        expect(overlay!.getCustomTabs().map(({ name }) => name)).toEqual([
+            'from-app'
+        ]);
+        expect(overlay!.getCustomInspectors().map(({ id }) => id)).toEqual([
+            'from-app-inspector'
+        ]);
     });
 
     it('deduplicates duplicate plugin ids buffered before any root appears', () => {
@@ -324,6 +384,46 @@ describe('DevToolsPluginAPI', () => {
         expect(layers).toHaveLength(1);
         expect(events).toHaveLength(1);
         expect(api!.now()).toEqual(expect.any(Number));
+        expect(getTimelineLayers()).toEqual([
+            { color: '#61dafb', id: 'react', label: 'React' }
+        ]);
+        expect(getTimelineEvents()).toEqual([
+            {
+                data: { count: 1 },
+                layerId: 'react',
+                time: expect.any(Number),
+                title: 'Render'
+            }
+        ]);
+        clearTimelineEvents();
+        expect(getTimelineEvents()).toEqual([]);
+        expect(getTimelineLayers()).toHaveLength(1);
+        resetDevToolsPluginRegistry();
+        expect(getTimelineLayers()).toEqual([]);
+        expect(getTimelineEvents()).toEqual([]);
+    });
+
+    it('keeps only the newest plugin timeline events', () => {
+        const context = createDevToolsContext();
+        let api: DevToolsPluginAPI | null = null;
+
+        registerDevToolsPluginContext({ context });
+        setupDevToolsPlugin({ id: 'busy', label: 'Busy' }, (pluginApi) => {
+            api = pluginApi as unknown as DevToolsPluginAPI;
+        });
+        for (let index = 0; index < 600; index += 1) {
+            api!.addTimelineEvent({
+                layerId: 'busy',
+                time: index,
+                title: `event ${index}`
+            });
+        }
+
+        const kept = getTimelineEvents();
+
+        expect(kept).toHaveLength(500);
+        expect(kept[0]?.title).toBe('event 100');
+        expect(kept.at(-1)?.title).toBe('event 599');
     });
 
     it('returns settings defaults and persists updates', () => {

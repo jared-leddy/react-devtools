@@ -70,6 +70,27 @@ describe('mounted Fiber identities', () => {
             opaque
         );
     });
+    it('does not walk the tree for each commit, only when the map is read', () => {
+        function Row() {}
+        const a = fiber(Row, 'a');
+        const app = root([a]);
+        const registry = createFiberRootRegistry();
+        const record = registry.recordCommit(app);
+        const id = record.identities.getId(a);
+        const reconcile = jest.spyOn(record.identities, 'reconcile');
+
+        for (let commit = 0; commit < 50; commit++) registry.recordCommit(app);
+        expect(reconcile).not.toHaveBeenCalled();
+
+        expect(record.instanceMap.get(id)).toBe(a);
+        expect(reconcile).toHaveBeenCalledTimes(1);
+        expect(record.instanceMap.get(id)).toBe(a);
+        expect(reconcile).toHaveBeenCalledTimes(1);
+
+        registry.recordCommit(app);
+        record.refresh();
+        expect(reconcile).toHaveBeenCalledTimes(2);
+    });
     it('preserves the selected keyed instance through alternate swaps and reorder', () => {
         function Row() {}
         const a = fiber(Row, 'a');

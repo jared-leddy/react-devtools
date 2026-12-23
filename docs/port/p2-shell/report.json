@@ -1,0 +1,27 @@
+[
+    {
+        "differingPixelShare": 0.0192,
+        "id": "shell-rail",
+        "status": "compared"
+    },
+    {
+        "differingPixelShare": 0.0194,
+        "id": "shell-docking",
+        "status": "compared"
+    },
+    {
+        "differingPixelShare": 0.0226,
+        "id": "shell-expanded",
+        "status": "compared"
+    },
+    {
+        "differingPixelShare": 0.0342,
+        "id": "shell-split",
+        "status": "compared"
+    },
+    {
+        "differingPixelShare": 0.0417,
+        "id": "shell-palette",
+        "status": "compared"
+    }
+]

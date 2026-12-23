@@ -100,7 +100,7 @@ export interface PluginSetupContext<
     editInspectorState(payload: EditInspectorStateRequest): Promise<void>;
     getSettings(): Record<string, PluginSettingValue>;
     notify(message: string): void;
-    registerRouterAdapter(adapter: RouterAdapter): void;
+    registerRouterAdapter(adapter: RouterAdapter): () => void;
     registerInspector(options: CustomInspectorOptions): void;
     selectInspectorNode(inspectorId: string, nodeId: string): void;
     sendInspectorState(

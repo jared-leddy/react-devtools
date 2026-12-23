@@ -1,0 +1,16 @@
+[
+    {
+        "differingPixelShare": 0.0131,
+        "id": "pages-default",
+        "status": "compared"
+    },
+    {
+        "differingPixelShare": 0.014,
+        "id": "pages-typed",
+        "status": "compared"
+    },
+    {
+        "id": "pages-dropdown",
+        "status": "missing-react"
+    }
+]

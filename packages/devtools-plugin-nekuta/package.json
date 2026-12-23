@@ -2,7 +2,7 @@
     "name": "@devtools/nekuta-plugin",
     "version": "0.0.3",
     "private": false,
-    "license": "UNLICENSED",
+    "license": "MIT",
     "description": "Nekuta store adapter plugin for React DevTools.",
     "type": "module",
     "main": "./dist/index.js",

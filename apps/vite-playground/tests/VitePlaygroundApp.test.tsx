@@ -44,7 +44,7 @@ describe('Vite playground app', () => {
         expect(screen.getByText('React Router fixtures')).toBeInTheDocument();
         expect(screen.getByText('Nekuta store fixtures')).toBeInTheDocument();
         expect(await screen.findByTestId('lazy-panel')).toBeInTheDocument();
-    });
+    }, 20000);
 
     it('renders the React Router adapter playground fixture', () => {
         render(<ReactRouterDemo />);

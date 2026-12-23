@@ -2,7 +2,7 @@
     "name": "@devtools/shared",
     "version": "0.0.2",
     "private": true,
-    "license": "UNLICENSED",
+    "license": "MIT",
     "description": "Shared utilities and types for React DevTools packages.",
     "type": "module",
     "main": "./dist/index.js",

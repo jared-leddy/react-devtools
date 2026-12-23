@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 jest.mock('../../../scripts/official-hook.mjs', () => ({
     officialHookSource: jest.fn(() => ''),
     officialHookNotices: () => ({ name: 'official-browser-hook-notices' })
@@ -73,7 +73,12 @@ describe('firefox extension manifest', () => {
     it('uses the Firefox MV2 extension surface intentionally', () => {
         expect(manifest.manifest_version).toBe(2);
         expect(manifest.browser_action).toEqual({
-            default_popup: 'popup.html',
+            default_icon: {
+                '16': 'icons/16-gray.png',
+                '48': 'icons/48-gray.png',
+                '128': 'icons/128-gray.png'
+            },
+            default_popup: 'popups/not-found.html',
             default_title: 'React DevTools'
         });
         expect(manifest.background).toEqual({
@@ -81,13 +86,14 @@ describe('firefox extension manifest', () => {
             scripts: ['background.js']
         });
         expect(manifest.browser_specific_settings.gecko).toEqual({
+            data_collection_permissions: { required: ['none'] },
             id: 'react-devtools@local.dev',
             strict_min_version: '128.0'
         });
     });
 
     it('declares only the minimum extension API permission', () => {
-        expect(manifest.permissions).toEqual(['activeTab']);
+        expect(manifest.permissions).toBeUndefined();
         expect(manifest.host_permissions).toBeUndefined();
     });
 
@@ -95,14 +101,12 @@ describe('firefox extension manifest', () => {
         expect(manifest.content_scripts).toHaveLength(2);
         expect(manifest.content_scripts).toEqual([
             {
-                all_frames: true,
                 js: ['prepare.js', 'detector.js', 'user-app.js'],
                 world: 'MAIN',
                 matches: ['http://*/*', 'https://*/*'],
                 run_at: 'document_start'
             },
             {
-                all_frames: true,
                 js: ['proxy.js'],
                 matches: ['http://*/*', 'https://*/*'],
                 run_at: 'document_start'
@@ -111,15 +115,14 @@ describe('firefox extension manifest', () => {
         expect(manifest.content_scripts[1].world).toBeUndefined();
     });
 
-    it('uses extension-owned popup, background, devtools, and smoke entrypoints', () => {
-        expect(manifest.browser_action.default_popup).toBe('popup.html');
+    it('uses extension-owned popup, background, devtools, entrypoints', () => {
+        expect(manifest.browser_action.default_popup).toBe(
+            'popups/not-found.html'
+        );
         expect(manifest.devtools_page).toBe('devtools.html');
-        expect(manifest.web_accessible_resources).toEqual([
-            'detector.js',
-            'prepare.js',
-            'smoke.html',
-            'user-app.js'
-        ]);
+        // nothing is exposed to web pages, and no permission is asked for
+        expect(manifest.web_accessible_resources).toBeUndefined();
+        expect(manifest).not.toHaveProperty('permissions');
     });
 
     it('emits every manifest script and resource under its declared filename', () => {
@@ -149,7 +152,6 @@ describe('firefox extension manifest', () => {
             ...manifest.background.scripts,
             ...manifest.content_scripts.flatMap((script) => script.js),
             ...(manifest.web_accessible_resources ?? []),
-            manifest.browser_action.default_popup,
             manifest.devtools_page
         ];
 
@@ -171,5 +173,23 @@ describe('firefox extension manifest', () => {
         expect(csp).not.toContain("'unsafe-inline'");
         expect(csp).not.toContain('https:');
         expect(csp).not.toContain('http:');
+    });
+    it('ships the static popups and toolbar icons it references', () => {
+        const root = join(__dirname, '..', 'public');
+        const files = [
+            'popups/disabled.html',
+            'popups/enabled.html',
+            'popups/not-found.html',
+            'popups/popup.css',
+            'popups/devtools-screenshot.png',
+            ...[16, 48, 128].flatMap((size) => [
+                `icons/${size}.png`,
+                `icons/${size}-gray.png`
+            ])
+        ];
+
+        for (const file of files) {
+            expect(existsSync(join(root, file))).toBe(true);
+        }
     });
 });

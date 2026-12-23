@@ -1,6 +1,6 @@
 import { setupDevToolsPlugin } from '@devtools/api';
 import { formatDisplayableValue } from '@devtools/core/value-format';
-import { getActiveNekuta } from '@nekuta/core';
+import { effect, getActiveNekuta } from '@nekuta/core';
 import type {
     EditInspectorStateRequest,
     InspectorStateResponse,
@@ -43,6 +43,8 @@ export function registerNekutaDevTools(
             });
 
             api.on.getInspectorTree(NEKUTA_INSPECTOR_ID, ({ filter }) => {
+                // Stores created after setup are picked up when the panel asks for the list.
+                watchNekutaStores(api, options.nekuta);
                 const normalizedFilter = filter?.toLowerCase();
 
                 return getNekutaStores(options.nekuta)
@@ -70,7 +72,108 @@ export function registerNekutaDevTools(
             api.on.editInspectorState(NEKUTA_INSPECTOR_ID, (payload) => {
                 editStoreInspectorState(api, payload, options.nekuta);
             });
+
+            watchNekutaStores(api, options.nekuta);
         }
+    );
+}
+
+const watchedStores = new WeakSet<StoreGeneric>();
+const pluginsWatching = new WeakSet<NekutaInstance>();
+
+/**
+ * Pushes a store's state to the panel whenever it changes and records its
+ * actions on the timeline. Safe to call repeatedly: each store is watched once.
+ * New stores are found through a Nekuta plugin and when the panel lists stores.
+ */
+function watchNekutaStores(
+    api: PluginSetupContext,
+    nekuta?: NekutaInstance
+): void {
+    const instance = nekuta ?? getActiveNekuta();
+
+    for (const store of getNekutaStores(nekuta)) {
+        if (watchedStores.has(store)) {
+            continue;
+        }
+
+        watchedStores.add(store);
+        watchStoreState(api, store, nekuta);
+        store.$onAction(({ args, after, name }) => {
+            after(() => {
+                api.addTimelineEvent({
+                    data: {
+                        args: args.map((arg) => formatDisplayableValue(arg))
+                    },
+                    layerId: NEKUTA_TIMELINE_LAYER_ID,
+                    subtitle: store.$id,
+                    time: api.now(),
+                    title: name
+                });
+            });
+        });
+        pushStoreState(api, store.$id, nekuta);
+    }
+
+    if (instance && !pluginsWatching.has(instance)) {
+        pluginsWatching.add(instance);
+        instance.use(() => {
+            queueMicrotask(() => {
+                watchNekutaStores(api, nekuta);
+            });
+        });
+    }
+}
+
+/**
+ * Re-reads a store's state whenever any of it changes. This is the plugin's own
+ * effect, not `store.$subscribe`: Nekuta stops a store's single state watcher
+ * whenever any subscriber unsubscribes (React bindings do this on every
+ * unmount), which would silently end updates to the panel.
+ */
+function watchStoreState(
+    api: PluginSetupContext,
+    store: StoreGeneric,
+    nekuta?: NekutaInstance
+): void {
+    const runner = effect(
+        () => readDeep(store.$state),
+        () => {
+            const current = (nekuta ?? getActiveNekuta())?._s.get(store.$id);
+
+            if (current !== store) {
+                runner.effect.stop();
+
+                return;
+            }
+
+            pushStoreState(api, store.$id, nekuta);
+            runner();
+        }
+    );
+}
+
+function readDeep(value: unknown, seen = new Set<unknown>()): void {
+    if (typeof value !== 'object' || value === null || seen.has(value)) {
+        return;
+    }
+
+    seen.add(value);
+
+    for (const key in value) {
+        readDeep((value as Record<string, unknown>)[key], seen);
+    }
+}
+
+function pushStoreState(
+    api: PluginSetupContext,
+    nodeId: string,
+    nekuta?: NekutaInstance
+): void {
+    api.setInspectorState(
+        NEKUTA_INSPECTOR_ID,
+        nodeId,
+        getStoreInspectorState(nodeId, nekuta)
     );
 }
 

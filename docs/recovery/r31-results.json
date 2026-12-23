@@ -1,0 +1,257 @@
+[
+    {
+        "browser": "Chrome/159.0.8154.108",
+        "checks": [
+            {
+                "check": "two roots and a portal share one tree",
+                "detail": "MatrixApp and SecondRootWidget, with the portal",
+                "ok": true
+            },
+            {
+                "check": "the picker reaches into a portal",
+                "detail": "PortalContent, rendered outside its root",
+                "ok": true
+            },
+            {
+                "check": "an app that renders late appears",
+                "detail": "empty tree, then LifecycleApp",
+                "ok": true
+            },
+            {
+                "check": "a child frame never takes over",
+                "detail": "two clicks in the frame changed nothing in the panel",
+                "ok": true
+            },
+            {
+                "check": "hot reload keeps the selection and state",
+                "detail": "source edited to v1797883155948; count stayed 1",
+                "ok": true
+            },
+            {
+                "check": "unmounting and remounting the root",
+                "detail": "tree and values emptied, then returned",
+                "ok": true
+            },
+            {
+                "check": "the background restarting",
+                "detail": "the same panel reconnected and follows the page",
+                "ok": true
+            },
+            {
+                "check": "back and forward navigation",
+                "detail": "the app is inspected again after Back",
+                "ok": true
+            },
+            {
+                "check": "a page that may not be inspected",
+                "detail": "chrome://version/ showed nothing from the app",
+                "ok": true
+            },
+            {
+                "check": "messages from an old document are ignored",
+                "detail": "4 replayed messages changed nothing",
+                "ok": true
+            },
+            {
+                "check": "closing one inspected tab",
+                "detail": "the other tab kept its own panel",
+                "ok": true
+            },
+            {
+                "check": "no errors in the pages or the panels",
+                "detail": "2 panel documents",
+                "ok": true
+            }
+        ],
+        "suite": "lifecycle"
+    },
+    {
+        "browser": "Firefox/163.0",
+        "checks": [
+            {
+                "check": "two roots and a portal share one tree",
+                "detail": "MatrixApp and SecondRootWidget, with the portal",
+                "ok": true
+            },
+            {
+                "check": "the picker reaches into a portal",
+                "detail": "PortalContent, rendered outside its root",
+                "ok": true
+            },
+            {
+                "check": "an app that renders late appears",
+                "detail": "empty tree, then LifecycleApp",
+                "ok": true
+            },
+            {
+                "check": "a child frame never takes over",
+                "detail": "two clicks in the frame changed nothing in the panel",
+                "ok": true
+            },
+            {
+                "check": "hot reload keeps the selection and state",
+                "detail": "source edited to v1797883172625; count stayed 1",
+                "ok": true
+            },
+            {
+                "check": "unmounting and remounting the root",
+                "detail": "tree and values emptied, then returned",
+                "ok": true
+            },
+            {
+                "check": "the background restarting",
+                "detail": "the same panel reconnected and follows the page",
+                "ok": true
+            },
+            {
+                "check": "back and forward navigation",
+                "detail": "the app is inspected again after Back",
+                "ok": true
+            },
+            {
+                "check": "a page that may not be inspected",
+                "detail": "about:robots showed nothing from the app",
+                "ok": true
+            },
+            {
+                "check": "messages from an old document are ignored",
+                "detail": "3 replayed messages changed nothing",
+                "ok": true
+            },
+            {
+                "check": "closing one inspected tab",
+                "detail": "the other tab kept its own panel",
+                "ok": true
+            },
+            {
+                "check": "no errors in the pages or the panels",
+                "detail": "2 panel documents",
+                "ok": true
+            }
+        ],
+        "suite": "lifecycle"
+    },
+    {
+        "browser": "Chrome/159.0.8154.108",
+        "checks": [
+            {
+                "check": "ours first: who installed the hook",
+                "detail": "our-bootstrap",
+                "ok": true
+            },
+            {
+                "check": "ours first: the panel works",
+                "detail": "tree, live values and picker, with no errors",
+                "ok": true
+            },
+            {
+                "check": "theirs first: who installed the hook",
+                "detail": "existing-hook",
+                "ok": true
+            },
+            {
+                "check": "theirs first: the panel works",
+                "detail": "tree, live values and picker, with no errors",
+                "ok": true
+            }
+        ],
+        "suite": "coexistence"
+    },
+    {
+        "browser": "Firefox/163.0",
+        "checks": [
+            {
+                "check": "ours first: who installed the hook",
+                "detail": "our-bootstrap",
+                "ok": true
+            },
+            {
+                "check": "ours first: the panel works",
+                "detail": "tree, live values and picker, with no errors",
+                "ok": true
+            },
+            {
+                "check": "theirs first: who installed the hook",
+                "detail": "existing-hook",
+                "ok": true
+            },
+            {
+                "check": "theirs first: the panel works",
+                "detail": "tree, live values and picker, with no errors",
+                "ok": true
+            }
+        ],
+        "suite": "coexistence"
+    },
+    {
+        "browser": "Chrome/153.0.8010.12",
+        "checks": [
+            {
+                "check": "components-dark",
+                "detail": "0.000% of pixels differ",
+                "ok": true
+            },
+            {
+                "check": "components-light",
+                "detail": "0.000% of pixels differ",
+                "ok": true
+            },
+            {
+                "check": "picker-panel",
+                "detail": "0.000% of pixels differ",
+                "ok": true
+            },
+            {
+                "check": "picker-page",
+                "detail": "0.000% of pixels differ",
+                "ok": true
+            },
+            {
+                "check": "overview",
+                "detail": "0.000% of pixels differ",
+                "ok": true
+            },
+            {
+                "check": "settings",
+                "detail": "0.000% of pixels differ",
+                "ok": true
+            },
+            {
+                "check": "timeline",
+                "detail": "0.000% of pixels differ",
+                "ok": true
+            },
+            {
+                "check": "shell-menu",
+                "detail": "0.000% of pixels differ",
+                "ok": true
+            },
+            {
+                "check": "stores",
+                "detail": "0.000% of pixels differ",
+                "ok": true
+            },
+            {
+                "check": "popup-enabled",
+                "detail": "0.000% of pixels differ",
+                "ok": true
+            },
+            {
+                "check": "popup-disabled",
+                "detail": "0.000% of pixels differ",
+                "ok": true
+            },
+            {
+                "check": "popup-not-found",
+                "detail": "0.000% of pixels differ",
+                "ok": true
+            },
+            {
+                "check": "every page matches its baseline",
+                "detail": "12 compared",
+                "ok": true
+            }
+        ],
+        "suite": "visual"
+    }
+]

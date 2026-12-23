@@ -11,7 +11,8 @@ export interface FiberRootRecordOptions {
 
 export class FiberRootRecord {
     public readonly id: string;
-    public instanceMap = new Map<string, ReactFiber>();
+    private instances = new Map<string, ReactFiber>();
+    private stale = true;
     public rootFiber: ReactFiber;
     public readonly identities = new FiberIdentityMap();
 
@@ -24,20 +25,62 @@ export class FiberRootRecord {
         this.refresh();
     }
 
+    /**
+     * The fibers of the latest committed tree by identity. It is rebuilt when
+     * read after a commit, not on every commit, because walking a large tree
+     * for each commit of a burst is what made rapid updates expensive.
+     */
+    public get instanceMap(): Map<string, ReactFiber> {
+        if (this.stale) {
+            this.instances = createFiberInstanceMap(
+                this.id,
+                this.rootFiber,
+                this.identities
+            );
+            this.stale = false;
+        }
+
+        return this.instances;
+    }
+
+    /**
+     * The fiber last seen for an identity, without rebuilding the map. It may
+     * be the stale half of a current/alternate pair, or no longer mounted; use
+     * `resolveCurrentFiber` to check.
+     */
+    public peekInstance(id: string): ReactFiber | undefined {
+        return this.instances.get(id);
+    }
+
+    /** Rebuilds the instance map and retires removed identities now. */
     public refresh(): this {
         this.rootFiber = this.root.current;
-        this.instanceMap = createFiberInstanceMap(
+        this.instances = createFiberInstanceMap(
             this.id,
             this.rootFiber,
             this.identities
         );
+        this.stale = false;
+
+        return this;
+    }
+
+    /**
+     * Notes a commit without walking the tree. The next `refresh()` or read of
+     * `instanceMap` reconciles against whatever is current then, so a burst of
+     * commits costs one walk instead of one per commit.
+     */
+    public noteCommit(): this {
+        this.rootFiber = this.root.current;
+        this.stale = true;
 
         return this;
     }
 
     public dispose(): void {
         this.identities.dispose();
-        this.instanceMap.clear();
+        this.instances.clear();
+        this.stale = false;
     }
 }
 
@@ -93,7 +136,7 @@ export class FiberRootRegistry {
         const currentRecord = this.recordsByRoot.get(root);
 
         if (currentRecord) {
-            return currentRecord.refresh();
+            return currentRecord.noteCommit();
         }
 
         const record = new FiberRootRecord(root, {
@@ -178,6 +221,29 @@ function collectFiberInstances(
         collectFiberInstances(child, instances, visited);
         child = child.sibling;
     }
+}
+
+/**
+ * The half of a fiber's current/alternate pair that belongs to the committed
+ * tree, found by walking up to the root, or undefined when neither is mounted.
+ * Costs the depth of the fiber, not the size of the tree.
+ */
+export function resolveCurrentFiber(
+    fiber: ReactFiber,
+    root: ReactFiberRoot
+): ReactFiber | undefined {
+    for (const candidate of [fiber, fiber.alternate]) {
+        if (!candidate) continue;
+        let top: ReactFiber = candidate;
+        const visited = new Set<ReactFiber>([top]);
+        while (top.return && !visited.has(top.return)) {
+            top = top.return;
+            visited.add(top);
+        }
+        if (top === root.current) return candidate;
+    }
+
+    return undefined;
 }
 
 function findHostRootFiber(fiber: ReactFiber): null | ReactFiber {

@@ -323,6 +323,17 @@ describe('ordered session reconciliation', () => {
         await h.send(0, 1, 'first', { invalidatedComponents: ['component'] });
         expect(h.session.getSnapshot().state?.componentState).toEqual({});
     });
+    it('drops every cached value when the page reports an unchanged tree', async () => {
+        const h = harness();
+        h.initial.state.componentState = {
+            one: { componentId: 'one', rootId: 'initial', sections: [] },
+            two: { componentId: 'two', rootId: 'initial', sections: [] }
+        };
+        await h.session.connect();
+        await h.send(0, 1, 'first', { patch: { componentsRevision: 1 } });
+        expect(h.session.getSnapshot().state?.componentState).toEqual({});
+        expect(h.session.getSnapshot().state?.componentsRevision).toBe(1);
+    });
     it.each(['dispose', 'disconnect'] as const)(
         'ignores late resync replies after %s',
         async (action) => {

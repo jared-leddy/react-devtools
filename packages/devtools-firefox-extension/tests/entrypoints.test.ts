@@ -41,6 +41,37 @@ describe('extension entrypoints', () => {
         jest.resetModules();
     });
 
+    it('shows the disabled popup for a production build and the enabled one again after an upgrade', async () => {
+        const browser = createMockBackgroundBrowser();
+        (globalThis as typeof globalThis & { browser?: unknown }).browser =
+            browser.api;
+        await import('../src/background');
+        const detected = (devtoolsEnabled: boolean) =>
+            browser.emitRuntimeMessage(
+                {
+                    devtoolsEnabled,
+                    source: 'react-devtools-extension',
+                    type: 'react-devtools:react-detected'
+                },
+                { tab: { id: 7 } }
+            );
+
+        detected(false);
+        expect(browser.browserAction.setPopup).toHaveBeenLastCalledWith({
+            popup: 'popups/disabled.html',
+            tabId: 7
+        });
+        expect(browser.browserAction.setTitle).toHaveBeenLastCalledWith({
+            tabId: 7,
+            title: 'React DevTools - React detected, inspection unavailable'
+        });
+        detected(true);
+        expect(browser.browserAction.setPopup).toHaveBeenLastCalledWith({
+            popup: 'popups/enabled.html',
+            tabId: 7
+        });
+    });
+
     it('registers background listeners, toolbar detection, and tab cleanup', async () => {
         const addEventListener = jest.spyOn(self, 'addEventListener');
         const browser = createMockBackgroundBrowser();
@@ -82,33 +113,35 @@ describe('extension entrypoints', () => {
         expect(background.hasDetectedReactInTab(42)).toBe(true);
         expect(background.hasDetectedReactInTab(99)).toBe(false);
         expect(browser.browserAction.setPopup).toHaveBeenCalledWith({
-            popup: 'popup.html',
+            popup: 'popups/enabled.html',
             tabId: 42
         });
         expect(browser.browserAction.setTitle).toHaveBeenCalledWith({
             tabId: 42,
             title: 'React DevTools - React detected'
         });
-        expect(browser.browserAction.setBadgeText).toHaveBeenCalledWith({
-            tabId: 42,
-            text: 'R'
-        });
-        expect(
-            browser.browserAction.setBadgeBackgroundColor
-        ).toHaveBeenCalledWith({
-            color: '#149eca',
+        expect(browser.browserAction.setIcon).toHaveBeenCalledWith({
+            path: {
+                '16': 'icons/16.png',
+                '48': 'icons/48.png',
+                '128': 'icons/128.png'
+            },
             tabId: 42
         });
 
         browser.removeTab(42);
         expect(background.hasDetectedReactInTab(42)).toBe(false);
         expect(browser.browserAction.setPopup).toHaveBeenLastCalledWith({
-            popup: '',
+            popup: 'popups/not-found.html',
             tabId: 42
         });
-        expect(browser.browserAction.setBadgeText).toHaveBeenLastCalledWith({
-            tabId: 42,
-            text: ''
+        expect(browser.browserAction.setIcon).toHaveBeenLastCalledWith({
+            path: {
+                '16': 'icons/16-gray.png',
+                '48': 'icons/48-gray.png',
+                '128': 'icons/128-gray.png'
+            },
+            tabId: 42
         });
     });
 
@@ -124,23 +157,81 @@ describe('extension entrypoints', () => {
         const frame = createMockBackgroundPort('content-script', 101);
         frame.sender = { tab: { id: 101 }, frameId: 3 };
         browser.connect(frame);
-        frame.emitMessage('foreign-frame');
-        panel.emitMessage('top-only');
-        expect(page.sentMessages).toEqual(['top-only']);
+        frame.emitMessage({ json: 'foreign-frame' });
+        panel.emitMessage({ json: 'top-only' });
+        expect(page.sentMessages).toEqual([{ json: 'top-only' }]);
         expect(frame.sentMessages).toEqual([]);
         const next = createMockBackgroundPort('content-script', 101);
         browser.connect(next);
-        page.emitMessage('retired-document');
-        next.emitMessage('new-document');
-        expect(panel.sentMessages).toContain('new-document');
-        expect(panel.sentMessages).not.toContain('retired-document');
+        page.emitMessage({ json: 'retired-document' });
+        next.emitMessage({ json: 'new-document' });
+        expect(panel.sentMessages).toContainEqual({ json: 'new-document' });
+        expect(panel.sentMessages).not.toContainEqual({
+            json: 'retired-document'
+        });
         const duplicate = createMockBackgroundPort('101');
         browser.connect(duplicate);
-        duplicate.emitMessage('duplicate-panel');
-        expect(next.sentMessages).not.toContain('duplicate-panel');
+        duplicate.emitMessage({ json: 'duplicate-panel' });
+        expect(next.sentMessages).not.toContainEqual({
+            json: 'duplicate-panel'
+        });
         browser.removeTab(101);
-        next.emitMessage('closed-tab');
-        expect(panel.sentMessages).not.toContain('closed-tab');
+        next.emitMessage({ json: 'closed-tab' });
+        expect(panel.sentMessages).not.toContainEqual({ json: 'closed-tab' });
+    });
+
+    it('relays only bounded RPC payloads and ignores spoofed ports', async () => {
+        const browser = createMockBackgroundBrowser();
+        (globalThis as typeof globalThis & { browser?: unknown }).browser =
+            browser.api;
+        await import('../src/background');
+        const panel = createMockBackgroundPort('101');
+        const page = createMockBackgroundPort('content-script', 101);
+        browser.connect(panel);
+        browser.connect(page);
+
+        const deep: Record<string, unknown> = {};
+        let cursor = deep;
+        for (let index = 0; index < 200; index++) {
+            cursor.next = {};
+            cursor = cursor.next as Record<string, unknown>;
+        }
+        const hostile = JSON.parse('{"json":{"__proto__":{"polluted":true}}}');
+        for (const payload of [
+            'text',
+            42,
+            null,
+            [1, 2],
+            { event: '__react-devtools-extension-disconnect__' },
+            { json: 1, extra: true },
+            { json: () => undefined },
+            { json: deep },
+            hostile
+        ]) {
+            page.emitMessage(payload);
+            panel.emitMessage(payload);
+        }
+        expect(panel.sentMessages).toEqual([]);
+        expect(page.sentMessages).toEqual([]);
+
+        page.emitMessage({ json: { t: 's' }, meta: { values: [] } });
+        expect(panel.sentMessages).toHaveLength(1);
+
+        const webPagePanel = createMockBackgroundPort('202');
+        webPagePanel.sender = { tab: { id: 202 } };
+        const pagePort202 = createMockBackgroundPort('content-script', 202);
+        browser.connect(webPagePanel);
+        browser.connect(pagePort202);
+        webPagePanel.emitMessage({ json: 'from-a-web-page' });
+        expect(pagePort202.sentMessages).toEqual([]);
+
+        const foreign = createMockBackgroundPort('content-script', 303);
+        foreign.sender = { id: 'another-extension', tab: { id: 303 } };
+        const foreignPanel = createMockBackgroundPort('303');
+        browser.connect(foreign);
+        browser.connect(foreignPanel);
+        foreignPanel.emitMessage({ json: 'x' });
+        expect(foreign.sentMessages).toEqual([]);
     });
 
     it('relays background ports only within the same tab', async () => {
@@ -161,15 +252,23 @@ describe('extension entrypoints', () => {
         browser.connect(tabTwoPagePort);
         browser.updateTab(101, { status: 'loading' });
 
-        tabOnePanelPort.emitMessage({ from: 'panel-101' });
-        tabOnePagePort.emitMessage({ from: 'page-101' });
-        tabTwoPanelPort.emitMessage({ from: 'panel-202' });
-        tabTwoPagePort.emitMessage({ from: 'page-202' });
+        tabOnePanelPort.emitMessage({ json: { from: 'panel-101' } });
+        tabOnePagePort.emitMessage({ json: { from: 'page-101' } });
+        tabTwoPanelPort.emitMessage({ json: { from: 'panel-202' } });
+        tabTwoPagePort.emitMessage({ json: { from: 'page-202' } });
 
-        expect(tabOnePagePort.sentMessages).toEqual([{ from: 'panel-101' }]);
-        expect(tabOnePanelPort.sentMessages).toEqual([{ from: 'page-101' }]);
-        expect(tabTwoPagePort.sentMessages).toEqual([{ from: 'panel-202' }]);
-        expect(tabTwoPanelPort.sentMessages).toEqual([{ from: 'page-202' }]);
+        expect(tabOnePagePort.sentMessages).toEqual([
+            { json: { from: 'panel-101' } }
+        ]);
+        expect(tabOnePanelPort.sentMessages).toEqual([
+            { json: { from: 'page-101' } }
+        ]);
+        expect(tabTwoPagePort.sentMessages).toEqual([
+            { json: { from: 'panel-202' } }
+        ]);
+        expect(tabTwoPanelPort.sentMessages).toEqual([
+            { json: { from: 'page-202' } }
+        ]);
     });
 
     it('cleans background port state on disconnect and navigation', async () => {
@@ -222,56 +321,6 @@ describe('extension entrypoints', () => {
         );
     });
 
-    it('injects Firefox page-context prepare and detector scripts', async () => {
-        const onReady = jest.fn();
-        (globalThis as typeof globalThis & { browser?: unknown }).browser = {
-            runtime: {
-                getURL: (path: string) => `moz-extension://local/${path}`
-            }
-        };
-        window.addEventListener(
-            '__react_devtools_prepare_loader_ready__',
-            onReady
-        );
-
-        const loader = await import('../src/content/prepare-loader');
-
-        expect(
-            document.getElementById(loader.PREPARE_SCRIPT_ID)
-        ).toHaveAttribute(
-            'src',
-            `moz-extension://local/${loader.PREPARE_SCRIPT_PATH}`
-        );
-        expect(
-            document.getElementById(loader.DETECTOR_SCRIPT_ID)
-        ).toHaveAttribute(
-            'src',
-            `moz-extension://local/${loader.DETECTOR_SCRIPT_PATH}`
-        );
-        expect(onReady).toHaveBeenCalledWith(
-            expect.objectContaining({
-                detail: {
-                    didInjectDetector: true,
-                    didInjectPrepare: true,
-                    source: 'react-devtools-extension'
-                }
-            })
-        );
-        expect(loader.injectFirefoxPageScripts()).toEqual({
-            didInjectDetector: false,
-            didInjectPrepare: false
-        });
-    });
-
-    it('skips Firefox page-context injection when runtime URLs are unavailable', async () => {
-        const loader = await import('../src/content/prepare-loader');
-
-        expect(loader.injectFirefoxPageScripts()).toEqual({
-            didInjectDetector: false,
-            didInjectPrepare: false
-        });
-    });
-
     it('announces the isolated-world proxy script readiness', async () => {
         const onReady = jest.fn();
         const browser = createMockProxyBrowser();
@@ -306,6 +355,25 @@ describe('extension entrypoints', () => {
             setTimeout(resolve, 0);
         });
         expect(browser.runtime.sendMessage).toHaveBeenCalledWith({
+            devtoolsEnabled: true,
+            source: 'react-devtools-extension',
+            type: 'react-devtools:react-detected'
+        });
+        window.dispatchEvent(
+            new MessageEvent('message', {
+                source: window,
+                data: {
+                    devtoolsEnabled: false,
+                    source: 'react-devtools-extension',
+                    type: 'react-devtools:react-detected'
+                }
+            })
+        );
+        await new Promise((resolve) => {
+            setTimeout(resolve, 0);
+        });
+        expect(browser.runtime.sendMessage).toHaveBeenLastCalledWith({
+            devtoolsEnabled: false,
             source: 'react-devtools-extension',
             type: 'react-devtools:react-detected'
         });
@@ -427,12 +495,11 @@ describe('extension entrypoints', () => {
         document.body.innerHTML = '<div id="root"></div>';
         globalThis.addEventListener('__react_devtools_panel_ready__', onReady);
 
-        const panel = await import('../src/devtools-panel');
+        await import('../src/devtools-panel');
 
+        // the content scripts cover the page: the panel injects nothing
         expect(browser.tabs.executeScript).not.toHaveBeenCalled();
-        expect(browser.devtools.inspectedWindow.eval).toHaveBeenCalledWith(
-            expect.stringContaining('moz-extension://local/user-app.js')
-        );
+        expect(browser.devtools.inspectedWindow.eval).not.toHaveBeenCalled();
         expect(mountDevToolsClient).toHaveBeenCalledWith(
             document.getElementById('root'),
             { session: expect.any(Object) }
@@ -440,16 +507,9 @@ describe('extension entrypoints', () => {
         expect(createDevToolsSession).toHaveBeenCalledWith({
             preset: 'extension'
         });
-        expect(
-            panel.createUserAppInjectionExpression(
-                'moz-extension://local/app.js'
-            )
-        ).toContain(panel.USER_APP_SCRIPT_ID);
         expect(onReady).toHaveBeenCalledWith(
             expect.objectContaining({
                 detail: {
-                    didInjectProxy: false,
-                    didInjectUserApp: true,
                     didMountClient: true,
                     didOpenRpcClient: true,
                     source: 'react-devtools-extension'
@@ -458,18 +518,12 @@ describe('extension entrypoints', () => {
         );
     });
 
-    it('reports missing Firefox DevTools panel APIs without mounting a root', async () => {
-        const browser = createMockPanelBrowser();
-        delete (browser.api as { tabs?: unknown }).tabs;
-        delete (browser.api as { runtime?: unknown }).runtime;
-        (globalThis as typeof globalThis & { browser?: unknown }).browser =
-            browser.api;
+    it('reports a document with nowhere to mount the client', async () => {
+        document.body.innerHTML = '';
 
         const panel = await import('../src/devtools-panel');
 
         expect(panel.bootstrapDevToolsPanel()).toEqual({
-            didInjectProxy: false,
-            didInjectUserApp: false,
             didMountClient: false,
             didOpenRpcClient: true
         });
@@ -486,8 +540,7 @@ function createMockBackgroundBrowser() {
         (tabId: number, changeInfo?: unknown) => void
     > = [];
     const browserAction = {
-        setBadgeBackgroundColor: jest.fn(),
-        setBadgeText: jest.fn(),
+        setIcon: jest.fn(),
         setPopup: jest.fn(),
         setTitle: jest.fn()
     };
@@ -496,6 +549,7 @@ function createMockBackgroundBrowser() {
         api: {
             browserAction,
             runtime: {
+                id: 'react-devtools',
                 onConnect: {
                     addListener: (
                         listener: (port: MockBackgroundPort) => void

@@ -19,17 +19,28 @@ const config: Config.InitialOptions = {
     },
     moduleFileExtensions: ['ts', 'tsx', 'js', 'jsx', 'json'],
     moduleNameMapper: {
+        '^(\\.{1,2}/.*)\\.js$': '$1',
+        '^@devtools/core/browser$': '<rootDir>/../devtools-core/src/browser.ts',
         '^@devtools/kit$': '<rootDir>/tests/kitMock.ts',
         '^@devtools/ui$': '<rootDir>/tests/uiMock.tsx',
+        '^@devtools/ui/kit$': '<rootDir>/../devtools-ui/src/kit/index.ts',
+        '^shiki(/.*)?$': '<rootDir>/../devtools-ui/tests/shikiKitMock.ts',
         '^@devtools/ui/style.css$': 'identity-obj-proxy',
         '\\.(css)$': 'identity-obj-proxy'
     },
+    globals: { __DEVTOOLS_VERSION__: '0.0.0-test' },
     rootDir: '.',
     setupFilesAfterEnv: ['<rootDir>/jest.setup.ts'],
     testEnvironment: 'jsdom',
     testRegex: 'tests/.*\\.test\\.tsx?$',
     transform: {
-        '^.+\\.(ts|tsx)$': ['ts-jest', { tsconfig: 'tsconfig.test.json' }]
+        '^.+\\.(ts|tsx)$': [
+            'ts-jest',
+            {
+                diagnostics: { exclude: ['**/devtools-ui/**'] },
+                tsconfig: 'tsconfig.test.json'
+            }
+        ]
     }
 };
 

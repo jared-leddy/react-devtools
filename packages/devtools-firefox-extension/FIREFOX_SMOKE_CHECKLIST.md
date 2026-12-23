@@ -1,42 +1,51 @@
-# Firefox Extension Smoke Checklist
+# Firefox release gate
 
-Tracking issue: P5-11 / #111.
+A Firefox release needs both parts below for the build being released. A passing
+UAT helper test is not Firefox UAT.
 
-## Manifest Differences From Chrome
+## 1. Automated
 
-- Firefox uses Manifest V2 for this first verified loading path because Firefox does not provide full parity with Chrome's MV3 extension service worker model.
-- `browser_action` replaces Chrome MV3 `action`.
-- `background.scripts` with `persistent: false` replaces Chrome MV3 `background.service_worker`.
-- `browser_specific_settings.gecko` declares the development add-on ID and minimum Firefox version.
-- Content scripts omit Chrome's `world` property. Firefox loads an isolated-world `prepare-loader.js` content script that injects the shared `prepare.js` and `detector.js` page-context scripts from `web_accessible_resources`.
-- `web_accessible_resources` uses the Firefox MV2 array form for `prepare.js`, `detector.js`, `user-app.js`, and `smoke.html`.
+```sh
+npx turbo build
+npm run test:extension-e2e:firefox
+```
 
-## Local Build Smoke
+It installs `dist` as a temporary add-on in a real Firefox and drives the React
+panel in the real toolbox. See `docs/recovery/FIREFOX_E2E.md` for what it
+checks. It must pass; it never skips.
 
-1. Run `npm run build --workspace @devtools/firefox-extension`.
-2. Run `npm run package --workspace @devtools/firefox-extension`.
-3. Confirm `dist/manifest.json`, `dist/background.js`, `dist/devtools.html`, `dist/devtools.js`, `dist/devtools-panel.html`, `dist/devtoolsPanel.js`, `dist/popup.html`, `dist/popup.js`, `dist/prepare-loader.js`, `dist/prepare.js`, `dist/detector.js`, `dist/proxy.js`, `dist/user-app.js`, `dist/smoke.html`, and `dist/smoke.js` exist.
-4. Confirm `dist/extensions/react-devtools-firefox-extension-v0.0.4.zip` and its `.sha256` checksum were written.
-5. Open Firefox to `about:debugging#/runtime/this-firefox`.
-6. Choose "Load Temporary Add-on" and select `packages/devtools-firefox-extension/dist/manifest.json`.
-7. Open a React playground page.
-8. Confirm the extension popup loads and changes to the React-detected state after the page hook detector runs.
-9. Open Firefox DevTools and confirm the "React" panel appears.
-10. Confirm the panel mounts the rebuilt client and shows the live React tree for the inspected page.
-11. Select a component and confirm the detail pane updates with props, hooks, or state sections when available.
-12. Hover or inspect a component and confirm the highlight appears over the matching DOM node in the inspected page.
-13. Reload the inspected page and confirm the panel reconnects and refreshes the tree without stale state.
+## 2. Manual
 
-## UAT Launcher
+The automated run does not cover these. Load
+`packages/devtools-firefox-extension/dist/manifest.json` through
+`about:debugging#/runtime/this-firefox` in a fresh profile
+(`npm run uat:firefox --workspace @devtools/firefox-extension` opens one).
 
-Run `npm run uat:firefox --workspace @devtools/firefox-extension` to rebuild the
-extension, verify the required `dist` files, print the manual evidence checklist,
-and open Firefox Developer Edition to the temporary add-on and playground pages.
+| #   | Do                                                         | Expect                                                 |
+| --- | ---------------------------------------------------------- | ------------------------------------------------------ |
+| 1   | Load the temporary add-on                                  | It loads with no warning or error in `about:debugging` |
+| 2   | Open a React development page and click the toolbar button | Coloured icon, popup says React was detected           |
+| 3   | Open a React production page and click the button          | Popup says inspection is unavailable                   |
+| 4   | Open a page without React and click the button             | Grey icon, popup says React was not detected           |
+| 5   | Open the React tool with the toolbox docked to the side    | The panel lays out and stays usable                    |
+| 6   | Switch Firefox between light and dark                      | The panel follows and stays readable                   |
+| 7   | Open the Browser Console and use the panel                 | No error from the extension                            |
 
-Set `FIREFOX_UAT_BROWSER=/path/to/firefox` or pass `-- --firefox /path/to/firefox`
-when Firefox is installed outside the default macOS locations.
+## Evidence
 
-## Known Follow-Up Tracking
+For each release, record in `docs/recovery/` or the release notes: the Firefox
+version, the commit, the automated `result.json`, a fresh screenshot for each
+manual row, and the Browser Console log for row 7.
 
-- Automated Firefox extension panel testing is not wired into Playwright in this repository yet.
-- Signed AMO publishing remains separate from the local temporary add-on and zip packaging path.
+## Not covered until signing exists
+
+Installing a signed XPI in ordinary Firefox, and the add-on surviving a browser
+restart (R34).
+
+## Manifest differences from Chrome
+
+- Manifest V2, with `browser_action` in place of `action`.
+- `background.scripts` with `persistent: false` in place of a service worker.
+- `browser_specific_settings.gecko` sets the development add-on ID and
+  `strict_min_version` 128, the first Firefox with `world: "MAIN"` content
+  scripts.

@@ -25,8 +25,7 @@ npm run extensions:package -- --target firefox --dry-run
 
 ## Version Bump
 
-Update Chrome and Firefox package versions, manifests, and smoke harness version
-labels:
+Update Chrome and Firefox package versions and manifests:
 
 ```bash
 npm run extensions:version -- --version 0.1.0
@@ -36,10 +35,8 @@ The command keeps these files aligned:
 
 - `packages/devtools-chrome-extension/package.json`
 - `packages/devtools-chrome-extension/public/manifest.json`
-- `packages/devtools-chrome-extension/src/smoke.tsx`
 - `packages/devtools-firefox-extension/package.json`
 - `packages/devtools-firefox-extension/public/manifest.json`
-- `packages/devtools-firefox-extension/src/smoke.tsx`
 
 ## Package Artifacts
 
@@ -63,17 +60,10 @@ When the extension packages are already built, skip the build step:
 npm run extensions:package -- --skip-build
 ```
 
-## Store Submission
+## Release Candidates And Publication
 
-1. Start from a clean `main` checkout.
-2. Run the full verification suite: `npm run format:check`, `npm run lint`,
-   `npm run typecheck`, `npm run test:unit`, `npm run build`, and
-   `npm run test:e2e`.
-3. Run `npm run extensions:prepare -- --version <version>`.
-4. Confirm the ZIP files and `.sha256` files in `dist/extensions`.
-5. Load the Chrome ZIP through the Chrome Web Store developer dashboard and use
-   the Chrome extension smoke checklist before submission.
-6. Load the Firefox ZIP through Mozilla Add-ons and follow the Firefox smoke
-   checklist in `packages/devtools-firefox-extension/FIREFOX_SMOKE_CHECKLIST.md`.
-7. Attach the checksum values to the release notes so reviewers can verify the
-   exact uploaded artifacts.
+There are no GitHub workflows, so nothing builds or publishes a release by
+itself. Run the gates in `docs/recovery/RELEASE_GATES.md`, package the
+extensions as above, and upload the verified archives to the Chrome Web Store
+and to Mozilla by hand. The reviewer for each store gets the source archive and
+`BUILDING.md`. Firefox release builds will not install the unsigned archive.

@@ -1,12 +1,11 @@
 import { expect, test } from '@playwright/test';
+import { field, open, openAsset, selectComponent } from './panel';
 
 test('extension-sized panel keeps navigation, filters, tree, and details usable', async ({
     page: host
 }, testInfo) => {
     await host.goto('/');
-    await host
-        .getByRole('button', { name: 'Toggle React DevTools panel' })
-        .click();
+    await host.getByRole('button', { name: 'Toggle devtools panel' }).click();
     const [page] = await Promise.all([
         host.context().waitForEvent('page'),
         host
@@ -15,115 +14,73 @@ test('extension-sized panel keeps navigation, filters, tree, and details usable'
             })
             .click()
     ]);
-    await page.getByRole('link', { name: 'Components', exact: true }).click();
-    const tree = page.getByRole('region', { name: 'Component tree' });
-    const details = page.getByRole('region', { name: 'Component details' });
-    await expect(tree).toBeVisible();
-    await expect(details).toBeVisible();
-    const layout = await page.evaluate(() => {
-        const rect = (selector: string) => {
-            const element = document.querySelector(selector);
-            if (!element) throw new Error(`Missing critical UI: ${selector}`);
-            const bounds = element.getBoundingClientRect();
-            return {
-                x: bounds.x,
-                y: bounds.y,
-                right: bounds.right,
-                bottom: bounds.bottom,
-                width: bounds.width,
-                height: bounds.height
-            };
-        };
-        return {
-            width: window.innerWidth,
-            documentWidth: document.documentElement.scrollWidth,
-            header: rect('.dt-client-shell__header'),
-            filters: rect('.dt-client-filters'),
-            tree: rect('.dt-split-pane__pane--left'),
-            details: rect('.dt-split-pane__pane--right')
-        };
-    });
-    expect(layout.documentWidth).toBeLessThanOrEqual(layout.width);
-    for (const bounds of [
-        layout.header,
-        layout.filters,
-        layout.tree,
-        layout.details
-    ]) {
-        expect(bounds.width).toBeGreaterThan(0);
-        expect(bounds.height).toBeGreaterThan(0);
-        expect(bounds.x).toBeGreaterThanOrEqual(0);
-        expect(bounds.right).toBeLessThanOrEqual(layout.width + 1);
-    }
-    expect(layout.header.bottom).toBeLessThanOrEqual(layout.filters.y + 1);
-    expect(layout.filters.bottom).toBeLessThanOrEqual(layout.tree.y + 1);
-    expect(layout.tree.bottom).toBeLessThanOrEqual(layout.details.y + 1);
-    await page
-        .getByRole('searchbox', { name: 'Tree filter' })
-        .fill('StateCounterDemo');
-    await page
-        .getByRole('tree', { name: 'Component tree' })
-        .getByRole('button', { name: /^StateCounterDemo/ })
-        .click();
-    await expect(details).toContainText('StateCounterDemo');
-    await testInfo.attach('narrow-components', {
-        body: await page.screenshot({
-            fullPage: true,
-            path: testInfo.outputPath('narrow-components.png')
-        }),
-        contentType: 'image/png'
-    });
-    for (const label of ['Assets', 'Graph', 'Overview']) {
-        await page.getByRole('link', { name: label, exact: true }).click();
-        await expect(
-            page.getByRole('region', { name: `${label} page` })
-        ).toBeVisible();
-        if (label === 'Assets') {
-            await page
-                .getByRole('searchbox', { name: 'Search assets' })
-                .fill('devtools-mark.svg');
-            await page
-                .locator('[aria-label="Asset results"]')
-                .getByRole('button')
-                .first()
-                .click();
-            await expect(
-                page.getByRole('heading', {
-                    name: 'devtools-mark.svg',
-                    exact: true
-                })
-            ).toBeVisible();
-        }
-        if (label === 'Graph') {
-            await page
-                .getByRole('searchbox', { name: 'Search modules' })
-                .fill('VitePlaygroundApp');
-            await page
-                .getByRole('img', { name: 'Module dependency graph' })
-                .getByRole('button', { name: /VitePlaygroundApp/ })
-                .click();
-            await expect(
-                page.getByRole('heading', {
-                    name: 'VitePlaygroundApp.tsx',
-                    exact: true
-                })
-            ).toBeVisible();
-        }
+    /** The page never scrolls sideways, and the named parts stay inside it. */
+    async function fits(label: string, ...parts: string[]) {
+        const width = page.viewportSize()?.width ?? 0;
         await expect
             .poll(() =>
-                page.evaluate(
-                    () =>
-                        document.documentElement.scrollWidth <=
-                        window.innerWidth
-                )
+                page.evaluate(() => document.documentElement.scrollWidth)
             )
-            .toBe(true);
-        await testInfo.attach(`narrow-${label.toLowerCase()}`, {
+            .toBeLessThanOrEqual(width);
+        for (const part of parts) {
+            const box = await page.locator(part).first().boundingBox();
+            expect(box, `${label}: ${part} is not shown`).not.toBeNull();
+            expect(box?.x, part).toBeGreaterThanOrEqual(0);
+            expect((box?.x ?? 0) + (box?.width ?? 0), part).toBeLessThanOrEqual(
+                width + 1
+            );
+        }
+        await testInfo.attach(`narrow-${label}`, {
             body: await page.screenshot({
-                fullPage: true,
-                path: testInfo.outputPath(`narrow-${label.toLowerCase()}.png`)
+                path: testInfo.outputPath(`narrow-${label}.png`)
             }),
             contentType: 'image/png'
         });
     }
+
+    await open(page, 'Components');
+    await selectComponent(page, 'StateCounterDemo');
+    await expect(field(page, 'Hook 0 (state)')).toBeVisible();
+    await fits(
+        'components',
+        'a[aria-label="Components"]',
+        'input[placeholder="Find components..."]',
+        '.group.active',
+        'input[placeholder="Filter State..."]'
+    );
+
+    await openAsset(page, 'devtools-mark.svg');
+    await fits(
+        'assets',
+        'a[aria-label="Assets"]',
+        'input[placeholder="Search..."]'
+    );
+
+    await open(page, 'Graph');
+    await page.getByPlaceholder('Search modules...').fill('VitePlaygroundApp');
+    const node = page
+        .locator('g[data-node-id]')
+        .filter({ hasText: 'VitePlaygroundApp.tsx' });
+    await expect(node).toBeAttached();
+    // Fitted on open: the module lies inside the panel, with no panning.
+    const width = page.viewportSize()?.width ?? 0;
+    const height = page.viewportSize()?.height ?? 0;
+    const circle = await node.locator('circle, polygon').first().boundingBox();
+    expect(circle?.x).toBeGreaterThanOrEqual(0);
+    expect((circle?.x ?? 0) + (circle?.width ?? 0)).toBeLessThanOrEqual(width);
+    expect(circle?.y).toBeGreaterThanOrEqual(0);
+    expect((circle?.y ?? 0) + (circle?.height ?? 0)).toBeLessThanOrEqual(
+        height
+    );
+    await fits(
+        'graph',
+        'a[aria-label="Graph"]',
+        'input[placeholder="Search modules..."]'
+    );
+    await node.click();
+    await expect(page.getByTitle('Copy name')).toBeVisible();
+
+    await open(page, 'Overview');
+    await expect(page.getByText(/^\d+ components$/)).toBeVisible();
+    await fits('overview', 'a[aria-label="Overview"]');
 });

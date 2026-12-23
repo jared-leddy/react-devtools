@@ -1,14 +1,14 @@
 interface ChromeRuntimeLike {
     action?: {
-        setBadgeBackgroundColor?: (details: {
-            color: string;
+        setIcon?: (details: {
+            path: Record<string, string>;
             tabId?: number;
         }) => void;
-        setBadgeText?: (details: { tabId?: number; text: string }) => void;
         setPopup?: (details: { popup: string; tabId?: number }) => void;
         setTitle?: (details: { tabId?: number; title: string }) => void;
     };
     runtime?: {
+        id?: string;
         onConnect?: {
             addListener?: (listener: (port: ExtensionPortLike) => void) => void;
         };
@@ -45,6 +45,7 @@ interface ExtensionPortLike {
 }
 
 interface ReactDetectedRuntimeMessage {
+    devtoolsEnabled?: unknown;
     source?: unknown;
     type?: unknown;
 }
@@ -57,10 +58,12 @@ interface TabPorts {
 const REACT_DETECTED_MESSAGE_SOURCE = 'react-devtools-extension';
 const REACT_DETECTED_MESSAGE_TYPE = 'react-devtools:react-detected';
 const CONTENT_SCRIPT_PORT_NAME = 'content-script';
-const DETECTED_BADGE_COLOR = '#149eca';
-const DETECTED_BADGE_TEXT = 'R';
-const POPUP_PATH = 'popup.html';
+const ENABLED_POPUP_PATH = 'popups/enabled.html';
+const DISABLED_POPUP_PATH = 'popups/disabled.html';
+const NOT_FOUND_POPUP_PATH = 'popups/not-found.html';
 const REACT_DETECTED_TITLE = 'React DevTools - React detected';
+const REACT_DISABLED_TITLE =
+    'React DevTools - React detected, inspection unavailable';
 const REACT_NOT_DETECTED_TITLE = 'React DevTools';
 const detectedReactTabs = new Set<number>();
 const portsByTab = new Map<number, TabPorts>();
@@ -78,11 +81,12 @@ chromeApi?.runtime?.onMessage?.addListener?.((message, sender) => {
     const tabId = getSenderTabId(sender);
 
     if (tabId !== undefined) {
-        markReactDetected(tabId);
+        markReactDetected(tabId, message.devtoolsEnabled !== false);
     }
 });
 
 chromeApi?.runtime?.onConnect?.addListener?.((port) => {
+    if (!isOwnExtensionSender(chromeApi, port.sender)) return;
     const tabId = getPortTabId(port);
 
     if (tabId === undefined) {
@@ -139,9 +143,9 @@ function getChromeApi() {
         .chrome;
 }
 
-function markReactDetected(tabId: number) {
+function markReactDetected(tabId: number, devtoolsEnabled = true) {
     detectedReactTabs.add(tabId);
-    setToolbarState(tabId, true);
+    setToolbarState(tabId, true, devtoolsEnabled);
 }
 
 function clearTabState(tabId: number) {
@@ -161,25 +165,41 @@ function clearTabState(tabId: number) {
     setToolbarState(tabId, false);
 }
 
-function setToolbarState(tabId: number, hasReact: boolean) {
+/**
+ * `devtoolsEnabled` is false for a page whose React is a production build: the
+ * toolbar then shows the disabled popup instead of the enabled one.
+ */
+function setToolbarState(
+    tabId: number,
+    hasReact: boolean,
+    devtoolsEnabled = true
+) {
     const action = getChromeApi()?.action;
 
-    action?.setPopup?.({ popup: hasReact ? POPUP_PATH : '', tabId });
+    action?.setIcon?.({
+        path: {
+            '16': hasReact ? 'icons/16.png' : 'icons/16-gray.png',
+            '48': hasReact ? 'icons/48.png' : 'icons/48-gray.png',
+            '128': hasReact ? 'icons/128.png' : 'icons/128-gray.png'
+        },
+        tabId
+    });
+    action?.setPopup?.({
+        popup: !hasReact
+            ? NOT_FOUND_POPUP_PATH
+            : devtoolsEnabled
+              ? ENABLED_POPUP_PATH
+              : DISABLED_POPUP_PATH,
+        tabId
+    });
     action?.setTitle?.({
         tabId,
-        title: hasReact ? REACT_DETECTED_TITLE : REACT_NOT_DETECTED_TITLE
+        title: !hasReact
+            ? REACT_NOT_DETECTED_TITLE
+            : devtoolsEnabled
+              ? REACT_DETECTED_TITLE
+              : REACT_DISABLED_TITLE
     });
-    action?.setBadgeText?.({
-        tabId,
-        text: hasReact ? DETECTED_BADGE_TEXT : ''
-    });
-
-    if (hasReact) {
-        action?.setBadgeBackgroundColor?.({
-            color: DETECTED_BADGE_COLOR,
-            tabId
-        });
-    }
 }
 
 function getTabPorts(tabId: number): TabPorts {
@@ -195,6 +215,7 @@ function getTabPorts(tabId: number): TabPorts {
 
 function attachPortRelay(tabId: number, port: ExtensionPortLike) {
     const relayMessage = (message: unknown) => {
+        if (!isRelayablePayload(message)) return;
         const counterpart = getCounterpartPort(tabId, port);
 
         try {
@@ -259,6 +280,60 @@ function getCounterpartPort(
     return undefined;
 }
 
+const MAX_RELAY_NODES = 600_000;
+const MAX_RELAY_DEPTH = 64;
+
+/**
+ * The relay only forwards SuperJSON-wrapped RPC payloads (`{ json, meta? }`)
+ * of bounded size. Anything else a port sends is dropped, so neither a
+ * compromised content script nor a stray page script can push control
+ * messages (such as the disconnect event) or oversized data to the other end.
+ */
+function isRelayablePayload(value: unknown): boolean {
+    if (!isRecord(value) || Array.isArray(value)) return false;
+    let keys: string[];
+    try {
+        keys = Object.keys(value);
+    } catch {
+        return false;
+    }
+    if (
+        !keys.includes('json') ||
+        !keys.every((key) => key === 'json' || key === 'meta')
+    )
+        return false;
+
+    let nodes = 0;
+    const stack: Array<[unknown, number]> = [[value, 0]];
+    try {
+        while (stack.length > 0) {
+            const [current, depth] = stack.pop()!;
+            nodes += 1;
+            if (nodes > MAX_RELAY_NODES || depth > MAX_RELAY_DEPTH)
+                return false;
+            if (typeof current === 'function' || typeof current === 'symbol')
+                return false;
+            if (!isRecord(current)) continue;
+            for (const key of Object.keys(current)) {
+                if (key === '__proto__') return false;
+                stack.push([current[key], depth + 1]);
+            }
+        }
+    } catch {
+        return false;
+    }
+    return true;
+}
+
+function isOwnExtensionSender(
+    api: { runtime?: { id?: string } } | undefined,
+    sender: unknown
+) {
+    const own = api?.runtime?.id;
+    if (!own || !isRecord(sender) || sender.id === undefined) return true;
+    return sender.id === own;
+}
+
 function getPortTabId(port: ExtensionPortLike): number | undefined {
     if (port.name === CONTENT_SCRIPT_PORT_NAME) {
         if (
@@ -271,6 +346,9 @@ function getPortTabId(port: ExtensionPortLike): number | undefined {
     }
 
     if (!port.name || !/^\d+$/.test(port.name)) return undefined;
+    // Panel pages are extension pages: a port carrying a tab is a web page.
+    if (isRecord(port.sender) && port.sender.tab !== undefined)
+        return undefined;
     const tabId = Number(port.name);
 
     return Number.isInteger(tabId) && tabId >= 0 ? tabId : undefined;

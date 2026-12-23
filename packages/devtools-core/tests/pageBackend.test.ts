@@ -1,4 +1,10 @@
-import { createPageBackend } from '../src/pageBackend.js';
+import {
+    createPageBackend,
+    nextRefreshDelayMs,
+    PAGE_RPC_ALLOWLIST,
+    REFRESH_MAX_INTERVAL_MS,
+    REFRESH_MIN_INTERVAL_MS
+} from '../src/pageBackend.js';
 import { createExtensionServerChannel } from '@devtools/kit';
 jest.mock('@devtools/kit', () => ({
     ...jest.requireActual('@devtools/kit'),
@@ -40,6 +46,43 @@ describe('shared page backend', () => {
         } finally {
             warning.mockRestore();
         }
+    });
+    it('exposes only the panel allowlist over RPC', () => {
+        const target = createMockUserAppWindow();
+        const { createRpcServer } = jest.requireMock('@devtools/kit') as {
+            createRpcServer: jest.Mock;
+        };
+        const backend = createPageBackend(
+            target,
+            createExtensionServerChannel()
+        );
+        const exposed = createRpcServer.mock.calls.at(-1)![0] as Record<
+            string,
+            unknown
+        >;
+
+        expect(Object.keys(exposed).sort()).toEqual(
+            [...PAGE_RPC_ALLOWLIST].sort()
+        );
+        for (const name of [
+            'updateState',
+            'updateRoots',
+            'updateRenderers',
+            'registerCustomInspector',
+            'registerCustomCommand',
+            'registerCustomTab',
+            'removeCustomCommand',
+            'recordFiberRootEvent',
+            'addTimelineEvent',
+            'addTimelineLayer',
+            'getState',
+            'constructor',
+            'hasOwnProperty',
+            '__proto__'
+        ])
+            expect(exposed[name]).toBeUndefined();
+        expect(Object.getPrototypeOf(exposed)).toBeNull();
+        backend.dispose?.();
     });
     it('keeps separately owned channels independent in the same document', () => {
         const target = createMockUserAppWindow();
@@ -123,6 +166,64 @@ describe('shared page backend', () => {
         });
         backend.dispose?.();
     });
+    it('serves app-side plugin registrations in the session before and after connect', async () => {
+        const target = createMockUserAppWindow();
+        target.__REACT_DEVTOOLS_GLOBAL_HOOK__ = createMockReactHook();
+        const kit = jest.requireActual(
+            '@devtools/kit'
+        ) as typeof import('@devtools/kit');
+        const { createRpcServer } = jest.requireMock('@devtools/kit') as {
+            createRpcServer: jest.Mock;
+        };
+        kit.addCustomTab({ name: 'before-open', title: 'Before' });
+        const backend = createPageBackend(
+            target,
+            createExtensionServerChannel()
+        );
+        const functions = createRpcServer.mock.calls.at(-1)![0];
+        const first = functions.handshake({ clientId: 'panel' });
+        expect(
+            first.state.customTabs.map(({ name }: { name: string }) => name)
+        ).toContain('before-open');
+        kit.addCustomTab({ name: 'after-open', title: 'After' });
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        const next = functions.getSessionSnapshot(first);
+        expect(
+            next.state.customTabs.map(({ name }: { name: string }) => name)
+        ).toEqual(expect.arrayContaining(['before-open', 'after-open']));
+        backend.dispose?.();
+    });
+    it('puts the dev server feed (assets, module graph, project root) in the session', async () => {
+        const target = createMockUserAppWindow();
+        target.__REACT_DEVTOOLS_GLOBAL_HOOK__ = createMockReactHook();
+        const kit = jest.requireActual(
+            '@devtools/kit'
+        ) as typeof import('@devtools/kit');
+        const { createRpcServer } = jest.requireMock('@devtools/kit') as {
+            createRpcServer: jest.Mock;
+        };
+        kit.setSessionFeed({ projectRoot: '/app' });
+        const backend = createPageBackend(
+            target,
+            createExtensionServerChannel()
+        );
+        const functions = createRpcServer.mock.calls.at(-1)![0];
+        const first = functions.handshake({ clientId: 'panel' });
+        expect(first.state.projectRoot).toBe('/app');
+        expect(first.state.assets).toEqual([]);
+        kit.setSessionFeed({
+            assets: [{ id: 'a', path: '/a.png', type: 'image' }],
+            graph: [{ id: '/app/src/a.ts' }]
+        });
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        const next = functions.getSessionSnapshot(first);
+        expect(next.state.assets).toEqual([
+            { id: 'a', path: '/a.png', type: 'image' }
+        ]);
+        expect(next.state.graph).toEqual([{ id: '/app/src/a.ts' }]);
+        backend.dispose?.();
+        kit.setSessionFeed({ assets: [], graph: [], projectRoot: null });
+    });
     it('roundtrips observed DOM bounds, rejects wrong roots, and retires removed selections and highlights', () => {
         jest.useFakeTimers();
         const target = createMockUserAppWindow();
@@ -184,7 +285,7 @@ describe('shared page backend', () => {
         });
         root.current.child = null;
         hook.emit('commit-fiber-root', { rendererID: 1, root });
-        jest.advanceTimersByTime(16);
+        jest.advanceTimersByTime(REFRESH_MIN_INTERVAL_MS + 16);
         const state = functions.getSessionSnapshot(session).state;
         expect(state.selectedComponentId).toBeNull();
         expect(state.highlightedComponentId).toBeNull();
@@ -371,6 +472,351 @@ describe('shared page backend', () => {
         expect(off).toHaveBeenCalledTimes(8);
         result.dispose?.();
     });
+    describe('refresh spacing', () => {
+        it('runs the first refresh at once and spaces later ones by the cost of the last', () => {
+            const quiet = {
+                lastRefreshAt: Number.NEGATIVE_INFINITY,
+                lastRefreshCostMs: 0,
+                now: 1000
+            };
+            expect(nextRefreshDelayMs(quiet)).toBe(0);
+            const cheap = {
+                lastRefreshAt: 1000,
+                lastRefreshCostMs: 5,
+                now: 1010
+            };
+            expect(nextRefreshDelayMs(cheap)).toBe(
+                REFRESH_MIN_INTERVAL_MS - 10
+            );
+            const costly = {
+                lastRefreshAt: 1000,
+                lastRefreshCostMs: 200,
+                now: 1100
+            };
+            expect(nextRefreshDelayMs(costly)).toBe(700);
+            const huge = {
+                lastRefreshAt: 1000,
+                lastRefreshCostMs: 9000,
+                now: 1000
+            };
+            expect(nextRefreshDelayMs(huge)).toBe(REFRESH_MAX_INTERVAL_MS);
+            const overdue = {
+                lastRefreshAt: 0,
+                lastRefreshCostMs: 50,
+                now: 5000
+            };
+            expect(nextRefreshDelayMs(overdue)).toBe(0);
+        });
+    });
+
+    describe('large trees', () => {
+        function setupTree() {
+            jest.useFakeTimers();
+            const { ReactFiberTag } = jest.requireActual(
+                '../src/index.js'
+            ) as typeof import('../src/index.js');
+            const target = createMockUserAppWindow();
+            const hook = createMockReactHook();
+            target.__REACT_DEVTOOLS_GLOBAL_HOOK__ = hook;
+            const root = [...hook.getFiberRoots(1)][0] as unknown as {
+                current: { child: Record<string, unknown> };
+            };
+            const app = root.current.child;
+            function Child() {}
+            function GrandChild() {}
+            const child = createMockFiber({
+                returnFiber: app,
+                tag: ReactFiberTag.FunctionComponent,
+                type: Child
+            });
+            const grand = createMockFiber({
+                returnFiber: child,
+                tag: ReactFiberTag.FunctionComponent,
+                type: GrandChild
+            });
+            app.child = child;
+            child.child = grand;
+            const { createRpcServer } = jest.requireMock('@devtools/kit') as {
+                createRpcServer: jest.Mock;
+            };
+            const result = createPageBackend(
+                target,
+                createExtensionServerChannel()
+            );
+            const functions = createRpcServer.mock.calls.at(-1)![0];
+            const initial = functions.handshake({ clientId: 'panel' });
+            const published = createRpcServer.mock.results.at(-1)!.value
+                .broadcast.notifySessionUpdated as jest.Mock;
+            jest.advanceTimersByTime(REFRESH_MIN_INTERVAL_MS + 20);
+            const state = () => functions.getSessionSnapshot(initial).state;
+
+            return { app, child, grand, hook, published, result, root, state };
+        }
+
+        it('sends each component once, with its children as references', () => {
+            const { result, state } = setupTree();
+            const components = state().components as Array<{
+                children?: Array<Record<string, unknown>>;
+                displayName: string;
+            }>;
+
+            expect(components.map((node) => node.displayName)).toEqual([
+                'App',
+                'Child',
+                'GrandChild'
+            ]);
+            expect(components[0]!.children).toEqual([
+                expect.objectContaining({ displayName: 'Child' })
+            ]);
+            for (const node of components)
+                for (const reference of node.children ?? [])
+                    expect(reference).not.toHaveProperty('children');
+            result.dispose?.();
+        });
+
+        it('does not resend an unchanged tree, but tells the panel to drop cached values', () => {
+            const { hook, published, result, root, state } = setupTree();
+            const before = state();
+            published.mockClear();
+
+            hook.emit('commit-fiber-root', { rendererID: 1, root });
+            jest.advanceTimersByTime(REFRESH_MIN_INTERVAL_MS + 20);
+
+            const patches = published.mock.calls.map(
+                ([update]) => update.patch
+            );
+            expect(patches.length).toBeGreaterThan(0);
+            for (const patch of patches)
+                expect(patch).not.toHaveProperty('components');
+            expect(
+                patches.some(
+                    (patch) =>
+                        patch.componentsRevision ===
+                        before.componentsRevision + 1
+                )
+            ).toBe(true);
+            expect(state().components).toEqual(before.components);
+            result.dispose?.();
+        });
+
+        it('resends the tree when it changes', () => {
+            const { child, hook, published, result, root, state } = setupTree();
+            published.mockClear();
+            (child as { child: unknown }).child = null;
+
+            hook.emit('commit-fiber-root', { rendererID: 1, root });
+            jest.advanceTimersByTime(REFRESH_MIN_INTERVAL_MS + 20);
+
+            expect(
+                published.mock.calls.some(
+                    ([update]) => 'components' in update.patch
+                )
+            ).toBe(true);
+            expect(
+                state().components.map(
+                    (node: { displayName: string }) => node.displayName
+                )
+            ).toEqual(['App', 'Child']);
+            result.dispose?.();
+        });
+
+        it('answers value requests for a known component without forcing the throttled refresh', () => {
+            const { app, child, hook, root, state } = setupTree();
+            const { createRpcServer } = jest.requireMock('@devtools/kit') as {
+                createRpcServer: jest.Mock;
+            };
+            const functions = createRpcServer.mock.calls.at(-1)![0];
+            const id = state().components[0].id as string;
+            const { ReactFiberTag } = jest.requireActual(
+                '../src/index.js'
+            ) as typeof import('../src/index.js');
+            function Added() {}
+
+            hook.emit('commit-fiber-root', { rendererID: 1, root });
+            jest.advanceTimersByTime(1);
+            (app as { memoizedProps: unknown }).memoizedProps = {
+                title: 'Now'
+            };
+            (child as { child: unknown }).child = createMockFiber({
+                returnFiber: child,
+                tag: ReactFiberTag.FunctionComponent,
+                type: Added
+            });
+            hook.emit('commit-fiber-root', { rendererID: 1, root });
+
+            const response = functions.getComponentState({
+                componentId: id,
+                rootId: 'react-root:1'
+            });
+
+            expect(response.sections[0].fields).toEqual(
+                expect.arrayContaining([
+                    expect.objectContaining({ name: 'title', value: 'Now' })
+                ])
+            );
+            const names = () =>
+                state().components.map(
+                    (node: { displayName: string }) => node.displayName
+                );
+            // The new component is not in the tree yet: no early refresh ran.
+            expect(names()).not.toContain('Added');
+            jest.advanceTimersByTime(REFRESH_MAX_INTERVAL_MS + 1);
+            expect(names()).toContain('Added');
+        });
+
+        it('falls back to a refresh when it cannot place the component', () => {
+            const { child, hook, root, state } = setupTree();
+            const { createRpcServer } = jest.requireMock('@devtools/kit') as {
+                createRpcServer: jest.Mock;
+            };
+            const functions = createRpcServer.mock.calls.at(-1)![0];
+            const { ReactFiberTag } = jest.requireActual(
+                '../src/index.js'
+            ) as typeof import('../src/index.js');
+            function Added() {}
+            hook.emit('commit-fiber-root', { rendererID: 1, root });
+            jest.advanceTimersByTime(1);
+            (child as { child: unknown }).child = createMockFiber({
+                returnFiber: child,
+                tag: ReactFiberTag.FunctionComponent,
+                type: Added
+            });
+            hook.emit('commit-fiber-root', { rendererID: 1, root });
+
+            expect(
+                functions.getComponentState({
+                    componentId: 'unknown',
+                    rootId: 'react-root:1'
+                })
+            ).toBeUndefined();
+            expect(
+                state().components.map(
+                    (node: { displayName: string }) => node.displayName
+                )
+            ).toContain('Added');
+        });
+
+        it('walks the tree once for a burst of commits', () => {
+            const { child, hook, result, root, state } = setupTree();
+            (child as { child: unknown }).child = null;
+
+            hook.emit('commit-fiber-root', { rendererID: 1, root });
+            jest.advanceTimersByTime(1);
+            expect(state().components).toHaveLength(2);
+
+            const { ReactFiberTag } = jest.requireActual(
+                '../src/index.js'
+            ) as typeof import('../src/index.js');
+            function Late() {}
+            (child as { child: unknown }).child = createMockFiber({
+                returnFiber: child,
+                tag: ReactFiberTag.FunctionComponent,
+                type: Late
+            });
+            hook.emit('commit-fiber-root', { rendererID: 1, root });
+            jest.advanceTimersByTime(REFRESH_MIN_INTERVAL_MS / 2);
+            expect(state().components).toHaveLength(2);
+            jest.advanceTimersByTime(REFRESH_MIN_INTERVAL_MS);
+            expect(state().components).toHaveLength(3);
+            result.dispose?.();
+        });
+    });
+
+    describe('timeline recording', () => {
+        async function setup() {
+            jest.useFakeTimers();
+            const target = createMockUserAppWindow();
+            const hook = createMockReactHook();
+            target.__REACT_DEVTOOLS_GLOBAL_HOOK__ = hook;
+            const { createRpcServer } = jest.requireMock('@devtools/kit') as {
+                createRpcServer: jest.Mock;
+            };
+            const result = createPageBackend(
+                target,
+                createExtensionServerChannel()
+            );
+            const functions = createRpcServer.mock.calls.at(-1)![0];
+            const initial = functions.handshake({ clientId: 'panel' });
+            const root = [
+                ...hook.getFiberRoots(1)
+            ][0] as import('../src/index.js').ReactFiberRoot;
+            const state = () => functions.getSessionSnapshot(initial).state;
+
+            return { functions, hook, initial, result, root, state };
+        }
+
+        it('records one event per commit, attributed to its root, and not the post-commit callback', async () => {
+            const { hook, result, root, state } = await setup();
+
+            hook.emit('commit-fiber-root', { rendererID: 1, root });
+            hook.emit('post-commit-fiber-root', { rendererID: 1, root });
+            hook.emit('commit-fiber-root', { rendererID: 1, root });
+            hook.emit('post-commit-fiber-root', { rendererID: 1, root });
+            jest.advanceTimersByTime(100);
+
+            const events = state().timelineEvents;
+            expect(events).toHaveLength(2);
+            expect(events[0]).toMatchObject({
+                layerId: 'react-commits',
+                subtitle: 'react-root:1',
+                title: 'Commit'
+            });
+            expect(events[0].data).toMatchObject({
+                rendererId: 1,
+                rootId: 'react-root:1'
+            });
+            expect(state().timelineLayers).toContainEqual(
+                expect.objectContaining({ id: 'react-commits' })
+            );
+            result.dispose?.();
+        });
+
+        it('reports a render duration only when React measured one', async () => {
+            const { hook, result, root, state } = await setup();
+
+            hook.emit('commit-fiber-root', { rendererID: 1, root });
+            (root.current as { actualDuration?: number }).actualDuration = 0;
+            hook.emit('commit-fiber-root', { rendererID: 1, root });
+            (root.current as { actualDuration?: number }).actualDuration =
+                1.2345;
+            hook.emit('commit-fiber-root', { rendererID: 1, root });
+            jest.advanceTimersByTime(100);
+
+            const data = state().timelineEvents.map(
+                (event: { data: Record<string, unknown> }) => event.data
+            );
+            expect(data[0]).not.toHaveProperty('renderDurationMs');
+            expect(data[1]).not.toHaveProperty('renderDurationMs');
+            expect(data[2].renderDurationMs).toBe(1.23);
+            result.dispose?.();
+        });
+
+        it('pauses, resumes and clears through the panel API, and refuses bad input', async () => {
+            const { functions, hook, result, root, state } = await setup();
+
+            hook.emit('commit-fiber-root', { rendererID: 1, root });
+            expect(await functions.setTimelineRecording(false)).toEqual({
+                ok: true
+            });
+            hook.emit('commit-fiber-root', { rendererID: 1, root });
+            jest.advanceTimersByTime(100);
+            expect(state().timelineRecording).toBe(false);
+            expect(state().timelineEvents).toHaveLength(1);
+
+            await functions.setTimelineRecording(true);
+            hook.emit('commit-fiber-root', { rendererID: 1, root });
+            jest.advanceTimersByTime(100);
+            expect(state().timelineEvents).toHaveLength(2);
+
+            expect(await functions.clearTimeline()).toEqual({ ok: true });
+            expect(state().timelineEvents).toEqual([]);
+            expect(await functions.setTimelineRecording('yes')).toMatchObject({
+                ok: false
+            });
+            result.dispose?.();
+        });
+    });
+
     it('keeps a root when a child unmounts and removes it only for an actual root unmount', async () => {
         jest.useFakeTimers();
         const target = createMockUserAppWindow();

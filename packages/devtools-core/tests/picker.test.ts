@@ -188,3 +188,52 @@ it('resolves a bailed-out host return path through a reciprocal owner alternate'
     expect(match?.fiber).toBe(card);
     expect(record.instanceMap.get(match!.target.componentId!)).toBe(card);
 });
+
+it('labels the page highlight with the component and gives focus back on Escape', () => {
+    const { element, picker } = fixture();
+    const input = document.createElement('input');
+    document.body.append(input);
+    input.focus();
+    picker.start();
+    expect(
+        (document.querySelector('[data-react-devtools-picker]') as HTMLElement)
+            .style.border
+    ).toContain('88, 196, 220');
+    element.firstChild!.dispatchEvent(
+        new MouseEvent('pointermove', { bubbles: true })
+    );
+    const overlay = document.querySelector(
+        '[data-react-devtools-highlighter]'
+    ) as HTMLElement;
+
+    expect(overlay.textContent).toMatch(/^<PickedCard> \d+ × \d+$/);
+    expect(overlay.style.border).toContain('88, 196, 220');
+
+    (document.activeElement as HTMLElement | null)?.blur();
+    document.dispatchEvent(
+        new KeyboardEvent('keydown', {
+            bubbles: true,
+            cancelable: true,
+            key: 'Escape'
+        })
+    );
+    expect(document.activeElement).toBe(input);
+    expect(document.querySelector('[data-react-devtools-picker]')).toBeNull();
+    expect(
+        document.querySelector('[data-react-devtools-highlighter]')
+    ).toBeNull();
+    input.remove();
+});
+
+it('does not focus an element that left the page while picking', () => {
+    const { picker } = fixture();
+    const input = document.createElement('input');
+    document.body.append(input);
+    input.focus();
+    const focus = jest.spyOn(input, 'focus');
+    picker.start();
+    input.remove();
+    picker.stop();
+
+    expect(focus).not.toHaveBeenCalled();
+});

@@ -1,0 +1,42 @@
+[
+    {
+        "differingPixelShare": 0.0129,
+        "id": "overview",
+        "status": "compared"
+    },
+    {
+        "differingPixelShare": 0.0493,
+        "id": "components",
+        "status": "compared"
+    },
+    {
+        "differingPixelShare": 0.0131,
+        "id": "routes",
+        "status": "compared"
+    },
+    {
+        "differingPixelShare": 0.0042,
+        "id": "timeline",
+        "status": "compared"
+    },
+    {
+        "differingPixelShare": 0.0093,
+        "id": "assets",
+        "status": "compared"
+    },
+    {
+        "differingPixelShare": 0.0223,
+        "id": "graph",
+        "status": "compared"
+    },
+    {
+        "differingPixelShare": 0.0188,
+        "id": "stores",
+        "status": "compared"
+    },
+    {
+        "differingPixelShare": 0.0248,
+        "id": "settings",
+        "status": "compared"
+    }
+]

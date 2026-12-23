@@ -1,10 +1,12 @@
 import { connectViteClientContext } from '@devtools/kit';
 import { initializeStandaloneDelivery } from '../src/delivery';
-import { setClientRouteEnvironment } from '../src/routing';
+import { setClientRouteEnvironment } from '../src/environment';
 import { setClientRuntimeState } from '../src/runtime';
 
 jest.mock('@devtools/kit', () => ({ connectViteClientContext: jest.fn() }));
-jest.mock('../src/routing', () => ({ setClientRouteEnvironment: jest.fn() }));
+jest.mock('../src/environment', () => ({
+    setClientRouteEnvironment: jest.fn()
+}));
 jest.mock('../src/runtime', () => ({ setClientRuntimeState: jest.fn() }));
 
 describe('standalone delivery bootstrap', () => {

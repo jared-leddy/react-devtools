@@ -2,7 +2,7 @@
     "name": "@devtools/playground",
     "version": "0.0.10",
     "private": true,
-    "license": "UNLICENSED",
+    "license": "MIT",
     "description": "Live demo playground for React DevTools development across the Pages Router and the App Router.",
     "type": "module",
     "scripts": {

@@ -2,6 +2,12 @@
 
 All 38 owner-approved recovery items are tracked below. Source: [DEVTOOLS_RECOVERY_PLAN.md](DEVTOOLS_RECOVERY_PLAN.md). Issue bodies contain implementation checklists, acceptance criteria, failure cases, delivery requirements and cross-linked dependencies. Milestones indicate completion gates, not a reason to defer testing.
 
+> **Status (2026-12-21):** R16-R23 and R25 are now tracked per Vue source file in
+> [docs/port/MANIFEST.md](docs/port/MANIFEST.md) rather than by their original
+> issue specs; the work is committed on `port/p0-manifest-and-parity-harness` and
+> not yet pushed. See the [parity findings](docs/port/p5-parity/FINDINGS.md). The
+> issue states below are unchanged until each item has evidence.
+
 Start with **[R01: Capture the actual installed extension failure](https://github.com/jared-leddy/react-devtools/issues/246)**. Begin R28 fixture planning alongside the design/backend decision; show the first real Components slice before polishing every page.
 
 ## Recovery M0: Verified Target

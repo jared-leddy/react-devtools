@@ -267,7 +267,17 @@ export interface AssetInfo {
     id: string;
     importer?: string;
     path: string;
+    /** Pixel size and format of an image asset, when the dev server read it. */
+    image?: {
+        height?: number;
+        type: 'gif' | 'jpeg' | 'png' | 'svg' | 'unknown' | 'webp';
+        width?: number;
+    };
+    /** Last modification time, in milliseconds since the epoch. */
+    mtime?: number;
     publicPath?: string;
+    /** File size in bytes. */
+    size?: number;
     type: 'font' | 'image' | 'media' | 'other' | 'style';
 }
 
@@ -297,7 +307,15 @@ export interface DevToolsCoreState {
     graph: ModuleGraphNode[];
     highlightedComponentId: null | string;
     inspectMode: InspectModeState;
+    inspectorRevision: number;
+    /**
+     * Counts refreshes that found the same component tree. The panel drops its
+     * cached component values when this changes, without the tree being resent.
+     */
+    componentsRevision: number;
     performance: PerformanceModeState;
+    /** Absolute project directory reported by the dev server, when there is one. */
+    projectRoot: null | string;
     renderers: RendererRecord[];
     rootEvents: FiberRootEventRecord[];
     roots: RootRecord[];
@@ -305,8 +323,12 @@ export interface DevToolsCoreState {
     selectedComponentId: null | string;
     selectedRootId: null | string;
     settings: SettingsRecord;
+    /** Events discarded to keep the timeline within its retention limit. */
+    timelineDropped: number;
     timelineEvents: TimelineEventRecord[];
     timelineLayers: TimelineLayerRecord[];
+    /** While false, new timeline events are not kept. */
+    timelineRecording: boolean;
     transportStatus: TransportStatus;
 }
 
@@ -353,6 +375,7 @@ export interface DevToolsSessionCapabilities {
     highlight: boolean;
     inspect: boolean;
     edit: boolean;
+    execute: boolean;
     stores: boolean;
 }
 
@@ -422,6 +445,25 @@ export interface CustomInspectorStateResponse {
     inspectorId: string;
     nodeId: string;
     state: InspectorState;
+}
+
+export interface CustomInspectorEditRequest {
+    inspectorId: string;
+    nodeId: string;
+    path: Array<number | string>;
+    state: { newKey?: string | null; remove?: boolean; value?: unknown };
+    type?: string;
+}
+
+export type CustomInspectorEditResponse =
+    | { error: string; ok: false }
+    | { inspectorId: string; nodeId: string; ok: true };
+
+export type PageActionResponse = { error: string; ok: false } | { ok: true };
+
+export interface NavigateAppRequest {
+    replace?: boolean;
+    to: string;
 }
 
 export interface AssetsRequest {

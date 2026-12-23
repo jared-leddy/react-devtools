@@ -1,24 +1,29 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-    useEffect,
-    useCallback,
-    useMemo,
-    useRef,
-    useState,
-    type PointerEvent as ReactPointerEvent
-} from 'react';
+    createDevToolsSessionRelay,
+    type DevToolsSession
+} from '@devtools/core/browser';
+import { createPageBackend } from '@devtools/core/page-backend';
+import {
+    createBroadcastChannelServerChannel,
+    createIframeServerChannel
+} from '@devtools/kit';
+import { FrameBox } from './components/FrameBox';
+import { useColorMode } from './composables/colorMode';
+import { usePanelVisible } from './composables/panel';
+import { usePosition } from './composables/position';
+import {
+    getFrameState as getFrameStateShape,
+    updateFrameState,
+    useFrameState
+} from './composables/state';
 import {
     DEFAULT_CLIENT_URL,
     createLazyIframeController,
     type IframeTransport
 } from './iframeTransport';
+import { checkIsSafari } from './utils';
 import './style.css';
-import {
-    createDevToolsSessionRelay,
-    type DevToolsSession
-} from '@devtools/core/browser';
-import { createIframeServerChannel } from '@devtools/kit';
-import { createPageBackend } from '@devtools/core/page-backend';
-import { createBroadcastChannelServerChannel } from '@devtools/kit';
 
 interface OverlayPageActions {
     dispose?: () => void;
@@ -29,36 +34,10 @@ interface OverlayPageActions {
 const SOURCE_METADATA_ATTRIBUTE = 'data-react-devtools-source';
 const COMPONENT_ID_ATTRIBUTE = 'data-react-devtools-component-id';
 const ROOT_ID_ATTRIBUTE = 'data-react-devtools-root-id';
-const OVERLAY_STORAGE_KEY = 'react-devtools.overlay.preferences';
-const BASE_FRAME_BOUNDS: OverlayFrameBounds = {
-    height: 620,
-    left: 20,
-    top: 20,
-    width: 440
-};
-const MIN_FRAME_HEIGHT = 280;
-const MIN_FRAME_WIDTH = 320;
 
-export type OverlayDockSide = 'bottom' | 'floating' | 'right';
-
-export interface OverlayFrameBounds {
-    height: number;
-    left: number;
-    top: number;
-    width: number;
-}
-
-export interface OverlayPreferences {
-    bounds: OverlayFrameBounds;
-    closeOnOutsideClick: boolean;
-    dock: OverlayDockSide;
-    keepMounted: boolean;
-    minimizeDelay: number;
-    minimized: boolean;
-    open: boolean;
-    openRoute: string;
-    reduceMotion: boolean;
-}
+/** Message the client posts to its parent when its settings change. */
+export const CLIENT_STATE_MESSAGE = 'react-devtools:client-state';
+export const TOGGLE_PANEL_MESSAGE = 'react-devtools:toggle-panel';
 
 export interface InspectOverlayTarget {
     componentId?: string;
@@ -80,56 +59,54 @@ export interface InspectOverlayTarget {
 export interface DevtoolsOverlayProps {
     session?: DevToolsSession;
     clientUrl?: string;
-    closeOnOutsideClick?: boolean;
-    defaultBounds?: Partial<OverlayFrameBounds>;
-    defaultDock?: OverlayDockSide;
-    defaultOpen?: boolean;
     defaultInspecting?: boolean;
+    defaultOpen?: boolean;
     keepMounted?: boolean;
-    minimizeDelay?: number;
     onConnect?: (transport: IframeTransport) => void | Promise<void>;
     onInspectTarget?: (target: InspectOverlayTarget) => void | Promise<void>;
     onToggle?: (open: boolean) => void;
-    reduceMotion?: boolean;
     resolveInspectTarget?: (
         element: Element
     ) => InspectOverlayTarget | null | undefined;
     separateWindowUrl?: string;
-    storageKey?: string;
     toggleShortcut?: string;
 }
 
+/**
+ * Port of overlay App.vue: the floating panel (logo button, inspector button)
+ * and the FrameBox that hosts the client iframe. The page backend, session
+ * relay and element picker are React-specific and stay as they were.
+ */
 export function DevtoolsOverlay({
     clientUrl = DEFAULT_CLIENT_URL,
-    closeOnOutsideClick = false,
-    defaultBounds,
-    defaultDock = 'floating',
-    defaultOpen = false,
     defaultInspecting = false,
+    defaultOpen = false,
     keepMounted = false,
-    minimizeDelay = 0,
     onConnect,
     onInspectTarget,
     onToggle,
-    reduceMotion = false,
     resolveInspectTarget = resolveDefaultInspectTarget,
     separateWindowUrl,
     session,
-    storageKey = OVERLAY_STORAGE_KEY,
     toggleShortcut = 'alt+shift+d'
 }: DevtoolsOverlayProps) {
-    const [preferences, setPreferences] = useState<OverlayPreferences>(() =>
-        getInitialOverlayPreferences(storageKey, {
-            bounds: { ...getDefaultFrameBounds(), ...defaultBounds },
-            closeOnOutsideClick,
-            dock: defaultDock,
-            keepMounted,
-            minimizeDelay,
-            minimized: false,
-            open: defaultOpen,
-            openRoute: getClientRoute(clientUrl),
-            reduceMotion
-        })
+    const { state } = useFrameState();
+    const anchorRef = useRef<HTMLDivElement>(null);
+    const panelRef = useRef<HTMLDivElement>(null);
+    const frameHostRef = useRef<HTMLDivElement>(null);
+    const colorMode = useColorMode();
+    const {
+        anchorStyle,
+        bringUp,
+        iframeStyle,
+        isDragging,
+        isHidden,
+        isVertical,
+        onPointerDown,
+        panelStyle
+    } = usePosition(panelRef);
+    const { panelVisible, togglePanelVisible } = usePanelVisible((event) =>
+        matchesShortcut(event, toggleShortcut)
     );
     const [inspecting, setInspecting] = useState(defaultInspecting);
     const pendingInspect = useRef(defaultInspecting);
@@ -140,6 +117,16 @@ export function DevtoolsOverlay({
     const [channelName] = useState(
         () => `react-devtools:${globalThis.crypto.randomUUID()}`
     );
+    const [hoverTarget, setHoverTarget] = useState<InspectOverlayTarget | null>(
+        null
+    );
+    const sessionRelayRef = useRef<OverlayPageActions | undefined>(undefined);
+    const previousPanelVisible = useRef(false);
+
+    useEffect(() => {
+        if (defaultOpen && !getOpen()) updateFrameState({ open: true });
+    }, [defaultOpen]);
+
     useEffect(() => {
         const channel = createBroadcastChannelServerChannel({ channelName });
         const server = session
@@ -147,13 +134,7 @@ export function DevtoolsOverlay({
             : createPageBackend(window, channel);
         return () => server.dispose?.();
     }, [channelName, session]);
-    const [hoverTarget, setHoverTarget] = useState<InspectOverlayTarget | null>(
-        null
-    );
-    const frameHostRef = useRef<HTMLDivElement>(null);
-    const mountedIframeRef = useRef(false);
-    const minimizeTimerRef = useRef<number | undefined>(undefined);
-    const sessionRelayRef = useRef<OverlayPageActions | undefined>(undefined);
+
     const requestNativeInspectMode = useCallback((enabled: boolean) => {
         pendingInspect.current = enabled;
         setInspecting(enabled);
@@ -221,103 +202,103 @@ export function DevtoolsOverlay({
         },
         [iframeController]
     );
-    const open = preferences.open;
-    const minimized = preferences.minimized;
-    const shouldMountIframe =
-        preferences.keepMounted || preferences.open || defaultOpen;
+    const client = useMemo(
+        () => ({ getIFrame: () => iframeController.setVisible(true) }),
+        [iframeController]
+    );
 
-    function updatePreferences(
-        updater: (current: OverlayPreferences) => OverlayPreferences
-    ) {
-        setPreferences((currentPreferences) => {
-            const nextPreferences = clampOverlayPreferences(
-                updater(currentPreferences)
-            );
-
-            writeOverlayPreferences(storageKey, nextPreferences);
-            return nextPreferences;
-        });
-    }
-
-    function togglePanel() {
-        if (preferences.open && nativePicker) requestNativeInspectMode(false);
-        updatePreferences((currentPreferences) => {
-            const nextOpen = !currentPreferences.open;
-            onToggle?.(nextOpen);
-            return {
-                ...currentPreferences,
-                minimized: nextOpen ? false : currentPreferences.minimized,
-                open: nextOpen
+    /** Port of the `update-client-state` RPC: settings changed inside the client. */
+    useEffect(() => {
+        function onMessage(event: MessageEvent) {
+            const iframe = frameHostRef.current?.querySelector('iframe');
+            if (!iframe || event.source !== iframe.contentWindow) return;
+            const data = event.data as
+                | {
+                      state?: {
+                          interactionCloseOnOutsideClick?: boolean;
+                          minimizePanelInteractive?: number;
+                          reduceMotion?: boolean;
+                          showPanel?: boolean;
+                      };
+                      type?: string;
+                      visible?: unknown;
+                  }
+                | undefined;
+            if (data?.type === TOGGLE_PANEL_MESSAGE) {
+                const { visible } = data;
+                if (visible === undefined || typeof visible === 'boolean')
+                    updateFrameState({ open: visible ?? !getOpen() });
+                return;
+            }
+            if (data?.type !== CLIENT_STATE_MESSAGE || !data.state) return;
+            const patch = {
+                closeOnOutsideClick: data.state.interactionCloseOnOutsideClick,
+                minimizePanelInactive: data.state.minimizePanelInteractive,
+                preferShowFloatingPanel: data.state.showPanel,
+                reduceMotion: data.state.reduceMotion
             };
-        });
-    }
+            updateFrameState(
+                Object.fromEntries(
+                    Object.entries(patch).filter(
+                        ([, value]) => value !== undefined
+                    )
+                )
+            );
+        }
+        window.addEventListener('message', onMessage);
+        return () => window.removeEventListener('message', onMessage);
+    }, []);
 
-    function toggleInspectMode() {
+    /** Hide the panel while the picker is active, restore it afterwards (Vue's onEnabled/onDisabled). */
+    const wasInspecting = useRef(false);
+    useEffect(() => {
+        if (inspecting && !wasInspecting.current) {
+            previousPanelVisible.current = getOpen();
+            updateFrameState({ open: false });
+        } else if (!inspecting && wasInspecting.current) {
+            updateFrameState({ open: previousPanelVisible.current });
+        }
+        wasInspecting.current = inspecting;
+    }, [inspecting]);
+
+    const onToggleRef = useRef(onToggle);
+    onToggleRef.current = onToggle;
+    const lastOpen = useRef(state.open);
+    useEffect(() => {
+        if (lastOpen.current === state.open) return;
+        lastOpen.current = state.open;
+        onToggleRef.current?.(state.open);
+    }, [state.open]);
+
+    function toggleInspector() {
         if (!nativePicker) {
             setInspecting((current) => !current);
             return;
         }
         requestNativeInspectMode(!pendingInspect.current);
-        updatePreferences((current) => ({
-            ...current,
-            open: true,
-            minimized: false
-        }));
     }
 
-    function closePanel() {
-        if (nativePicker) requestNativeInspectMode(false);
-        updatePreferences((currentPreferences) => ({
-            ...currentPreferences,
-            open: false
-        }));
-        onToggle?.(false);
-    }
-
-    function minimizePanel() {
-        if (nativePicker) requestNativeInspectMode(false);
-        if (preferences.minimizeDelay > 0) {
-            window.clearTimeout(minimizeTimerRef.current);
-            minimizeTimerRef.current = window.setTimeout(() => {
-                updatePreferences((currentPreferences) => ({
-                    ...currentPreferences,
-                    minimized: true
-                }));
-            }, preferences.minimizeDelay);
+    function togglePanel() {
+        if (inspecting) {
+            if (nativePicker) requestNativeInspectMode(false);
+            else setInspecting(false);
             return;
         }
-
-        updatePreferences((currentPreferences) => ({
-            ...currentPreferences,
-            minimized: true
-        }));
+        togglePanelVisible();
     }
 
-    function restorePanel() {
-        window.clearTimeout(minimizeTimerRef.current);
-        updatePreferences((currentPreferences) => ({
-            ...currentPreferences,
-            minimized: false,
-            open: true
-        }));
-    }
-
-    function dockPanel(dock: OverlayDockSide) {
-        updatePreferences((currentPreferences) => ({
-            ...currentPreferences,
-            dock,
-            minimized: false,
-            open: true
-        }));
-    }
-
-    function setBounds(bounds: OverlayFrameBounds) {
-        updatePreferences((currentPreferences) => ({
-            ...currentPreferences,
-            bounds,
-            dock: 'floating'
-        }));
-    }
+    useEffect(() => {
+        function onKeyUp(event: KeyboardEvent) {
+            if (
+                event.key?.toLowerCase() !== 'escape' ||
+                !pendingInspect.current
+            )
+                return;
+            if (nativePicker) requestNativeInspectMode(false);
+        }
+        window.addEventListener('keyup', onKeyUp);
+        return () => window.removeEventListener('keyup', onKeyUp);
+    }, [nativePicker, requestNativeInspectMode]);
 
     useEffect(() => {
         if (
@@ -335,7 +316,7 @@ export function DevtoolsOverlay({
                 return null;
             }
 
-            if (target.closest('.react-devtools-overlay')) {
+            if (target.closest('[data-react-devtools-overlay]')) {
                 return null;
             }
 
@@ -405,78 +386,6 @@ export function DevtoolsOverlay({
         resolveInspectTarget
     ]);
 
-    useEffect(() => {
-        if (!frameHostRef.current) {
-            return;
-        }
-
-        if (!shouldMountIframe && !mountedIframeRef.current) {
-            return;
-        }
-
-        const iframe = iframeController.setVisible(open && !minimized);
-        mountedIframeRef.current = true;
-
-        if (!frameHostRef.current.contains(iframe)) {
-            frameHostRef.current.appendChild(iframe);
-        }
-    }, [iframeController, minimized, open, shouldMountIframe]);
-
-    useEffect(() => {
-        function handleShortcut(event: KeyboardEvent) {
-            if (!matchesShortcut(event, toggleShortcut)) {
-                return;
-            }
-
-            event.preventDefault();
-            togglePanel();
-        }
-
-        window.addEventListener('keydown', handleShortcut);
-
-        return () => {
-            window.removeEventListener('keydown', handleShortcut);
-        };
-    });
-
-    useEffect(() => {
-        if (
-            !open ||
-            minimized ||
-            inspecting ||
-            !preferences.closeOnOutsideClick
-        ) {
-            return undefined;
-        }
-
-        function handlePointerDown(event: PointerEvent) {
-            const target = event.target;
-
-            if (
-                target instanceof Element &&
-                target.closest('.react-devtools-overlay')
-            ) {
-                return;
-            }
-
-            closePanel();
-        }
-
-        window.addEventListener('pointerdown', handlePointerDown, true);
-
-        return () => {
-            window.removeEventListener('pointerdown', handlePointerDown, true);
-        };
-    }, [inspecting, minimized, open, preferences.closeOnOutsideClick]);
-
-    useEffect(
-        () => () => {
-            window.clearTimeout(minimizeTimerRef.current);
-        },
-        []
-    );
-
-    const panelStyle = getPanelStyle(preferences);
     const standaloneUrl = new URL(
         separateWindowUrl ?? clientUrl,
         window.location.href
@@ -484,18 +393,28 @@ export function DevtoolsOverlay({
     standaloneUrl.searchParams.set('__devtools_session', 'broadcast-channel');
     standaloneUrl.searchParams.set('__devtools_channel', channelName);
     const separateWindowHref = standaloneUrl.href;
+    const shown = state.preferShowFloatingPanel ? true : panelVisible;
+    const cssVars = {
+        '--react-devtools-widget-bg':
+            colorMode === 'dark' ? '#121212' : '#ffffff',
+        '--react-devtools-widget-border':
+            colorMode === 'dark' ? '#3336' : '#efefef',
+        '--react-devtools-widget-fg': colorMode === 'dark' ? '#F5F5F5' : '#111',
+        '--react-devtools-widget-shadow':
+            colorMode === 'dark' ? 'rgba(0,0,0,0.3)' : 'rgba(128,128,128,0.1)'
+    } as React.CSSProperties;
+    const classes = [
+        'react-devtools__anchor',
+        isVertical && 'react-devtools__anchor--vertical',
+        isHidden && 'react-devtools__anchor--hide',
+        state.reduceMotion && 'reduce-motion',
+        colorMode === 'dark' && 'dark'
+    ]
+        .filter(Boolean)
+        .join(' ');
 
     return (
-        <div
-            className="react-devtools-overlay"
-            data-react-devtools-overlay="true"
-            data-dock={preferences.dock}
-            data-inspecting={inspecting}
-            data-minimized={minimized}
-            data-open={open}
-            data-reduce-motion={preferences.reduceMotion}
-            data-testid="react-devtools-overlay"
-        >
+        <>
             {hoverTarget ? (
                 <div
                     aria-hidden="true"
@@ -509,140 +428,147 @@ export function DevtoolsOverlay({
                     }}
                 />
             ) : null}
-            {pickerError ? <p role="alert">{pickerError}</p> : null}
-            <button
-                aria-label="Toggle inspect mode"
-                aria-pressed={inspecting}
-                className="react-devtools-overlay__inspect-toggle"
-                onClick={toggleInspectMode}
-                title="Inspect React component"
-                type="button"
-            >
-                <span aria-hidden="true">I</span>
-            </button>
-            <button
-                aria-pressed={open}
-                aria-label="Toggle React DevTools panel"
-                className="react-devtools-overlay__toggle"
-                onClick={togglePanel}
-                title="Toggle React DevTools"
-                type="button"
-            >
-                <span
-                    aria-hidden="true"
-                    className="react-devtools-overlay__mark"
-                >
-                    R
-                </span>
-            </button>
+            {pickerError ? (
+                <p className="react-devtools-overlay__error" role="alert">
+                    {pickerError}
+                </p>
+            ) : null}
             <div
-                aria-hidden={!open}
-                className="react-devtools-overlay__frame"
-                data-testid="react-devtools-frame"
-                ref={frameHostRef}
-                style={panelStyle}
-            />
-            {open ? (
-                <section
-                    aria-label="React DevTools panel controls"
-                    className="react-devtools-overlay__panel"
-                    data-minimized={minimized}
+                className={classes}
+                data-open={state.open}
+                data-react-devtools-overlay="true"
+                data-testid="react-devtools-overlay"
+                onMouseMove={bringUp}
+                ref={anchorRef}
+                style={{
+                    ...anchorStyle,
+                    ...cssVars,
+                    display: shown ? undefined : 'none'
+                }}
+            >
+                {!checkIsSafari() ? (
+                    <div
+                        className="react-devtools__anchor--glowing"
+                        style={isDragging ? { opacity: 0.6 } : undefined}
+                    />
+                ) : null}
+                <div
+                    className="react-devtools__panel"
+                    onPointerDown={onPointerDown}
+                    ref={panelRef}
                     style={panelStyle}
                 >
                     <div
-                        className="react-devtools-overlay__toolbar"
-                        onPointerDown={(event) => {
-                            startPanelDrag(event, preferences, setBounds);
-                        }}
+                        aria-label="Toggle devtools panel"
+                        className="react-devtools__anchor-btn panel-entry-btn"
+                        onClick={togglePanel}
+                        role="button"
+                        style={
+                            state.open ? undefined : { filter: 'saturate(0)' }
+                        }
+                        title="Toggle React DevTools"
                     >
-                        <span className="react-devtools-overlay__title">
-                            React DevTools
-                        </span>
-                        <div className="react-devtools-overlay__toolbar-actions">
-                            <a
-                                aria-label="Open React DevTools in separate window"
-                                className="react-devtools-overlay__icon-link"
-                                href={separateWindowHref}
-                                rel="noreferrer"
-                                target="_blank"
-                                title="Open in separate window"
-                            >
-                                ↗
-                            </a>
-                            <button
-                                aria-label="Dock React DevTools to bottom"
-                                aria-pressed={preferences.dock === 'bottom'}
-                                onClick={() => {
-                                    dockPanel('bottom');
-                                }}
-                                title="Dock bottom"
-                                type="button"
-                            >
-                                ▬
-                            </button>
-                            <button
-                                aria-label="Dock React DevTools to right"
-                                aria-pressed={preferences.dock === 'right'}
-                                onClick={() => {
-                                    dockPanel('right');
-                                }}
-                                title="Dock right"
-                                type="button"
-                            >
-                                ▌
-                            </button>
-                            <button
-                                aria-label="Undock React DevTools panel"
-                                aria-pressed={preferences.dock === 'floating'}
-                                onClick={() => {
-                                    dockPanel('floating');
-                                }}
-                                title="Undock"
-                                type="button"
-                            >
-                                □
-                            </button>
-                            <button
-                                aria-label="Minimize React DevTools panel"
-                                onClick={minimizePanel}
-                                title="Minimize"
-                                type="button"
-                            >
-                                _
-                            </button>
-                            <button
-                                aria-label="Close React DevTools panel"
-                                onClick={closePanel}
-                                title="Close"
-                                type="button"
-                            >
-                                ×
-                            </button>
-                        </div>
-                    </div>
-                    {minimized ? (
-                        <button
-                            aria-label="Restore React DevTools panel"
-                            className="react-devtools-overlay__restore"
-                            onClick={restorePanel}
-                            type="button"
+                        <svg
+                            fill="none"
+                            viewBox="-11.5 -10.23174 23 20.46348"
+                            xmlns="http://www.w3.org/2000/svg"
                         >
-                            Restore
-                        </button>
-                    ) : (
-                        <div
-                            aria-label="Resize React DevTools panel"
-                            className="react-devtools-overlay__resize"
-                            onPointerDown={(event) => {
-                                startPanelResize(event, preferences, setBounds);
+                            <circle fill="#61dafb" r="2.05" />
+                            <g fill="none" stroke="#61dafb">
+                                <ellipse rx="11" ry="4.2" />
+                                <ellipse
+                                    rx="11"
+                                    ry="4.2"
+                                    transform="rotate(60)"
+                                />
+                                <ellipse
+                                    rx="11"
+                                    ry="4.2"
+                                    transform="rotate(120)"
+                                />
+                            </g>
+                        </svg>
+                    </div>
+                    <div className="react-devtools__panel-content react-devtools__panel-divider" />
+                    <div
+                        aria-label="Toggle component inspector"
+                        aria-pressed={inspecting}
+                        className={`react-devtools__anchor-btn react-devtools__panel-content react-devtools__inspector-button${inspecting ? ' active' : ''}`}
+                        onClick={toggleInspector}
+                        role="button"
+                        title="Toggle Component Inspector"
+                    >
+                        <svg
+                            style={{
+                                color: inspecting ? '#61dafb' : undefined,
+                                height: '1.1em',
+                                opacity: inspecting ? 1 : 0.5,
+                                width: '1.1em'
                             }}
-                            role="separator"
-                        />
-                    )}
-                </section>
-            ) : null}
-        </div>
+                            viewBox="0 0 24 24"
+                            xmlns="http://www.w3.org/2000/svg"
+                        >
+                            <g
+                                fill="none"
+                                stroke="currentColor"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                strokeWidth="2"
+                            >
+                                <circle
+                                    cx="12"
+                                    cy="12"
+                                    fill="currentColor"
+                                    r=".5"
+                                />
+                                <path d="M5 12a7 7 0 1 0 14 0a7 7 0 1 0-14 0m7-9v2m-9 7h2m7 7v2m7-9h2" />
+                            </g>
+                        </svg>
+                    </div>
+                    {state.open ? (
+                        <a
+                            aria-label="Open React DevTools in separate window"
+                            className="react-devtools__anchor-btn react-devtools__panel-content"
+                            href={separateWindowHref}
+                            rel="noreferrer"
+                            target="_blank"
+                            title="Open in separate window"
+                        >
+                            <svg
+                                style={{
+                                    height: '1.1em',
+                                    opacity: 0.5,
+                                    width: '1.1em'
+                                }}
+                                viewBox="0 0 24 24"
+                                xmlns="http://www.w3.org/2000/svg"
+                            >
+                                <path
+                                    d="M14 3h7v7m0-7L10 14M5 5h5M5 5v14h14v-5"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    strokeWidth="2"
+                                />
+                            </svg>
+                        </a>
+                    ) : null}
+                </div>
+                <FrameBox
+                    client={client}
+                    hostRef={frameHostRef}
+                    isDragging={isDragging}
+                    keepMounted={keepMounted}
+                    style={iframeStyle}
+                />
+            </div>
+        </>
     );
+}
+
+function getOpen() {
+    return getFrameStateShape().open;
 }
 
 export function resolveDefaultInspectTarget(
@@ -710,211 +636,6 @@ function parseSourceLocation(
         fileName,
         lineNumber
     };
-}
-
-function getInitialOverlayPreferences(
-    storageKey: string,
-    defaults: Omit<OverlayPreferences, 'bounds'> & {
-        bounds: OverlayFrameBounds;
-    }
-): OverlayPreferences {
-    const persisted = readOverlayPreferences(storageKey);
-
-    return clampOverlayPreferences({
-        ...defaults,
-        ...persisted,
-        bounds: {
-            ...defaults.bounds,
-            ...persisted?.bounds
-        }
-    });
-}
-
-function readOverlayPreferences(
-    storageKey: string
-): Partial<OverlayPreferences> | undefined {
-    try {
-        const storedValue = window.localStorage.getItem(storageKey);
-
-        if (!storedValue) {
-            return undefined;
-        }
-
-        const parsed = JSON.parse(storedValue) as Partial<OverlayPreferences>;
-
-        return parsed && typeof parsed === 'object' ? parsed : undefined;
-    } catch {
-        return undefined;
-    }
-}
-
-function writeOverlayPreferences(
-    storageKey: string,
-    preferences: OverlayPreferences
-): void {
-    try {
-        window.localStorage.setItem(storageKey, JSON.stringify(preferences));
-    } catch {
-        // Storage can be unavailable in private browsing or embedded contexts.
-    }
-}
-
-function clampOverlayPreferences(
-    preferences: OverlayPreferences
-): OverlayPreferences {
-    const bounds = preferences.bounds;
-
-    return {
-        ...preferences,
-        bounds: {
-            height: clampFiniteNumber(bounds.height, MIN_FRAME_HEIGHT),
-            left: clampFiniteNumber(bounds.left, 8),
-            top: clampFiniteNumber(bounds.top, 8),
-            width: clampFiniteNumber(bounds.width, MIN_FRAME_WIDTH)
-        },
-        dock: isOverlayDockSide(preferences.dock)
-            ? preferences.dock
-            : 'floating',
-        minimizeDelay: Math.max(0, Math.round(preferences.minimizeDelay))
-    };
-}
-
-function clampFiniteNumber(value: number, min: number): number {
-    const rounded = Math.round(value);
-
-    return Number.isFinite(rounded) ? Math.max(min, rounded) : min;
-}
-
-function getDefaultFrameBounds(): OverlayFrameBounds {
-    if (typeof window === 'undefined') {
-        return BASE_FRAME_BOUNDS;
-    }
-
-    return {
-        ...BASE_FRAME_BOUNDS,
-        left: Math.max(20, window.innerWidth - BASE_FRAME_BOUNDS.width - 20),
-        top: Math.max(20, window.innerHeight - BASE_FRAME_BOUNDS.height - 76)
-    };
-}
-
-function isOverlayDockSide(value: unknown): value is OverlayDockSide {
-    return value === 'bottom' || value === 'floating' || value === 'right';
-}
-
-function getClientRoute(clientUrl: string): string {
-    try {
-        const url = new URL(clientUrl, window.location.href);
-
-        return `${url.pathname}${url.search}${url.hash}`;
-    } catch {
-        return clientUrl;
-    }
-}
-
-function getPanelStyle(preferences: OverlayPreferences) {
-    const bounds = preferences.bounds;
-
-    if (preferences.dock === 'bottom') {
-        return {
-            bottom: 0,
-            height: preferences.minimized ? 40 : bounds.height,
-            left: 0,
-            right: 0,
-            top: 'auto',
-            width: '100vw'
-        };
-    }
-
-    if (preferences.dock === 'right') {
-        return {
-            bottom: 0,
-            height: '100vh',
-            left: 'auto',
-            right: 0,
-            top: 0,
-            width: preferences.minimized ? 280 : bounds.width
-        };
-    }
-
-    return {
-        height: preferences.minimized ? 40 : bounds.height,
-        left: bounds.left,
-        top: bounds.top,
-        width: bounds.width
-    };
-}
-
-function startPanelDrag(
-    event: ReactPointerEvent<HTMLElement>,
-    preferences: OverlayPreferences,
-    setBounds: (bounds: OverlayFrameBounds) => void
-): void {
-    if (preferences.dock !== 'floating' || preferences.minimized) {
-        return;
-    }
-
-    const target = event.target;
-
-    if (
-        target instanceof HTMLElement &&
-        target.closest('.react-devtools-overlay__toolbar-actions')
-    ) {
-        return;
-    }
-
-    const startX = event.clientX;
-    const startY = event.clientY;
-    const startBounds = preferences.bounds;
-
-    event.currentTarget.setPointerCapture?.(event.pointerId);
-
-    function handlePointerMove(moveEvent: PointerEvent) {
-        setBounds({
-            ...startBounds,
-            left: startBounds.left + moveEvent.clientX - startX,
-            top: startBounds.top + moveEvent.clientY - startY
-        });
-    }
-
-    function handlePointerUp() {
-        window.removeEventListener('pointermove', handlePointerMove);
-        window.removeEventListener('pointerup', handlePointerUp);
-    }
-
-    window.addEventListener('pointermove', handlePointerMove);
-    window.addEventListener('pointerup', handlePointerUp);
-}
-
-function startPanelResize(
-    event: ReactPointerEvent<HTMLElement>,
-    preferences: OverlayPreferences,
-    setBounds: (bounds: OverlayFrameBounds) => void
-): void {
-    if (preferences.dock !== 'floating') {
-        return;
-    }
-
-    const startX = event.clientX;
-    const startY = event.clientY;
-    const startBounds = preferences.bounds;
-
-    event.currentTarget.setPointerCapture?.(event.pointerId);
-
-    function handlePointerMove(moveEvent: PointerEvent) {
-        setBounds({
-            ...startBounds,
-            height: startBounds.height + moveEvent.clientY - startY,
-            width: startBounds.width + moveEvent.clientX - startX
-        });
-    }
-
-    function handlePointerUp() {
-        window.removeEventListener('pointermove', handlePointerMove);
-        window.removeEventListener('pointerup', handlePointerUp);
-    }
-
-    window.addEventListener('pointermove', handlePointerMove);
-    window.addEventListener('pointerup', handlePointerUp);
 }
 
 function matchesShortcut(event: KeyboardEvent, shortcut: string): boolean {

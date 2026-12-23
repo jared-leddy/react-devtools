@@ -1,0 +1,17 @@
+[
+    {
+        "differingPixelShare": 0.0129,
+        "id": "overview-default",
+        "status": "compared"
+    },
+    {
+        "differingPixelShare": 0.014,
+        "id": "overview-hover-card",
+        "status": "compared"
+    },
+    {
+        "differingPixelShare": 0.0259,
+        "id": "overview-narrow",
+        "status": "compared"
+    }
+]

@@ -22,7 +22,12 @@ interface PickerElement {
     setAttribute(name: string, value: string): void;
     remove(): void;
 }
+interface FocusableElement {
+    focus?(): void;
+    isConnected?: boolean;
+}
 export interface PickerDocument {
+    activeElement?: FocusableElement | null;
     body?: { appendChild(node: PickerElement): void } | null;
     createElement(name: string): PickerElement;
     defaultView?: {
@@ -128,8 +133,19 @@ export function createPagePicker(options: {
     const documents = new Set<PickerDocument>();
     let hint: PickerElement | undefined;
     let hoveredId: string | undefined;
+    let previousFocus: FocusableElement | null | undefined;
     const stop = () => {
         cleanup.splice(0).forEach((remove) => remove());
+        // Give focus back to what had it before picking started.
+        const focus = previousFocus;
+        previousFocus = undefined;
+        if (focus?.isConnected !== false) {
+            try {
+                focus?.focus?.();
+            } catch {
+                /* the element can no longer take focus */
+            }
+        }
         documents.clear();
         hoveredId = undefined;
         hint?.remove();
@@ -219,6 +235,7 @@ export function createPagePicker(options: {
             const document = options.document;
             if (!document?.body)
                 throw new Error('Picker unavailable: document inaccessible');
+            previousFocus = document.activeElement;
             try {
                 hint = document.createElement('div');
                 hint.dataset.reactDevtoolsPicker = 'true';
@@ -229,9 +246,9 @@ export function createPagePicker(options: {
                     bottom: '12px',
                     left: '12px',
                     padding: '8px 12px',
-                    background: '#16241b',
-                    color: '#e6f4ea',
-                    border: '1px solid #3fb950',
+                    background: '#0f2227',
+                    color: '#e3f6fb',
+                    border: '1px solid #58c4dc',
                     font: '12px monospace',
                     zIndex: '2147483647',
                     pointerEvents: 'none'

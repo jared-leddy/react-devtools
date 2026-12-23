@@ -7,11 +7,17 @@ import type {
 import { createBirpc, createBirpcGroup } from 'birpc';
 import SuperJSON from 'superjson';
 
+import {
+    isPlainJsonData,
+    isSerializedRpcPayload,
+    isValidRpcMessage
+} from './guard.js';
 import { getBroadcastChannelRpcChannel } from './presets/broadcast-channel/index.js';
 import { getExtensionRpcChannel } from './presets/extension/index.js';
 import { getIframeRpcChannel } from './presets/iframe/index.js';
 import { getViteRpcChannel } from './presets/vite/index.js';
 
+export * from './guard.js';
 export * from './presets/broadcast-channel/index.js';
 export * from './presets/extension/index.js';
 export * from './presets/iframe/index.js';
@@ -64,13 +70,35 @@ interface ResolveRpcChannelOptions {
     preset?: Presets;
 }
 
+/** A response for an id no caller is waiting on: birpc ignores it. */
+const INERT_RPC_MESSAGE = { i: '__rejected__', t: 's' } as const;
+
 export const rpcSerializer = {
+    /**
+     * Never throws. A payload that is malformed, oversized, or not a birpc
+     * message becomes an inert acknowledgement, so hostile input cannot reach
+     * a handler or surface as an unhandled rejection.
+     */
     deserialize<T = unknown>(payload: unknown): T {
-        return SuperJSON.deserialize<T>(
-            payload as Parameters<typeof SuperJSON.deserialize>[0]
-        );
+        if (!isSerializedRpcPayload(payload))
+            return INERT_RPC_MESSAGE as unknown as T;
+
+        try {
+            const message = SuperJSON.deserialize<unknown>(
+                payload as Parameters<typeof SuperJSON.deserialize>[0]
+            );
+
+            return (
+                isValidRpcMessage(message) ? message : INERT_RPC_MESSAGE
+            ) as T;
+        } catch {
+            return INERT_RPC_MESSAGE as unknown as T;
+        }
     },
     serialize(payload: unknown): unknown {
+        // Plain data needs no type annotations, so skip SuperJSON's rebuild.
+        if (isPlainJsonData(payload)) return { json: payload };
+
         return SuperJSON.serialize(
             payload as Parameters<typeof SuperJSON.serialize>[0]
         );

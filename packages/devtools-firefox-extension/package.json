@@ -2,18 +2,9 @@
     "name": "@devtools/firefox-extension",
     "version": "0.0.15",
     "private": false,
-    "license": "UNLICENSED",
+    "license": "MIT",
     "description": "Firefox extension shell for React DevTools.",
     "type": "module",
-    "main": "./dist/popup.js",
-    "types": "./dist/index.d.ts",
-    "exports": {
-        ".": {
-            "types": "./dist/index.d.ts",
-            "import": "./dist/index.js"
-        },
-        "./style.css": "./dist/style.css"
-    },
     "files": [
         "dist",
         "FIREFOX_SMOKE_CHECKLIST.md"

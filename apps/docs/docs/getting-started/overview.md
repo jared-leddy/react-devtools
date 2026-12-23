@@ -13,10 +13,10 @@ ordinary HTTP/HTTPS page without changing that app's Vite config.
 
 | Requirement                      | Supported versions                                                                                                                                            |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| React app                        | React 18 or newer is the supported target for adapters and playgrounds. React 19 is used by this repository's playgrounds and packages.                       |
+| React app                        | Tested with React 19.1.1 (development and production builds) and Next 15.5. Other React versions are not part of the test suite and are not claimed to work.  |
 | Vite delivery                    | Vite 6, 7, or 8 through `@devtools/vite-plugin` peer dependencies.                                                                                            |
-| Chrome extension                 | Chrome 102 or newer. The current package is Manifest V3.                                                                                                      |
-| Firefox extension                | Firefox 109 or newer. The current package uses Manifest V2 for the first verified Firefox path.                                                               |
+| Chrome extension                 | Chrome 114 or newer. The current package is Manifest V3.                                                                                                      |
+| Firefox extension                | Firefox 128 or newer. The current package uses Manifest V2.                                                                                                   |
 | Page URL for extension detection | Ordinary `http://` or `https://` pages. Browser-owned pages, extension pages, Web Store pages, PDFs, and most privileged pages are intentionally unsupported. |
 
 ## Install In A Vite React App
@@ -142,8 +142,8 @@ Then:
 5. Open a React app on an `http://` or `https://` URL.
 6. Open Chrome DevTools and select the **React** panel.
 
-Chrome should show the extension as **React DevTools** with Manifest V3,
-`activeTab`, and `scripting` permissions.
+Chrome should show the extension as **React DevTools** with Manifest V3 and no
+API permissions; its site access is `http` and `https` pages.
 
 ### Firefox
 

@@ -1,5 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { parsePerfCount, PerfFixture } from './PerfFixture';
 import { VitePlaygroundApp } from './VitePlaygroundApp';
 import './style.css';
 
@@ -9,8 +10,10 @@ if (!root) {
     throw new Error('Vite playground root element was not found.');
 }
 
+const perfCount = parsePerfCount(window.location.search);
+
 createRoot(root).render(
     <StrictMode>
-        <VitePlaygroundApp />
+        {perfCount ? <PerfFixture count={perfCount} /> : <VitePlaygroundApp />}
     </StrictMode>
 );

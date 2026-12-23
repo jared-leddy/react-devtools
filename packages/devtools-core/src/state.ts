@@ -29,9 +29,57 @@ export type DevToolsCoreStateListener = (
     patch: DevToolsCoreStatePatch
 ) => void;
 
+/** How many timeline events are kept; older ones are dropped and counted. */
+/**
+ * Most components the page keeps and sends. A bigger tree is cut here, with a
+ * diagnostic, because the snapshot has to fit one bounded message.
+ */
+export const COMPONENT_LIMIT = 12_000;
+
+/** Cuts a flat, pre-order component list to the limit; children that were cut are dropped from their parents. */
+export function capComponents(components: ComponentNode[]): {
+    components: ComponentNode[];
+    diagnostic?: DetectionDiagnosticRecord;
+} {
+    if (components.length <= COMPONENT_LIMIT) return { components };
+    const kept = components.slice(0, COMPONENT_LIMIT);
+    const keptIds = new Set(kept.map((node) => node.id));
+
+    return {
+        components: kept.map((node) =>
+            node.children?.some((child) => !keptIds.has(child.id))
+                ? {
+                      ...node,
+                      children: node.children.filter((child) =>
+                          keptIds.has(child.id)
+                      )
+                  }
+                : node
+        ),
+        diagnostic: createPerformanceDiagnostic({
+            code: 'tree-node-limit-truncated',
+            details: {
+                maxNodeCount: COMPONENT_LIMIT,
+                total: components.length
+            },
+            id: `performance:tree-node-limit-truncated:${COMPONENT_LIMIT}`,
+            message: `Showing the first ${COMPONENT_LIMIT} of ${components.length} components.`,
+            severity: 'warning',
+            timestamp: Date.now()
+        })
+    };
+}
+
+/** Root lifecycle events kept in the page; the panel is sent the newest 100. */
+export const ROOT_EVENT_LIMIT = 200;
+
+export const TIMELINE_EVENT_LIMIT = 2000;
+
 export interface DevToolsCoreStateStore {
     addTimelineEvent(event: TimelineEventRecord): DevToolsCoreState;
     addTimelineLayer(layer: TimelineLayerRecord): DevToolsCoreState;
+    clearTimeline(): DevToolsCoreState;
+    setTimelineRecording(enabled: boolean): DevToolsCoreState;
     getState(): DevToolsCoreState;
     recordFiberRootEvent(rootEvent: FiberRootEventRecord): DevToolsCoreState;
     recordInspectHover(target: InspectTargetRecord | null): DevToolsCoreState;
@@ -44,6 +92,7 @@ export interface DevToolsCoreStateStore {
     registerCustomTab(tab: CustomTab): DevToolsCoreState;
     reportDiagnostic(diagnostic: DetectionDiagnosticRecord): DevToolsCoreState;
     removeCustomCommand(commandId: string): DevToolsCoreState;
+    removeCustomInspector(inspectorId: string): DevToolsCoreState;
     replaceState(state: DevToolsCoreState): DevToolsCoreState;
     selectComponent(componentId: null | string): DevToolsCoreState;
     selectRoot(rootId: null | string): DevToolsCoreState;
@@ -56,12 +105,15 @@ export interface DevToolsCoreStateStore {
     setPerformanceSettings(
         settings: PerformanceModeSettingsPatch
     ): DevToolsCoreState;
+    setProjectRoot(projectRoot: null | string): DevToolsCoreState;
     setRenderers(renderers: RendererRecord[]): DevToolsCoreState;
     setRoots(roots: RootRecord[]): DevToolsCoreState;
     setRoutes(routes: RouteRecord[]): DevToolsCoreState;
     setSettings(settings: SettingsRecord): DevToolsCoreState;
     setTransportStatus(status: TransportStatus): DevToolsCoreState;
     subscribe(listener: DevToolsCoreStateListener): () => void;
+    markComponentsRefreshed(): DevToolsCoreState;
+    touchInspectors(): DevToolsCoreState;
     update(patch: DevToolsCoreStatePatch): DevToolsCoreState;
 }
 
@@ -77,7 +129,10 @@ export function createInitialDevToolsCoreState(): DevToolsCoreState {
         graph: [],
         highlightedComponentId: null,
         inspectMode: createDefaultInspectModeState(),
+        componentsRevision: 0,
+        inspectorRevision: 0,
         performance: createDefaultPerformanceModeState(),
+        projectRoot: null,
         renderers: [],
         rootEvents: [],
         roots: [],
@@ -85,8 +140,10 @@ export function createInitialDevToolsCoreState(): DevToolsCoreState {
         selectedComponentId: null,
         selectedRootId: null,
         settings: {},
+        timelineDropped: 0,
         timelineEvents: [],
         timelineLayers: [],
+        timelineRecording: true,
         transportStatus: 'disconnected'
     };
 }
@@ -112,7 +169,20 @@ export function createDevToolsCoreStateStore(
 
     return {
         addTimelineEvent(event) {
-            return update({ timelineEvents: [...state.timelineEvents, event] });
+            if (!state.timelineRecording) return state;
+            const kept = [...state.timelineEvents, event];
+            const overflow = Math.max(0, kept.length - TIMELINE_EVENT_LIMIT);
+
+            return update({
+                timelineDropped: state.timelineDropped + overflow,
+                timelineEvents: overflow ? kept.slice(overflow) : kept
+            });
+        },
+        clearTimeline() {
+            return update({ timelineDropped: 0, timelineEvents: [] });
+        },
+        setTimelineRecording(enabled) {
+            return update({ timelineRecording: enabled });
         },
         addTimelineLayer(layer) {
             return update({
@@ -149,7 +219,9 @@ export function createDevToolsCoreStateStore(
                     )
                 ],
                 performance: performanceUpdate.performance,
-                rootEvents: [...state.rootEvents, rootEvent],
+                rootEvents: [...state.rootEvents, rootEvent].slice(
+                    -ROOT_EVENT_LIMIT
+                ),
                 roots: upsertById(state.roots, {
                     ...currentRoot,
                     commitCount:
@@ -276,10 +348,23 @@ export function createDevToolsCoreStateStore(
                 )
             });
         },
+        removeCustomInspector(inspectorId) {
+            return update({
+                customInspectors: state.customInspectors.filter(
+                    (inspector) => inspector.id !== inspectorId
+                )
+            });
+        },
         replaceState(nextState) {
             state = cloneState(nextState);
 
             return notify(state);
+        },
+        markComponentsRefreshed() {
+            return update({ componentsRevision: state.componentsRevision + 1 });
+        },
+        touchInspectors() {
+            return update({ inspectorRevision: state.inspectorRevision + 1 });
         },
         selectComponent(componentId) {
             return update({ selectedComponentId: componentId });
@@ -374,6 +459,9 @@ export function createDevToolsCoreStateStore(
                     settings: nextSettings
                 }
             });
+        },
+        setProjectRoot(projectRoot) {
+            return update({ projectRoot });
         },
         setRenderers(renderers) {
             return update({ renderers });

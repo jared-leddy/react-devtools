@@ -1,4 +1,5 @@
 import type { RpcChannel } from '../../index.js';
+import { isSerializedRpcPayload } from '../../guard.js';
 import { createNoopChannel } from '../iframe/context.js';
 
 export const EXTENSION_RPC_EVENT_KEY = '__react-devtools-extension-rpc__';
@@ -176,13 +177,24 @@ export function isExtensionRpcEnvelope(
     source: ExtensionRpcEnvelope['source'],
     eventKey = EXTENSION_RPC_EVENT_KEY
 ): value is ExtensionRpcEnvelope {
-    return (
-        typeof value === 'object' &&
-        value !== null &&
-        (value as ExtensionRpcEnvelope).event === eventKey &&
-        (value as ExtensionRpcEnvelope).source === source &&
-        'payload' in value
-    );
+    if (typeof value !== 'object' || value === null || Array.isArray(value))
+        return false;
+
+    try {
+        const keys = Object.keys(value);
+
+        return (
+            keys.length === 3 &&
+            keys.includes('event') &&
+            keys.includes('payload') &&
+            keys.includes('source') &&
+            (value as ExtensionRpcEnvelope).event === eventKey &&
+            (value as ExtensionRpcEnvelope).source === source &&
+            isSerializedRpcPayload((value as ExtensionRpcEnvelope).payload)
+        );
+    } catch {
+        return false;
+    }
 }
 
 export function createExtensionPortChannel(

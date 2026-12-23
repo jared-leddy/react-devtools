@@ -2,7 +2,7 @@
     "name": "@devtools/api",
     "version": "0.0.3",
     "private": false,
-    "license": "UNLICENSED",
+    "license": "MIT",
     "description": "Public plugin-author API for React DevTools.",
     "type": "module",
     "main": "./dist/index.js",

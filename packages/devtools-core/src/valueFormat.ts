@@ -179,7 +179,10 @@ function formatValueUnsafe(
                 : Date.prototype.toISOString.call(value)
         );
     if (value instanceof RegExp)
-        return createCustom('regexp', RegExp.prototype.toString.call(value));
+        return createCustom(
+            'regexp',
+            clipLabel(RegExp.prototype.toString.call(value))
+        );
 
     if (Array.isArray(value)) {
         const result = createCustom(
@@ -217,7 +220,7 @@ function formatValueUnsafe(
             'Object',
             formatObject(value as Record<string, unknown>, context, depth + 1)
         );
-        if (Object.keys(value).length > context.maxEntries)
+        if (hasMoreKeys(value, context.maxEntries))
             result._custom.truncated = true;
         return result;
     }
@@ -227,9 +230,36 @@ function formatValueUnsafe(
         getObjectTypeName(value),
         formatObject(value as Record<string, unknown>, context, depth + 1)
     );
-    if (Object.keys(value).length > context.maxEntries)
-        result._custom.truncated = true;
+    if (hasMoreKeys(value, context.maxEntries)) result._custom.truncated = true;
     return result;
+}
+
+const MAX_LABEL_LENGTH = 200;
+
+function clipLabel(text: string): string {
+    return text.length > MAX_LABEL_LENGTH
+        ? `${text.slice(0, MAX_LABEL_LENGTH)}…`
+        : text;
+}
+
+/**
+ * Collects at most `limit` own enumerable keys. `Object.keys` would
+ * materialize every key of an object that may have millions of them.
+ */
+function takeKeys(value: object, limit: number): string[] {
+    const keys: string[] = [];
+
+    for (const key in value) {
+        if (!Object.prototype.hasOwnProperty.call(value, key)) continue;
+        keys.push(key);
+        if (keys.length >= limit) break;
+    }
+
+    return keys;
+}
+
+function hasMoreKeys(value: object, limit: number): boolean {
+    return takeKeys(value, limit + 1).length > limit;
 }
 
 function formatArray(
@@ -294,10 +324,10 @@ function formatObject(
     depth: number
 ): DisplayableValueMap {
     const result: DisplayableValueMap = Object.create(null);
-    const keys = Object.keys(value).slice(0, context.maxEntries);
+    const keys = takeKeys(value, context.maxEntries);
 
     for (const key of keys) {
-        result[key] = formatProperty(value, key, context, depth);
+        result[clipLabel(key)] = formatProperty(value, key, context, depth);
     }
 
     return result;
@@ -337,12 +367,14 @@ function createCustom(
 
 function getFunctionDisplayName(value: { name?: string }): string {
     const name = Object.getOwnPropertyDescriptor(value, 'name')?.value;
-    return typeof name === 'string' && name ? `ƒ ${name}()` : 'ƒ anonymous()';
+    return typeof name === 'string' && name
+        ? `ƒ ${clipLabel(name)}()`
+        : 'ƒ anonymous()';
 }
 
 function getDomNodeDisplayName(value: Record<PropertyKey, unknown>): string {
     const tagName = typeof value.tagName === 'string' ? value.tagName : 'node';
-    return `<${tagName.toLowerCase()}>`;
+    return `<${clipLabel(tagName.toLowerCase())}>`;
 }
 
 function getObjectTypeName(value: object): string {
@@ -350,10 +382,11 @@ function getObjectTypeName(value: object): string {
     const constructor =
         prototype &&
         Object.getOwnPropertyDescriptor(prototype, 'constructor')?.value;
-    return typeof constructor === 'function'
-        ? Object.getOwnPropertyDescriptor(constructor, 'name')?.value ||
-              'Object'
-        : 'Object';
+    const name =
+        typeof constructor === 'function'
+            ? Object.getOwnPropertyDescriptor(constructor, 'name')?.value
+            : undefined;
+    return typeof name === 'string' && name ? clipLabel(name) : 'Object';
 }
 
 function isDomNodeLike(

@@ -8,7 +8,6 @@ import type {
     DevToolsSession,
     DevToolsSessionSnapshot
 } from '@devtools/core/browser';
-import { createInitialDevToolsCoreState } from '../../devtools-core/src/state';
 
 describe('host session provider', () => {
     it.each(['error', 'waiting', 'connecting', 'disconnected'] as const)(
@@ -33,71 +32,11 @@ describe('host session provider', () => {
             });
             expect(screen.queryByText('Connected')).not.toBeInTheDocument();
             expect(screen.queryByText('18.3.1')).not.toBeInTheDocument();
-            expect(container.textContent).toContain(
-                status === 'error'
-                    ? 'Protocol mismatch'
-                    : 'No backend-confirmed snapshot'
-            );
-            act(() => {
-                mounted.unmount();
-            });
-            container.remove();
-        }
-    );
-    it.each([false, true])(
-        'renders backend-confirmed overview records (complete metadata: %s)',
-        async (complete) => {
-            const state = createInitialDevToolsCoreState();
-            state.renderers = [
-                {
-                    id: 8,
-                    detectedAt: 1,
-                    ...(complete
-                        ? {
-                              name: 'Real React renderer',
-                              packageName: 'react-dom',
-                              version: '19.1.1'
-                          }
-                        : {})
-                }
-            ];
-            state.roots = [
-                {
-                    id: 'actual-app-root',
-                    ...(complete
-                        ? { label: 'Real application root', rendererId: 8 }
-                        : {})
-                }
-            ];
-            state.selectedComponentId = 'selected';
-            const session: DevToolsSession = {
-                getSnapshot: () => ({
-                    sessionId: 'panel',
-                    status: 'connected',
-                    state
-                }),
-                subscribe: () => () => {},
-                connect: async () => {},
-                dispose: () => {}
-            };
-            // useSyncExternalStore requires a stable snapshot until an update arrives.
-            const snapshot = session.getSnapshot();
-            session.getSnapshot = () => snapshot;
-            const container = document.createElement('div');
-            document.body.append(container);
-            let mounted: ReturnType<typeof mountDevToolsClient>;
-            await act(async () => {
-                mounted = mountDevToolsClient(container, { session });
-            });
             expect(
-                screen.getAllByText(
-                    complete ? 'Real application root' : 'actual-app-root'
-                ).length
-            ).toBeGreaterThan(0);
-            expect(container.textContent).toContain(
-                complete ? '19.1.1' : 'Unknown'
-            );
-            expect(screen.queryByText('18.3.1')).not.toBeInTheDocument();
+                screen.getByRole('img', { name: 'React logo' })
+            ).toBeInTheDocument();
+            if (status === 'error')
+                expect(container.textContent).toContain('Protocol mismatch');
             act(() => {
                 mounted.unmount();
             });

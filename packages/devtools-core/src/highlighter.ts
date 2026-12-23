@@ -1,5 +1,6 @@
 import { ReactFiberTag } from './fiber.js';
 import type { ReactFiber } from './fiber.js';
+import { getFiberDisplayName } from './fiberWalker.js';
 
 export interface BoundingRect {
     bottom: number;
@@ -35,6 +36,7 @@ interface HighlighterElement {
     parentNode?: null | HighlighterElement;
     remove?: () => void;
     setAttribute?: (name: string, value: string) => void;
+    textContent?: null | string;
     style?: Partial<Record<string, string>>;
     tagName?: string;
 }
@@ -99,8 +101,8 @@ export function highlightElement(
     }
 
     applyStyle(overlay, {
-        backgroundColor: 'rgba(63, 185, 80, 0.12)',
-        border: '2px solid rgba(63, 185, 80, 0.92)',
+        backgroundColor: 'rgba(88, 196, 220, 0.14)',
+        border: '2px solid rgba(88, 196, 220, 0.92)',
         boxSizing: 'border-box',
         height: `${rect.height}px`,
         left: `${rect.left + scrollX}px`,
@@ -111,11 +113,46 @@ export function highlightElement(
         zIndex: '2147483647'
     });
 
+    appendChild(overlay, createLabel(document, fiber, rect));
     appendChild(body, overlay);
     activeHighlightElement = overlay;
     activeOwner = options.owner;
 
     return rect;
+}
+
+/**
+ * The tag on a page highlight: `<Name>` and the rendered size. It sits above
+ * the box, or inside its top edge when the box starts near the top of the page.
+ */
+function createLabel(
+    document: HighlighterDocument,
+    fiber: ReactFiber,
+    rect: BoundingRect
+): HighlighterElement {
+    const label = document.createElement('div');
+    const name = getFiberDisplayName(fiber);
+
+    label.setAttribute?.('aria-hidden', 'true');
+    label.textContent = `<${name}> ${Math.round(rect.width)} × ${Math.round(rect.height)}`;
+    applyStyle(label, {
+        background: '#58c4dc',
+        borderRadius: '3px',
+        color: '#0b1d22',
+        font: '11px/1.4 ui-monospace, Menlo, monospace',
+        left: '-2px',
+        maxWidth: '320px',
+        overflow: 'hidden',
+        padding: '1px 6px',
+        pointerEvents: 'none',
+        position: 'absolute',
+        textOverflow: 'ellipsis',
+        whiteSpace: 'nowrap',
+        ...(rect.top + (document.defaultView?.scrollY ?? 0) < 24
+            ? { top: '0' }
+            : { bottom: '100%', marginBottom: '2px' })
+    });
+    return label;
 }
 
 export function unhighlightElement(owner?: object): void {

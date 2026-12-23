@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
+    copyFileSync,
     existsSync,
     mkdirSync,
     readFileSync,
@@ -12,6 +13,7 @@ import {
 import { basename, dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deflateRawSync } from 'node:zlib';
+import { buildNotices } from './third-party-notices.mjs';
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -29,15 +31,10 @@ const EXTENSIONS = {
             'devtools.html',
             'devtools.js',
             'devtoolsPanel.js',
-            'popup.html',
-            'popup.js',
             'prepare.js',
             'proxy.js',
-            'smoke.html',
-            'smoke.js',
             'user-app.js'
-        ],
-        smokePath: 'packages/devtools-chrome-extension/src/smoke.tsx'
+        ]
     },
     firefox: {
         manifestPath:
@@ -53,18 +50,102 @@ const EXTENSIONS = {
             'devtools.html',
             'devtools.js',
             'devtoolsPanel.js',
-            'popup.html',
-            'popup.js',
             'prepare.js',
-            'prepare-loader.js',
             'proxy.js',
-            'smoke.html',
-            'smoke.js',
             'user-app.js'
-        ],
-        smokePath: 'packages/devtools-firefox-extension/src/smoke.tsx'
+        ]
     }
 };
+
+/**
+ * What a store archive may hold: the manifest, the documents and scripts the
+ * extension loads, and their static files. A build also emits type declarations
+ * and the package's library entry, and nothing of that kind is shipped.
+ */
+const STORE_FILE =
+    /^(manifest\.json|THIRD_PARTY_NOTICES\.txt|(background|detector|devtools|devtoolsPanel|prepare|proxy|user-app)\.js|(devtools|devtools-panel)\.html|(assets|icons|popups)\/.+)$/;
+
+export function isStoreFile(file) {
+    return (
+        STORE_FILE.test(file) && !/smoke|fixture|\.d\.ts$|\.map$/i.test(file)
+    );
+}
+
+/**
+ * The manifest a store receives. `key` pins the ID of an unpacked build for
+ * development; a store assigns its own and refuses an upload that carries one.
+ */
+export function createStoreManifest(manifest) {
+    const store = { ...manifest };
+    delete store.key;
+
+    return store;
+}
+
+/**
+ * Everything a staged document or script loads by relative or root path has to
+ * be in the archive too: an exclusion that drops one leaves a blank panel.
+ */
+export function findMissingReferences(directory) {
+    const files = listFiles(directory);
+    const present = new Set(files);
+
+    return files
+        .filter((file) => /\.(html|js)$/.test(file))
+        .flatMap((file) => {
+            const text = readFileSync(join(directory, file), 'utf8');
+            const pattern = file.endsWith('.html')
+                ? /(?:src|href)="(\.{0,2}\/?[\w./-]+\.(?:js|css|png))"/g
+                : /(?:from|import)\s*\(?\s*["'](\.{1,2}\/[\w./-]+\.js)["']/g;
+
+            return [...text.matchAll(pattern)].map((match) => {
+                const target = match[1].startsWith('/')
+                    ? match[1].slice(1)
+                    : join(dirname(file), match[1]).split(sep).join('/');
+
+                return present.has(target) ? null : `${file} -> ${target}`;
+            });
+        })
+        .filter(Boolean);
+}
+
+/** Copies a build's shippable files into `target`, with the store manifest. */
+export function stageStoreBuild(distDir, target) {
+    for (const file of listFiles(distDir).filter(isStoreFile)) {
+        mkdirSync(dirname(join(target, file)), { recursive: true });
+        copyFileSync(join(distDir, file), join(target, file));
+    }
+
+    const manifestFile = join(target, 'manifest.json');
+    writeFileSync(
+        manifestFile,
+        `${JSON.stringify(createStoreManifest(readJson(manifestFile)), null, 4)}\n`
+    );
+
+    const missing = findMissingReferences(target);
+    if (missing.length > 0) {
+        throw new Error(
+            `store build refers to files it does not hold: ${missing.join(', ')}`
+        );
+    }
+}
+
+/**
+ * Puts the repository's license in a store build, and extends the notice file
+ * it already holds (the pinned browser hook's) with the rest of what ships.
+ */
+export function addLicenses({ cwd, packageRoot, staged }) {
+    copyFileSync(join(cwd, 'LICENSE'), join(staged, 'LICENSE'));
+    const noticeFile = join(staged, 'THIRD_PARTY_NOTICES.txt');
+    writeFileSync(
+        noticeFile,
+        buildNotices({
+            hookNotices: readFileSync(noticeFile, 'utf8'),
+            packageRoot,
+            root: cwd
+        })
+    );
+}
 
 const CRC_TABLE = Array.from({ length: 256 }, (_, index) => {
     let value = index;
@@ -155,14 +236,8 @@ export function updateExtensionVersions({
         const plan = EXTENSIONS[target];
         const packageFile = join(cwd, plan.packagePath);
         const manifestFile = join(cwd, plan.manifestPath);
-        const smokeFile = join(cwd, plan.smokePath);
         const packageJson = readJson(packageFile);
         const manifest = readJson(manifestFile);
-        const smokeSource = readFileSync(smokeFile, 'utf8');
-        const nextSmokeSource = smokeSource.replace(
-            /version: '[^']+'/,
-            `version: '${version}'`
-        );
 
         return [
             {
@@ -175,12 +250,6 @@ export function updateExtensionVersions({
                 file: manifestFile,
                 next: `${JSON.stringify({ ...manifest, version }, null, 4)}\n`,
                 previousVersion: manifest.version,
-                target
-            },
-            {
-                file: smokeFile,
-                next: nextSmokeSource,
-                previousVersion: extractSmokeVersion(smokeSource),
                 target
             }
         ];
@@ -205,6 +274,7 @@ export function packageExtensions({
     outDir = 'dist/extensions',
     skipBuild = false,
     stdout = console.log,
+    licenses = addLicenses,
     targets = Object.keys(EXTENSIONS),
     versionOverride
 }) {
@@ -264,7 +334,11 @@ export function packageExtensions({
         );
 
         if (!dryRun) {
-            const zipBuffer = createZipFromDirectory(distDir);
+            // Kept unpacked beside the archive, so what is zipped can be run.
+            const staged = join(outputDir, target);
+            stageStoreBuild(distDir, staged);
+            licenses({ cwd, packageRoot: plan.packageRoot, staged });
+            const zipBuffer = createZipFromDirectory(staged);
             const checksum = createHash('sha256')
                 .update(zipBuffer)
                 .digest('hex');
@@ -433,10 +507,6 @@ export function runCli(argv, { cwd = repoRoot, stdout = console.log } = {}) {
 
 function readJson(file) {
     return JSON.parse(readFileSync(file, 'utf8'));
-}
-
-function extractSmokeVersion(source) {
-    return /version: '([^']+)'/.exec(source)?.[1] ?? 'unknown';
 }
 
 function listFiles(directory) {

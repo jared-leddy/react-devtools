@@ -28,7 +28,8 @@ export const nestJSConfig = (tsconfigRootDir) => [
         rules: {
             // TypeScript ESLint recommended rules
             ...typescriptEslint.configs.recommended.rules,
-            ...typescriptEslint.configs['recommended-requiring-type-checking'].rules,
+            ...typescriptEslint.configs['recommended-requiring-type-checking']
+                .rules,
 
             // Prettier integration
             ...prettierConfig.rules,

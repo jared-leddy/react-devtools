@@ -725,7 +725,7 @@ describe('reactDevtools', () => {
         expect(
             transform('console.log("app");', '/project/src/main.tsx')
         ).toEqual({
-            code: `window.__REACT_DEVTOOLS_OVERLAY_CONFIG__ = { clientUrl: "${DEFAULT_CLIENT_BASE_PATH}", separateWindowUrl: "${DEFAULT_CLIENT_BASE_PATH}" };\nimport '/__react-devtools-overlay__/prepare.js';\nimport '${DEFAULT_OVERLAY_SCRIPT_PATH}';\nconsole.log("app");`,
+            code: `window.__REACT_DEVTOOLS_OVERLAY_CONFIG__ = { clientUrl: "${DEFAULT_CLIENT_BASE_PATH}", separateWindowUrl: "${DEFAULT_CLIENT_BASE_PATH}" };\nimport '/__react-devtools-overlay__/prepare.js';\nimport '${DEFAULT_OVERLAY_SCRIPT_PATH}'; import '/@id/__x00__virtual:react-devtools-feed';\nconsole.log("app");`,
             map: null
         });
         expect(transform('console.log("app");', '/project/src/other.tsx')).toBe(
@@ -796,7 +796,7 @@ describe('reactDevtools', () => {
         const result = transform('<App />', '/project/src/main.tsx');
 
         expect(result.code).toBe(
-            `window.__REACT_DEVTOOLS_OVERLAY_CONFIG__ = { clientUrl: "${DEFAULT_CLIENT_BASE_PATH}", separateWindowUrl: "${DEFAULT_CLIENT_BASE_PATH}" };\nimport '/__react-devtools-overlay__/prepare.js';\nimport '${DEFAULT_OVERLAY_SCRIPT_PATH}';\n<App data-react-devtools-source="/project/src/main.tsx:4:2" data-react-devtools-component-id="/project/src/main.tsx:4:2:App" data-react-devtools-display-name="App" />`
+            `window.__REACT_DEVTOOLS_OVERLAY_CONFIG__ = { clientUrl: "${DEFAULT_CLIENT_BASE_PATH}", separateWindowUrl: "${DEFAULT_CLIENT_BASE_PATH}" };\nimport '/__react-devtools-overlay__/prepare.js';\nimport '${DEFAULT_OVERLAY_SCRIPT_PATH}'; import '/@id/__x00__virtual:react-devtools-feed';\n<App data-react-devtools-source="/project/src/main.tsx:4:2" data-react-devtools-component-id="/project/src/main.tsx:4:2:App" data-react-devtools-display-name="App" />`
         );
     });
 
@@ -1374,7 +1374,8 @@ describe('reactDevtools', () => {
             }
         } as never);
 
-        expect(on).toHaveBeenCalledTimes(1);
+        // The asset RPC and the project feed's root request.
+        expect(on).toHaveBeenCalledTimes(2);
     });
 
     it('wires a namespaced Vite websocket transport channel', () => {

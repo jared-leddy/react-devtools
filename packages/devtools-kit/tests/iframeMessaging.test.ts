@@ -122,6 +122,38 @@ describe('iframe messaging preset', () => {
         ]);
     });
 
+    it('answers a client whose ready signal arrived before the server listened', () => {
+        const { child, iframe, parent } = createIframeWindowPair();
+        const clientMessages: unknown[] = [];
+        const clientChannel = createIframeClientChannel({
+            allowedOrigin: parent.origin,
+            targetOrigin: parent.origin,
+            window: child
+        });
+
+        clientChannel.on((data) => clientMessages.push(data));
+
+        const serverChannel = createIframeServerChannel({
+            allowedOrigin: child.origin,
+            iframe,
+            targetOrigin: child.origin,
+            window: parent
+        });
+        const serverHandler = jest.fn();
+
+        serverChannel.on(serverHandler);
+        serverChannel.post('queued-before-listening');
+        expect(clientMessages).toEqual([]);
+
+        clientChannel.post('handshake');
+
+        expect(serverHandler).toHaveBeenCalledWith('handshake');
+        expect(clientMessages).toEqual(['queued-before-listening']);
+
+        serverChannel.post('after');
+        expect(clientMessages).toEqual(['queued-before-listening', 'after']);
+    });
+
     it('removes registered listeners via off', () => {
         const { child, iframe, parent } = createIframeWindowPair();
         const serverChannel = createIframeServerChannel({

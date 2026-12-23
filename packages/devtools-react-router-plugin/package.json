@@ -2,7 +2,7 @@
     "name": "@devtools/react-router-plugin",
     "version": "0.0.1",
     "private": false,
-    "license": "UNLICENSED",
+    "license": "MIT",
     "description": "React Router adapter plugin for React DevTools.",
     "type": "module",
     "main": "./dist/index.js",
