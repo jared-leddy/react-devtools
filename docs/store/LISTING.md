@@ -4,15 +4,14 @@ _Draft for the owner's approval. Nothing here has been submitted. Items in **[OW
 
 ## Name
 
-The manifests currently say **React DevTools**. That is close to Meta's "React Developer Tools"; a store may treat it
-as impersonation. **[OWNER]** choose the published name. Whatever it is, the listing must say it is independent.
+The published name is **React DevTools** (the owner's choice). That is close to Meta's "React Developer Tools"; a store
+may treat it as impersonation, so the listing must say it is independent.
 
 ## Short description (Chrome limit 132 characters)
 
 > Inspect React components, props, hooks and state in a DevTools panel. Independent project; not affiliated with Meta.
 
-(115 characters.) The manifest's `description` field is currently "Inspect React apps with the rebuilt React DevTools
-extension." and should be changed to match once the owner approves this text.
+(115 characters.) Both manifests' `description` fields use this text.
 
 ## Description
 

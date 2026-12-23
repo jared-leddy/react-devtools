@@ -78,7 +78,7 @@ the local extension, choose **Remove** on that entry.
 2. Choose **Load Temporary Add-on**.
 3. Select `packages/devtools-firefox-extension/dist/manifest.json`.
 4. Confirm **React DevTools** loads without manifest errors. This build uses
-   Manifest V2 and the development add-on ID `react-devtools@local.dev`.
+   Manifest V2 and the add-on ID `react-devtools-firefox@carbondigital.us`.
 5. Open or reload an ordinary HTTP/HTTPS React application after loading.
 6. Open Firefox developer tools on that application and select **React**. Check
    the panel overflow menu if necessary.

@@ -87,7 +87,7 @@ describe('firefox extension manifest', () => {
         });
         expect(manifest.browser_specific_settings.gecko).toEqual({
             data_collection_permissions: { required: ['none'] },
-            id: 'react-devtools@local.dev',
+            id: 'react-devtools-firefox@carbondigital.us',
             strict_min_version: '128.0'
         });
     });

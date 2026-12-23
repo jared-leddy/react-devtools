@@ -1,11 +1,11 @@
 {
     "manifest_version": 2,
     "name": "React DevTools",
-    "description": "Inspect React apps with the rebuilt React DevTools extension.",
+    "description": "Inspect React components, props, hooks and state in a DevTools panel. Independent project; not affiliated with Meta.",
     "version": "0.1.17",
     "browser_specific_settings": {
         "gecko": {
-            "id": "react-devtools@local.dev",
+            "id": "react-devtools-firefox@carbondigital.us",
             "strict_min_version": "128.0",
             "data_collection_permissions": {
                 "required": ["none"]

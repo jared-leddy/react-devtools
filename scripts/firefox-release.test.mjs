@@ -49,7 +49,10 @@ test('the manifest in the repository declares what the store asks for', () => {
         manifest.browser_specific_settings.gecko.data_collection_permissions,
         { required: ['none'] }
     );
-    assert.equal(readGeckoID(manifest), DEVELOPMENT_ID);
+    assert.equal(
+        readGeckoID(manifest),
+        'react-devtools-firefox@carbondigital.us'
+    );
 });
 
 test('a manifest with the development ID is not ready to sign', () => {

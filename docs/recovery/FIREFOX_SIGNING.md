@@ -23,9 +23,9 @@ same device and is not stored.
 
 ## What needs the owner
 
-- **Durable add-on ID.** `react-devtools@local.dev` is a development ID. Changing it after a first signed release
-  makes Firefox treat the add-on as a different one, so it has to be chosen once. The signing command refuses to run
-  while the ID is the development one. The ID is read from the manifest everywhere (the end-to-end drivers included),
+- **Durable add-on ID.** Chosen: `react-devtools-firefox@carbondigital.us`. Changing it after a first signed release
+  makes Firefox treat the add-on as a different one, so it must not change. The signing command refuses to run
+  while the ID is the development one (`react-devtools@local.dev`). The ID is read from the manifest everywhere (the end-to-end drivers included),
   so changing it is one edit in `packages/devtools-firefox-extension/public/manifest.json` and one in its manifest test.
 - **AMO account and API credentials** (`WEB_EXT_API_KEY`, `WEB_EXT_API_SECRET`, from addons.mozilla.org's developer
   hub). They are read from the environment and never written anywhere.
