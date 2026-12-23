@@ -1,6 +1,6 @@
 {
     "name": "@devtools/nextjs-plugin",
-    "version": "0.0.1",
+    "version": "0.1.17",
     "private": false,
     "license": "MIT",
     "description": "Next.js router adapter plugin for React DevTools.",

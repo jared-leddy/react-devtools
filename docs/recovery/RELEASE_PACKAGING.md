@@ -37,9 +37,9 @@ list a package whose code was not included, and cannot omit one that was.
 
 ## Version policy
 
-The two extensions keep their own versions (Chrome 0.0.24, Firefox 0.0.15), each matched to its manifest by the
-packaging step. The root package is 0.1.16 and names the source archive. Synchronizing the two is a product decision
-that nothing here forces.
+Every workspace package, both extension manifests and the root package share one version, currently 0.1.17.
+To change it, set the same version in every `package.json` and in both `manifest.json` files (the packaging step
+refuses a manifest that differs from its package), then run `npm install --package-lock-only`.
 
 ## Not done
 

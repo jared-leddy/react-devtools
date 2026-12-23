@@ -1,6 +1,6 @@
 {
     "name": "@devtools/react-router-plugin",
-    "version": "0.0.1",
+    "version": "0.1.17",
     "private": false,
     "license": "MIT",
     "description": "React Router adapter plugin for React DevTools.",

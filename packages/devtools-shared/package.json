@@ -1,6 +1,6 @@
 {
     "name": "@devtools/shared",
-    "version": "0.0.2",
+    "version": "0.1.17",
     "private": true,
     "license": "MIT",
     "description": "Shared utilities and types for React DevTools packages.",

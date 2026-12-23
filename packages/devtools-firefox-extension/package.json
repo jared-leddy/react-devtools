@@ -1,6 +1,6 @@
 {
     "name": "@devtools/firefox-extension",
-    "version": "0.0.15",
+    "version": "0.1.17",
     "private": false,
     "license": "MIT",
     "description": "Firefox extension shell for React DevTools.",

@@ -1,6 +1,6 @@
 {
     "name": "@devtools/typescript-config",
-    "version": "0.0.0",
+    "version": "0.1.17",
     "private": true,
     "license": "MIT",
     "types": "./src/index.d.ts",

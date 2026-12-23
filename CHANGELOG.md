@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.17
+
+- Put every package, both extension manifests and the root on one version.
+- Remove the vendored Vue DevTools source and the scripts that read it
+  (icon, theme and port-manifest generators, the parity tools). Its MIT
+  licence stays in `scripts/licenses/Vue-DevTools-MIT.txt`.
+- Show the floating panel in Firefox: the page now answers a panel whose ready
+  signal arrived before it listened.
+- Forget cleared Timeline events so a panel opened later does not replay them.
+- Replay plugin timeline layers and events to a panel that connects late.
+
 ## 0.1.16
 
 - Replace the browser hook placeholder with pinned official 8.0.1 browser

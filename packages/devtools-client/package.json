@@ -1,6 +1,6 @@
 {
     "name": "@devtools/client",
-    "version": "0.0.35",
+    "version": "0.1.17",
     "private": false,
     "license": "MIT",
     "description": "React DevTools panel client shell.",

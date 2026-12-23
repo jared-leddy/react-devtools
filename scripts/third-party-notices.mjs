@@ -187,7 +187,7 @@ export function buildNotices({ hookNotices, packageRoot, root = repoRoot }) {
         iconSets: collectIconSets(root),
         packages: collectRuntimePackages(join(root, packageRoot)),
         vueDevToolsLicense: readFileSync(
-            join(root, 'devtools/LICENSE'),
+            join(root, 'scripts/licenses/Vue-DevTools-MIT.txt'),
             'utf8'
         ).trim()
     });

@@ -1,6 +1,6 @@
 {
     "name": "@devtools/chrome-extension",
-    "version": "0.0.24",
+    "version": "0.1.17",
     "private": false,
     "license": "MIT",
     "description": "Chrome extension shell for React DevTools.",

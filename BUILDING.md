@@ -40,8 +40,9 @@ the ones it built from the repository.
 - `packages/devtools-firefox-extension` and `packages/devtools-chrome-extension`
   hold each extension's manifest (`public/manifest.json`) and entry points.
 - `packages/devtools-client` and `packages/devtools-ui` hold the DevTools panel.
-  Its layout follows the Vue DevTools extension, vendored under `devtools/` as
-  the reference it was ported from. That folder is not built into the extension.
+  Its layout follows the Vue DevTools extension, which it was ported from. The
+  Vue DevTools source is no longer in the repository; its MIT licence is kept in
+  `scripts/licenses/Vue-DevTools-MIT.txt` and shipped in `THIRD_PARTY_NOTICES.txt`.
 - The page hook is the official React DevTools browser hook, pinned and
   checksummed in `vendor/react-devtools-hook/8.0.1/` (see `scripts/official-hook.mjs`).
 - Fonts and icon sets are installed from npm and bundled at build time; the

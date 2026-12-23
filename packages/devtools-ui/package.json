@@ -1,6 +1,6 @@
 {
     "name": "@devtools/ui",
-    "version": "0.0.1",
+    "version": "0.1.17",
     "private": false,
     "license": "MIT",
     "description": "React design system components for the React DevTools panel.",
