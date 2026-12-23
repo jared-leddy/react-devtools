@@ -10,6 +10,8 @@
   signal arrived before it listened.
 - Forget cleared Timeline events so a panel opened later does not replay them.
 - Replay plugin timeline layers and events to a panel that connects late.
+- Set the durable Firefox add-on ID and use the store description in both
+  manifests. Extensions: Chrome 0.1.17 and Firefox 0.1.17.
 
 ## 0.1.16
 
