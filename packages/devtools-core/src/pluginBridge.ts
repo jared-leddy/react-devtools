@@ -5,6 +5,7 @@ import {
     getCustomTabs,
     getRegisteredRouterAdapters,
     getSessionFeed,
+    getTimelineEvents,
     getTimelineLayers,
     ReactDevToolsContextHookKeys,
     registerDevToolsPluginContext,
@@ -66,6 +67,11 @@ export function connectPagePlugins(store: DevToolsCoreStateStore): () => void {
     const syncLayers = () => {
         for (const layer of getTimelineLayers()) {
             store.addTimelineLayer(layer);
+        }
+    };
+    const syncEvents = () => {
+        for (const event of getTimelineEvents()) {
+            store.addTimelineEvent(event);
         }
     };
     const syncCommands = () => {
@@ -144,6 +150,7 @@ export function connectPagePlugins(store: DevToolsCoreStateStore): () => void {
 
     syncInspectors();
     syncLayers();
+    syncEvents();
     syncTabs();
     syncCommands();
     syncFeed(true);

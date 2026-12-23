@@ -108,6 +108,7 @@ interface PluginRegistryState {
     registeredContexts: Set<DevToolsContext>;
     rootIsAvailable: boolean;
     routerAdapters: Map<string, RegisteredRouterAdapter>;
+    timelineEvents: Array<TimelineEventOptions & { time: number }>;
     timelineLayers: Map<string, TimelineLayerOptions>;
 }
 
@@ -119,6 +120,9 @@ const PLUGIN_REGISTRY_KEY = Symbol.for('react-devtools.plugin-registry.v1');
  * registered through the app's copy must reach the copy that forwards it to
  * the extension session.
  */
+/** How many plugin timeline events the registry keeps for a panel that connects late. */
+const TIMELINE_EVENT_BUFFER = 500;
+
 const registry = getSharedPluginRegistry();
 
 export class DevToolsPluginAPI {
@@ -140,7 +144,6 @@ export class DevToolsPluginAPI {
     >();
     private readonly inspectors = new Map<string, CustomInspectorOptions>();
     private readonly timelineLayers = new Map<string, TimelineLayerOptions>();
-    private readonly timelineEvents: TimelineEventOptions[] = [];
 
     constructor({
         context,
@@ -419,14 +422,14 @@ export class DevToolsPluginAPI {
     }
 
     addTimelineEvent(options: TimelineEventOptions): void {
-        this.timelineEvents.push(options);
+        const event = { ...options, time: options.time ?? this.now() };
+        registry.timelineEvents.push(event);
+        if (registry.timelineEvents.length > TIMELINE_EVENT_BUFFER)
+            registry.timelineEvents.shift();
         emitContextHook(
             this.context,
             ReactDevToolsContextHookKeys.TIMELINE_EVENT_ADDED,
-            {
-                event: { ...options, time: options.time ?? this.now() },
-                plugin: this.plugin
-            }
+            { event, plugin: this.plugin }
         );
     }
 
@@ -607,6 +610,13 @@ export function getTimelineLayers(): TimelineLayerOptions[] {
     return Array.from(registry.timelineLayers.values());
 }
 
+/** The newest timeline events plugins have added, so a panel that connects late still sees them. */
+export function getTimelineEvents(): Array<
+    TimelineEventOptions & { time: number }
+> {
+    return [...registry.timelineEvents];
+}
+
 export function getRegisteredRouterAdapters(): RegisteredRouterAdapter[] {
     return Array.from(registry.routerAdapters.values());
 }
@@ -713,6 +723,7 @@ export function resetDevToolsPluginRegistry(): void {
     registry.inspectorApis.clear();
     registry.pluginBridgeListeners.clear();
     registry.routerAdapters.clear();
+    registry.timelineEvents.length = 0;
     registry.timelineLayers.clear();
     clearPluginSettingsMemory();
 }
@@ -893,6 +904,7 @@ function getSharedPluginRegistry(): PluginRegistryState {
         registeredContexts: new Set(),
         rootIsAvailable: false,
         routerAdapters: new Map(),
+        timelineEvents: [],
         timelineLayers: new Map()
     };
 

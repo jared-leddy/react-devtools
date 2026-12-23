@@ -193,3 +193,14 @@ test('Nekuta stores follow the page, the page follows the panel, and actions rea
     await expect(client.getByText(/increment/)).toHaveCount(2);
     await capturePanel(page, testInfo);
 });
+
+test('a plugin layer and the event it added at setup reach a panel that connects late', async ({
+    page
+}, testInfo) => {
+    const client = await openPanel(page);
+    await open(client, 'Timeline');
+    await expect(client.getByText('Nekuta actions')).toBeVisible();
+    await client.getByText('Custom plugin playground').click();
+    await expect(client.getByText('Custom plugin registered')).toBeVisible();
+    await capturePanel(page, testInfo);
+});

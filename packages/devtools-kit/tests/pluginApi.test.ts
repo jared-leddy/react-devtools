@@ -9,6 +9,7 @@ import {
     getPluginSettingsKey,
     getRegisteredDevToolsPlugins,
     getRegisteredRouterAdapters,
+    getTimelineEvents,
     getTimelineLayers,
     registerDevToolsPluginContext,
     removeCustomCommand,
@@ -385,8 +386,40 @@ describe('DevToolsPluginAPI', () => {
         expect(getTimelineLayers()).toEqual([
             { color: '#61dafb', id: 'react', label: 'React' }
         ]);
+        expect(getTimelineEvents()).toEqual([
+            {
+                data: { count: 1 },
+                layerId: 'react',
+                time: expect.any(Number),
+                title: 'Render'
+            }
+        ]);
         resetDevToolsPluginRegistry();
         expect(getTimelineLayers()).toEqual([]);
+        expect(getTimelineEvents()).toEqual([]);
+    });
+
+    it('keeps only the newest plugin timeline events', () => {
+        const context = createDevToolsContext();
+        let api: DevToolsPluginAPI | null = null;
+
+        registerDevToolsPluginContext({ context });
+        setupDevToolsPlugin({ id: 'busy', label: 'Busy' }, (pluginApi) => {
+            api = pluginApi as unknown as DevToolsPluginAPI;
+        });
+        for (let index = 0; index < 600; index += 1) {
+            api!.addTimelineEvent({
+                layerId: 'busy',
+                time: index,
+                title: `event ${index}`
+            });
+        }
+
+        const kept = getTimelineEvents();
+
+        expect(kept).toHaveLength(500);
+        expect(kept[0]?.title).toBe('event 100');
+        expect(kept.at(-1)?.title).toBe('event 599');
     });
 
     it('returns settings defaults and persists updates', () => {
