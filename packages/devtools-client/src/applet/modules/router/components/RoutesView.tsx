@@ -22,7 +22,7 @@ import {
     toInspectorStateGroups,
     toInspectorTreeNodes
 } from '../../../utils/inspector';
-import { filterTreeNodes, flattenTreeNodes } from '../../../utils/tree';
+import { filterRouteNodes, flattenTreeNodes } from '../../../utils/tree';
 
 const repoLink = 'https://github.com/jared-leddy/react-devtools';
 
@@ -65,7 +65,7 @@ function RoutesViewContent({
         [remoteTree]
     );
     const tree = useMemo(
-        () => filterTreeNodes(fullTree, debounced.trim().toLowerCase()),
+        () => filterRouteNodes(fullTree, debounced),
         [debounced, fullTree]
     );
     const ids = useMemo(

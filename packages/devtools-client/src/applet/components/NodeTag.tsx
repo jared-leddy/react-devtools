@@ -27,6 +27,9 @@ const componentTags: Record<
     suspense: { backgroundColor: '#e492e4', textColor: '#ffffff' }
 };
 
+/** The route search's mark: vue-router's pink `matches` tag. */
+const routeMark = { backgroundColor: '#ec4899', textColor: '#000000' };
+
 /** Drops the tags that only repeat what a component row already says. */
 export function componentTreeTags(tags: string[] = []): string[] {
     return tags.filter((tag) => Object.hasOwn(componentTags, tag));
@@ -51,7 +54,9 @@ export function NodeTag({ tag }: { tag: InspectorNodeTag | string }) {
                   label: tag,
                   ...(Object.hasOwn(componentTags, tag)
                       ? componentTags[tag]
-                      : undefined)
+                      : tag === 'matches'
+                        ? routeMark
+                        : undefined)
               }
             : tag;
     const color = toCssColor(value.textColor);

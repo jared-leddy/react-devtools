@@ -61,6 +61,55 @@ export function filterComponentNodes(
     });
 }
 
+const ROUTE_STATE_TAGS = ['active', 'alias', 'exact', 'matches'];
+
+function routeMatches(node: ComponentTreeNode, query: string): boolean {
+    const path = node.name.toLowerCase();
+    if (!query.startsWith('/') && path.includes(query)) return true;
+    if (path.startsWith(query)) return true;
+    return (node.tags ?? []).some(
+        (tag) =>
+            !ROUTE_STATE_TAGS.includes(tag) &&
+            !tag.startsWith('redirect') &&
+            tag.toLowerCase().includes(query)
+    );
+}
+
+function hasRouteMatch(node: ComponentTreeNode, query: string): boolean {
+    return (
+        routeMatches(node, query) ||
+        (node.children ?? []).some((child) => hasRouteMatch(child, query))
+    );
+}
+
+function markRouteMatches(
+    node: ComponentTreeNode,
+    query: string
+): ComponentTreeNode {
+    const tags = node.tags ?? [];
+    return {
+        ...node,
+        children: node.children?.map((child) => markRouteMatches(child, query)),
+        tags: routeMatches(node, query) ? [...tags, 'matches'] : tags
+    };
+}
+
+/**
+ * Filters routes the way vue-router's own inspector does: a top-level route
+ * stays when it or any route below it matches, it keeps its whole subtree, and
+ * every route that matches itself gets a `matches` tag.
+ */
+export function filterRouteNodes(
+    nodes: ComponentTreeNode[],
+    filter: string
+): ComponentTreeNode[] {
+    const query = filter.trim().toLowerCase();
+    if (!query) return nodes;
+    return nodes
+        .filter((node) => hasRouteMatch(node, query))
+        .map((node) => markRouteMatches(node, query));
+}
+
 export function flattenTreeNodes(
     nodes: ComponentTreeNode[]
 ): ComponentTreeNode[] {
