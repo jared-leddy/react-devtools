@@ -1,5 +1,7 @@
 # R02: Reference Design And Backend Decision
 
+> The fixture files and `serve-fixture.mjs` named below were removed in R43. This page is kept as the record of that issue.
+
 Issue: [#247](https://github.com/jared-leddy/react-devtools/issues/247).
 Investigation base: `938de25cbe21f1eee1ffc315677cce475fee8f86`.
 
@@ -218,7 +220,7 @@ production support and hook coexistence remain unverified.
 ### Native Wrapped-Component Comparison
 
 On October 12, 2026, Firefox Developer Edition 158.0 (build 20261007115609)
-loaded [native-fixture.tsx](native-fixture.tsx), React DOM 19.1.1 development,
+loaded `native-fixture.tsx`, React DOM 19.1.1 development,
 at `http://127.0.0.1:9052/react`. It contains no DevTools imports or annotations.
 Separate disposable profiles installed official React Developer Tools 6.1.1
 and our unchanged Firefox 0.0.7 build. Native identities, complete toolbox

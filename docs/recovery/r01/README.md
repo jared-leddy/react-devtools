@@ -1,5 +1,7 @@
 # R01: Installed Extension Failure Baseline
 
+> The fixture files and `serve-fixture.mjs` named below were removed in R43. This page is kept as the record of that issue.
+
 Issue: [#246](https://github.com/jared-leddy/react-devtools/issues/246).
 Application source commit: `3c2a1e43baf42fb029f4c2262f95c198bf41db7d`.
 Capture window: October 11-12, 2026, America/New_York. Individual UTC timestamps
@@ -58,7 +60,7 @@ Firefox packages or approved Chrome Web Store releases.
 
 ## Application Ground Truth
 
-[fixture.tsx](fixture.tsx) is a minimal real React application, not a mocked
+`fixture.tsx` is a minimal real React application, not a mocked
 component tree. It imports only React and React DOM. It has no DevTools adapters,
 DOM component annotations, synthetic inspector values, or panel imports.
 
