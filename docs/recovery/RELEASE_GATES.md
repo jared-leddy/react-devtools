@@ -1,22 +1,17 @@
 # R32: release gates
 
-`.github/workflows/ci.yml` runs four jobs.
+There are no GitHub workflows. The gates below are run by hand, from the repository
+root, before a release:
 
-| Job                 | Fails when                                                                                                                                                                  |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `checks`            | formatting, lint, types, unit coverage, packaging, bundle size, product smoke or the fixture matrix fails, or a build holds a fixture, invented data or an external request |
-| `chrome-extension`  | the panel, lifecycle, coexistence or privacy suite fails, or a screenshot differs from its baseline                                                                         |
-| `firefox-extension` | the panel, lifecycle, coexistence or privacy suite fails                                                                                                                    |
-| `firefox-range`     | the same three suites, or installing the archive as a regular add-on and restarting, fails on Firefox ESR 128, 140 or 153 (R34)                                             |
-| `release-gate`      | any of the four above did not succeed, including when skipped or cancelled                                                                                                  |
+| Gate              | Command                                                                                                                           |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Checks            | `format:check`, `lint`, `typecheck`, `test:unit`, the packaging and bundle checks, `test:product-smoke` and `test:fixtures:built` |
+| Chrome extension  | the panel, lifecycle, coexistence, overlay and privacy suites, and the screenshot baselines (`test:extension-visual`, Linux only) |
+| Firefox extension | the same suites except the baselines, and the lifecycle on Firefox ESR 128, 140 and 153 (R34)                                     |
 
-**Set `Release gate` as a required status check** in the repository's branch
-protection for `main`. A workflow cannot do that itself, so until it is set a
-red run does not block a merge.
+## Running the extension suites on Linux
 
-## Running what CI runs
-
-The two extension jobs use one pinned image
+The Linux runs use one pinned image
 (`mcr.microsoft.com/playwright:v1.63.0-noble`), and Firefox is pinned by
 checksum in `scripts/extension-e2e/install-firefox.sh`. With Docker:
 
@@ -27,8 +22,8 @@ scripts/extension-e2e/linux.sh test:extension-e2e test:extension-e2e:firefox \
     test:extension-visual
 ```
 
-Changing the Playwright version means changing the image tag in `ci.yml` and
-`linux.sh`, and reviewing the baselines again.
+Changing the Playwright version means changing the image tag in `linux.sh`, and
+reviewing the baselines again.
 
 `linux.sh` limits the container to four CPUs, like a GitHub runner.
 
@@ -36,7 +31,7 @@ Changing the Playwright version means changing the image tag in `ci.yml` and
 
 ## Evidence kept
 
-Each extension job uploads `artifacts/extension-*` for 14 days: `result.json`,
+Each extension suite writes `artifacts/extension-*`: `result.json`,
 the run's screenshots and, after a failure, what each window showed and the
 errors thrown. Chrome also keeps a Playwright trace of the pages (not of the
 panel). Open it with `npx playwright show-trace trace.zip`.

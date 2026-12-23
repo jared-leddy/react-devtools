@@ -7,7 +7,6 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/../.." && pwd)"
-# Keep in step with the container image in .github/workflows/ci.yml.
 image=mcr.microsoft.com/playwright:v1.63.0-noble
 mkdir -p "$root/artifacts/linux" "$root/scripts/extension-e2e/baselines"
 
