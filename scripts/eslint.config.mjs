@@ -6,14 +6,7 @@ export default [
         }
     },
     {
-        files: [
-            'docs/recovery/r05/*.mjs',
-            'docs/recovery/r06/*.mjs',
-            'docs/recovery/r07/*.mjs',
-            'docs/recovery/r08/*.mjs',
-            'docs/recovery/r09/*.mjs',
-            'docs/recovery/r10/*.mjs'
-        ],
+        files: ['docs/recovery/r08/*.mjs'],
         languageOptions: {
             globals: {
                 process: 'readonly',
